@@ -1,0 +1,45 @@
+# Repair Town Tycoon — İlk geliştirme paketi
+
+Geçici çalışma adı: **Repair Town Tycoon / Tamirci Mahallesi**. Adın mağaza ve marka uygunluğu henüz araştırılmadı.
+
+Amaç: Sports City Tycoon'da sevilen görünür tesis büyümesini, kendi görsel kimliği olan bir tamirci mahallesinde denemek. Oyuncu işletmeyi yönetir; müşteriler ve ustalar otomatik hareket eder.
+
+**Durum:** Bu depo başlangıç planını ve hazırlık araçlarını içerir. Henüz Unity projesi, çalışan oyun veya APK oluşturulmadı. Gerçek ilerleme [STATUS.md](STATUS.md) dosyasında tutulur.
+
+## Nereden başlayacağım?
+
+1. Kullanıcı: [00 — Giriş ve kurulum hazırlığı](docs/00-KULLANICI-HAZIRLIGI.md).
+2. Kullanıcı: Hazırlık bitince [06 — Sol'a verilecek görev](docs/06-SOL-BASLANGIC-GOREVI.md) içindeki metni yeni çalışma oturumuna yapıştır.
+3. Sol: Önce [AGENTS.md](AGENTS.md), sonra [STATUS.md](STATUS.md), sonra [04 — Sıralı görevler](docs/04-GOREVLER.md). Gereken diğer belgeyi ilgili görevde oku.
+4. Genel yol: [01 — Ana plan](docs/01-ANA-PLAN.md).
+5. Ürün ve görünüm: [02 — Oyun tasarımı](docs/02-OYUN-TASARIMI.md).
+6. Uygulama: [03 — Teknik kararlar](docs/03-TEKNIK-KARARLAR.md).
+7. Test ve teslim: [05 — Test rehberi](docs/05-TEST-VE-TESLIM.md).
+8. Araştırma: [07 — Kaynaklar](docs/07-KAYNAKLAR.md).
+
+## Dosyaların konumu
+
+- Asıl Git deposu: `C:\EvArkadasimProje\GitHubRepos\RepairTownTycoon`
+- Oluşturulacak Unity projesi: `C:\EvArkadasimProje\GitHubRepos\RepairTownTycoon\game`
+- Masaüstü rehber kopyaları: `C:\Users\tarik\OneDrive\Desktop\mobil uygulama`
+- Editor için önerilen kurulum: `D:\Unity\Editors`
+- GitHub: https://github.com/taopato/repair-town-tycoon — oluşturma/erişim sonucu STATUS içinde doğrulanır.
+
+Masaüstü OneDrive tarafından yönetiliyor. Unity'nin büyük Library/Temp dosyaları burada üretilmeyecek. Masaüstü kopyaları okuma kolaylığı içindir; düzenlemelerin asıl kaynağı bu depodur.
+
+## Hazırlık araçları
+
+PowerShell'de depo kökünden:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Check-Environment.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\Sync-DesktopGuides.ps1
+```
+
+İlk araç kurulumları raporlar; kurulum yapmaz veya lisansı etkinleştirmez. İkinci araç yalnızca bu paketin rehberlerini masaüstüne kopyalar. `ExecutionPolicy Bypass` yalnızca bu PowerShell sürecine aittir; sistem ayarı değiştirilmez.
+
+## İlk teslim hedefi
+
+Küçük 3D dükkân, hareketli müşteri/usta, kuyruk, otomatik tamir, ödeme, istasyon yükseltmesi, TR/EN ve kayıt. Sonrasında ikinci dükkân ve ARM64 Android test APK'sı. Önce çalışan ana döngü korunur; bütün özelliklerin bir gecede tamamlanacağı garanti edilmez.
+
+Kodun ve yeni modellerin bu proje için üretilmesi tercih edilir. Başka oyunun kodu, görseli veya arayüzü kopyalanmaz. Depo başlangıçta özeldir; açık kaynak lisansı kararı henüz verilmedi.
