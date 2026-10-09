@@ -6,6 +6,8 @@ Amaç: Sports City Tycoon'da sevilen görünür tesis büyümesini, kendi görse
 
 **Durum:** Bu depo başlangıç planını ve hazırlık araçlarını içerir. Henüz Unity projesi, çalışan oyun veya APK oluşturulmadı. Gerçek ilerleme [STATUS.md](STATUS.md) dosyasında tutulur.
 
+Kurulum beklerken açılabilen [tarayıcı önizlemesi](preview/index.html) eklendi. `preview/index.html` dosyasına çift tıklayarak müşteri gelişi, otomatik tamir, para, istasyon ve ikinci dükkân akışını deneyebilirsin. Bu HTML önizlemesi Android APK veya Unity oyun çıktısı değildir.
+
 ## Nereden başlayacağım?
 
 1. Kullanıcı: [00 — Giriş ve kurulum hazırlığı](docs/00-KULLANICI-HAZIRLIGI.md).

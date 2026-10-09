@@ -19,7 +19,7 @@ namespace RepairTown
     {
         public int version = 1;
         public long coins = 80;
-        public string language = "en";
+        public string language = "";
         public ShopSave appliances = new ShopSave { unlocked = true };
         public ShopSave phones = new ShopSave();
     }
