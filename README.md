@@ -8,6 +8,8 @@ Amaç: Sports City Tycoon'da sevilen görünür tesis büyümesini, kendi görse
 
 Kurulum beklerken açılabilen [tarayıcı önizlemesi](preview/index.html) eklendi. `preview/index.html` dosyasına çift tıklayarak müşteri gelişi, otomatik tamir, para, istasyon ve ikinci dükkân akışını deneyebilirsin. Bu HTML önizlemesi Android APK veya Unity oyun çıktısı değildir.
 
+Önizleme için otomatik kontrol: `node tools/Test-Preview.cjs`. Chrome ile satın alma, dil değişimi ve yerel kaydı dener.
+
 ## Nereden başlayacağım?
 
 1. Kullanıcı: [00 — Giriş ve kurulum hazırlığı](docs/00-KULLANICI-HAZIRLIGI.md).
