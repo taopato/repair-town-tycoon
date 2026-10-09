@@ -1,0 +1,586 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RepairTown
+{
+    [Serializable]
+    public sealed class ShopSave
+    {
+        public bool unlocked;
+        public int stations = 1;
+        public int speedLevel;
+    }
+
+    [Serializable]
+    public sealed class GameSave
+    {
+        public int version = 1;
+        public long coins = 80;
+        public string language = "en";
+        public ShopSave appliances = new ShopSave { unlocked = true };
+        public ShopSave phones = new ShopSave();
+    }
+
+    public sealed class RepairTownGame : MonoBehaviour
+    {
+        private const string SaveFileName = "repair-town-v1.json";
+        private const int QueueLimit = 5;
+        private const int MaxStations = 3;
+        private const int MaxCustomers = 24;
+        private const float MoveSpeed = 2.8f;
+
+        private static readonly Color Cream = new Color(0.95f, 0.91f, 0.79f);
+        private static readonly Color Road = new Color(0.27f, 0.36f, 0.41f);
+        private static readonly Color Coral = new Color(0.93f, 0.44f, 0.33f);
+        private static readonly Color Teal = new Color(0.22f, 0.69f, 0.67f);
+        private static readonly Color Navy = new Color(0.10f, 0.18f, 0.25f);
+
+        private GameSave save;
+        private ShopRuntime[] shops;
+        private readonly List<Customer> customers = new List<Customer>();
+        private readonly Dictionary<string, Text> labels = new Dictionary<string, Text>();
+        private readonly Dictionary<string, Button> buttons = new Dictionary<string, Button>();
+        private Canvas canvas;
+        private Text coinText;
+        private Text noticeText;
+        private Text objectiveText;
+        private Font font;
+        private float spawnClock;
+        private float noticeUntil;
+        private int completedJobs;
+        private int selectedShop;
+
+        private sealed class ShopRuntime
+        {
+            public int index;
+            public string titleKey;
+            public Vector3 center;
+            public Color color;
+            public float arrivalInterval;
+            public float baseRepairSeconds;
+            public int reward;
+            public ShopSave state;
+            public GameObject building;
+            public GameObject lockedCover;
+            public readonly Queue<Customer> queue = new Queue<Customer>();
+            public readonly List<Station> stations = new List<Station>();
+            public readonly List<Vector3> queuePoints = new List<Vector3>();
+            public float arrivalClock;
+        }
+
+        private sealed class Station
+        {
+            public Vector3 position;
+            public Transform workerArm;
+            public GameObject benchItem;
+            public Customer customer;
+            public float remaining;
+            public float total;
+        }
+
+        private enum CustomerPhase { Arriving, Queued, ToStation, Repairing, Leaving }
+
+        private sealed class Customer
+        {
+            public GameObject body;
+            public Transform carriedItem;
+            public Transform leftArm;
+            public Transform rightArm;
+            public Transform leftLeg;
+            public Transform rightLeg;
+            public Vector3 target;
+            public ShopRuntime shop;
+            public Station station;
+            public CustomerPhase phase;
+            public bool paid;
+            public float age;
+        }
+
+        private void Awake()
+        {
+            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Load();
+            BuildWorld();
+            BuildInterface();
+            RefreshAll();
+        }
+
+        private void Update()
+        {
+            float dt = Mathf.Min(Time.deltaTime, 0.1f);
+            if (dt <= 0f) return;
+            spawnClock += dt;
+            foreach (ShopRuntime shop in shops)
+            {
+                if (!shop.state.unlocked) continue;
+                shop.arrivalClock += dt;
+                if (shop.arrivalClock >= shop.arrivalInterval)
+                {
+                    shop.arrivalClock = 0f;
+                    Spawn(shop);
+                }
+                UpdateStations(shop, dt);
+                AssignStations(shop);
+            }
+            UpdateCustomers(dt);
+            if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
+        }
+
+        private void OnApplicationPause(bool paused) { if (paused) Save(); }
+        private void OnApplicationQuit() { Save(); }
+
+        private void Load()
+        {
+            save = new GameSave();
+            try
+            {
+                string path = Path.Combine(Application.persistentDataPath, SaveFileName);
+                if (File.Exists(path))
+                {
+                    GameSave loaded = JsonUtility.FromJson<GameSave>(File.ReadAllText(path));
+                    if (loaded != null && loaded.version == 1 && loaded.appliances != null && loaded.phones != null && loaded.coins >= 0)
+                        save = loaded;
+                }
+            }
+            catch (Exception error) { Debug.LogWarning("Save load failed: " + error.Message); }
+            save.appliances.unlocked = true;
+            save.appliances.stations = Mathf.Clamp(save.appliances.stations, 1, MaxStations);
+            save.phones.stations = Mathf.Clamp(save.phones.stations, 1, MaxStations);
+            save.appliances.speedLevel = Mathf.Clamp(save.appliances.speedLevel, 0, 3);
+            save.phones.speedLevel = Mathf.Clamp(save.phones.speedLevel, 0, 3);
+            if (save.language != "tr" && save.language != "en") save.language = Application.systemLanguage == SystemLanguage.Turkish ? "tr" : "en";
+        }
+
+        private void Save()
+        {
+            try
+            {
+                string path = Path.Combine(Application.persistentDataPath, SaveFileName);
+                string temporary = path + ".tmp";
+                File.WriteAllText(temporary, JsonUtility.ToJson(save, true));
+                if (File.Exists(path)) File.Replace(temporary, path, path + ".bak");
+                else File.Move(temporary, path);
+            }
+            catch (Exception error) { Debug.LogWarning("Save write failed: " + error.Message); }
+        }
+
+        private void BuildWorld()
+        {
+            Application.targetFrameRate = 60;
+            Screen.orientation = ScreenOrientation.LandscapeLeft;
+            if (Camera.main == null)
+            {
+                GameObject cameraObject = new GameObject("Main Camera");
+                cameraObject.tag = "MainCamera";
+                Camera camera = cameraObject.AddComponent<Camera>();
+                camera.orthographic = true;
+                camera.orthographicSize = 12.5f;
+                camera.backgroundColor = new Color(0.63f, 0.81f, 0.83f);
+                cameraObject.transform.position = new Vector3(0f, 18f, -18f);
+                cameraObject.transform.LookAt(new Vector3(0f, 0f, 1f));
+            }
+            if (FindObjectOfType<Light>() == null)
+            {
+                GameObject lightObject = new GameObject("Sun");
+                Light light = lightObject.AddComponent<Light>();
+                light.type = LightType.Directional;
+                light.intensity = 1.15f;
+                lightObject.transform.rotation = Quaternion.Euler(45f, -30f, 0f);
+            }
+            Cube("Ground", new Vector3(0, -0.22f, 0), new Vector3(30, 0.4f, 24), Cream);
+            Cube("Street", new Vector3(0, 0.01f, -5.6f), new Vector3(30, 0.07f, 3.3f), Road);
+            for (int i = -3; i <= 3; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -5.6f), new Vector3(1.8f, 0.03f, 0.07f), Cream);
+            Cube("Walkway", new Vector3(0, 0.02f, -3.2f), new Vector3(29, 0.08f, 1.4f), new Color(0.86f, 0.79f, 0.67f));
+            shops = new[]
+            {
+                new ShopRuntime { index=0, titleKey="appliances", center=new Vector3(-5.5f,0,1.4f), color=Coral, arrivalInterval=4f, baseRepairSeconds=12f, reward=15, state=save.appliances },
+                new ShopRuntime { index=1, titleKey="phones", center=new Vector3(5.5f,0,1.4f), color=Teal, arrivalInterval=6f, baseRepairSeconds=18f, reward=30, state=save.phones }
+            };
+            foreach (ShopRuntime shop in shops) BuildShop(shop);
+            for (int i = -2; i <= 2; i++)
+            {
+                Vector3 p = new Vector3(i * 5.5f, 0.1f, 9f);
+                Cube("Planter", p, new Vector3(1.1f, 0.5f, 1.1f), new Color(0.54f, 0.35f, 0.25f));
+                Sphere("Bush", p + new Vector3(0, 0.55f, 0), new Vector3(1.2f, 0.9f, 1.2f), new Color(0.25f, 0.59f, 0.39f));
+            }
+        }
+
+        private void BuildShop(ShopRuntime shop)
+        {
+            Vector3 c = shop.center;
+            shop.building = new GameObject(shop.titleKey + " workshop");
+            Cube("Floor", c + new Vector3(0, 0.04f, 0.9f), new Vector3(9.2f, 0.12f, 7f), new Color(0.95f, 0.94f, 0.87f), shop.building.transform);
+            Cube("Back wall", c + new Vector3(0, 1.5f, 4.4f), new Vector3(9.2f, 3f, 0.3f), shop.color, shop.building.transform);
+            Cube("Left wall", c + new Vector3(-4.45f, 1.4f, 1f), new Vector3(0.26f, 2.8f, 7f), shop.color, shop.building.transform);
+            Cube("Right wall", c + new Vector3(4.45f, 1.4f, 1f), new Vector3(0.26f, 2.8f, 7f), shop.color, shop.building.transform);
+            Cube("Roof rim", c + new Vector3(0, 3.15f, 4.25f), new Vector3(9.4f, 0.35f, 0.65f), Navy, shop.building.transform);
+            Cube("Shop sign", c + new Vector3(0, 2.8f, 4.02f), new Vector3(3.4f, 0.65f, 0.18f), new Color(1f, 0.87f, 0.42f), shop.building.transform);
+            shop.lockedCover = Cube("Locked lot cover", c + new Vector3(0, 0.2f, 0.9f), new Vector3(9.15f, 0.28f, 6.8f), new Color(0.55f, 0.61f, 0.62f));
+            shop.lockedCover.SetActive(!shop.state.unlocked);
+            shop.building.SetActive(shop.state.unlocked);
+            for (int i = 0; i < QueueLimit; i++) shop.queuePoints.Add(c + new Vector3(-3f + i * 1.45f, 0.15f, -3.15f));
+            for (int i = 0; i < MaxStations; i++)
+            {
+                Station station = new Station { position = c + new Vector3(-2.7f + i * 2.7f, 0f, 1.45f) };
+                shop.stations.Add(station);
+                CreateStation(shop, station, i);
+            }
+        }
+
+        private void CreateStation(ShopRuntime shop, Station station, int index)
+        {
+            GameObject stationRoot = new GameObject(shop.titleKey + " station " + (index + 1));
+            stationRoot.transform.SetParent(shop.building.transform);
+            Vector3 p = station.position;
+            Cube("Bench", p + new Vector3(0, 0.72f, 0), new Vector3(2.1f, 0.25f, 1.1f), new Color(0.52f, 0.34f, 0.25f), stationRoot.transform);
+            Cube("Bench leg L", p + new Vector3(-0.75f, 0.36f, 0), new Vector3(0.15f, 0.72f, 0.15f), Navy, stationRoot.transform);
+            Cube("Bench leg R", p + new Vector3(0.75f, 0.36f, 0), new Vector3(0.15f, 0.72f, 0.15f), Navy, stationRoot.transform);
+            station.benchItem = Cube("Item being repaired", p + new Vector3(0, 1.02f, 0), shop.index == 0 ? new Vector3(0.65f, 0.38f, 0.42f) : new Vector3(0.38f, 0.12f, 0.65f), new Color(0.3f, 0.31f, 0.34f), stationRoot.transform);
+            station.benchItem.SetActive(false);
+            GameObject worker = CreatePerson("Repair worker", p + new Vector3(0, 0.08f, 1.35f), shop.color, stationRoot.transform, out Transform leftArm, out _, out _, out _);
+            worker.transform.localRotation = Quaternion.Euler(0, 180f, 0);
+            station.workerArm = leftArm;
+            stationRoot.SetActive(index < shop.state.stations);
+        }
+
+        private void Spawn(ShopRuntime shop)
+        {
+            if (customers.Count >= MaxCustomers || shop.queue.Count >= QueueLimit) return;
+            if (shop.queue.Count >= shop.queuePoints.Count) return;
+            Vector3 start = new Vector3(-14f, 0.12f, -4.4f);
+            if (shop.index == 1) start = new Vector3(14f, 0.12f, -4.4f);
+            Color shirt = UnityEngine.Random.value > 0.5f ? new Color(0.51f, 0.54f, 0.83f) : new Color(0.95f, 0.68f, 0.31f);
+            GameObject person = CreatePerson("Customer", start, shirt, null, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg);
+            GameObject item = Cube("Broken item", start + new Vector3(0.36f, 1.05f, 0), shop.index == 0 ? new Vector3(0.35f, 0.27f, 0.35f) : new Vector3(0.22f, 0.08f, 0.4f), Navy, person.transform);
+            item.transform.localPosition = new Vector3(0.4f, 1f, 0f);
+            Customer customer = new Customer { body=person, carriedItem=item.transform, leftArm=leftArm, rightArm=rightArm, leftLeg=leftLeg, rightLeg=rightLeg, shop=shop, phase=CustomerPhase.Arriving };
+            customers.Add(customer);
+            shop.queue.Enqueue(customer);
+            customer.target = shop.queuePoints[shop.queue.Count - 1];
+        }
+
+        private void AssignStations(ShopRuntime shop)
+        {
+            for (int i = 0; i < shop.state.stations && shop.queue.Count > 0; i++)
+            {
+                Station station = shop.stations[i];
+                if (station.customer != null) continue;
+                Customer customer = shop.queue.Dequeue();
+                station.customer = customer;
+                customer.station = station;
+                customer.phase = CustomerPhase.ToStation;
+                customer.target = station.position + new Vector3(0, 0.12f, -1.1f);
+                int slot = 0;
+                foreach (Customer waiting in shop.queue) waiting.target = shop.queuePoints[slot++];
+            }
+        }
+
+        private void UpdateStations(ShopRuntime shop, float dt)
+        {
+            for (int i = 0; i < shop.state.stations; i++)
+            {
+                Station station = shop.stations[i];
+                if (station.workerArm != null) station.workerArm.localRotation = station.customer != null && station.customer.phase == CustomerPhase.Repairing ? Quaternion.Euler(Mathf.Sin(Time.time * 9f) * 30f, 0, 0) : Quaternion.identity;
+                if (station.customer == null || station.customer.phase != CustomerPhase.Repairing) continue;
+                station.remaining -= dt;
+                if (station.remaining > 0) continue;
+                Customer customer = station.customer;
+                if (!customer.paid)
+                {
+                    customer.paid = true;
+                    save.coins += shop.reward;
+                    completedJobs++;
+                    Save();
+                    Notice("+" + shop.reward + " " + T("coins"));
+                    RefreshAll();
+                }
+                customer.carriedItem.gameObject.SetActive(true);
+                station.benchItem.SetActive(false);
+                customer.phase = CustomerPhase.Leaving;
+                customer.target = shop.index == 0 ? new Vector3(-14f, 0.12f, -4.4f) : new Vector3(14f, 0.12f, -4.4f);
+                station.customer = null;
+            }
+        }
+
+        private void UpdateCustomers(float dt)
+        {
+            for (int i = customers.Count - 1; i >= 0; i--)
+            {
+                Customer customer = customers[i];
+                customer.age += dt;
+                bool moving = customer.phase == CustomerPhase.Arriving || customer.phase == CustomerPhase.Queued || customer.phase == CustomerPhase.ToStation || customer.phase == CustomerPhase.Leaving;
+                if (moving)
+                {
+                    Vector3 direction = customer.target - customer.body.transform.position;
+                    direction.y = 0;
+                    float distance = direction.magnitude;
+                    if (distance > 0.04f)
+                    {
+                        Vector3 move = direction.normalized * Mathf.Min(distance, MoveSpeed * dt);
+                        customer.body.transform.position += move;
+                        customer.body.transform.rotation = Quaternion.Slerp(customer.body.transform.rotation, Quaternion.LookRotation(direction), Mathf.Min(1, dt * 8));
+                        float swing = Mathf.Sin(customer.age * 11f) * 22f;
+                        customer.leftLeg.localRotation = Quaternion.Euler(swing, 0, 0);
+                        customer.rightLeg.localRotation = Quaternion.Euler(-swing, 0, 0);
+                        customer.leftArm.localRotation = Quaternion.Euler(-swing * 0.5f, 0, 0);
+                    }
+                    else
+                    {
+                        customer.leftLeg.localRotation = Quaternion.identity;
+                        customer.rightLeg.localRotation = Quaternion.identity;
+                        customer.leftArm.localRotation = Quaternion.identity;
+                        if (customer.phase == CustomerPhase.Arriving) customer.phase = CustomerPhase.Queued;
+                        else if (customer.phase == CustomerPhase.ToStation)
+                        {
+                            customer.phase = CustomerPhase.Repairing;
+                            customer.station.total = customer.shop.baseRepairSeconds / (1f + customer.shop.state.speedLevel * 0.2f);
+                            customer.station.remaining = customer.station.total;
+                            customer.carriedItem.gameObject.SetActive(false);
+                            customer.station.benchItem.SetActive(true);
+                        }
+                        else if (customer.phase == CustomerPhase.Leaving)
+                        {
+                            Destroy(customer.body);
+                            customers.RemoveAt(i);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void AddStation()
+        {
+            ShopRuntime shop = shops[selectedShop];
+            if (!shop.state.unlocked || shop.state.stations >= MaxStations) return;
+            int cost = selectedShop == 0 ? (shop.state.stations == 1 ? 60 : 140) : (shop.state.stations == 1 ? 120 : 240);
+            if (!Spend(cost)) return;
+            shop.state.stations++;
+            shop.building.transform.Find(shop.titleKey + " station " + shop.state.stations).gameObject.SetActive(true);
+            Save(); RefreshAll();
+        }
+
+        private void UpgradeSpeed()
+        {
+            ShopRuntime shop = shops[selectedShop];
+            if (!shop.state.unlocked || shop.state.speedLevel >= 3) return;
+            int[] costs = selectedShop == 0 ? new[] { 50, 100, 180 } : new[] { 80, 160, 280 };
+            if (!Spend(costs[shop.state.speedLevel])) return;
+            shop.state.speedLevel++;
+            Save(); RefreshAll();
+        }
+
+        private void UnlockPhones()
+        {
+            if (save.phones.unlocked) { selectedShop = 1; RefreshAll(); return; }
+            if (save.appliances.stations < 2) { Notice(T("needStation")); return; }
+            if (!Spend(250)) return;
+            save.phones.unlocked = true;
+            shops[1].building.SetActive(true);
+            shops[1].lockedCover.SetActive(false);
+            selectedShop = 1;
+            Save(); RefreshAll();
+            Notice(T("shopOpened"));
+        }
+
+        private bool Spend(int amount)
+        {
+            if (save.coins < amount) { Notice(T("notEnough")); return false; }
+            save.coins -= amount;
+            return true;
+        }
+
+        private void SwitchLanguage()
+        {
+            save.language = save.language == "tr" ? "en" : "tr";
+            Save(); RefreshAll();
+        }
+
+        private void BuildInterface()
+        {
+            GameObject canvasObject = new GameObject("Game UI", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+            canvas = canvasObject.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1600, 900);
+            scaler.matchWidthOrHeight = 0.5f;
+            GameObject eventSystem = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.EventSystems.StandaloneInputModule));
+            eventSystem.transform.SetParent(canvasObject.transform);
+            Panel("Top bar", new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 112), Navy);
+            Label("title", "Repair Town", new Vector2(36, -22), new Vector2(420, 70), 42, TextAnchor.MiddleLeft, Color.white);
+            coinText = Label("coins", "", new Vector2(-430, -22), new Vector2(285, 70), 36, TextAnchor.MiddleRight, new Color(1f, 0.87f, 0.42f), true);
+            MakeButton("language", "EN / TR", new Vector2(-125, -24), new Vector2(115, 67), SwitchLanguage, true, Teal);
+            Panel("Bottom bar", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 184), new Color(0.10f, 0.18f, 0.25f, 0.93f));
+            Label("selected", "", new Vector2(30, 103), new Vector2(490, 63), 32, TextAnchor.MiddleLeft, Color.white);
+            Label("stats", "", new Vector2(30, 39), new Vector2(575, 55), 25, TextAnchor.MiddleLeft, Cream);
+            MakeButton("station", "", new Vector2(660, 53), new Vector2(330, 95), AddStation, false, Coral);
+            MakeButton("speed", "", new Vector2(1010, 53), new Vector2(330, 95), UpgradeSpeed, false, Teal);
+            MakeButton("phone", "", new Vector2(1350, 53), new Vector2(220, 95), UnlockPhones, false, new Color(0.85f, 0.67f, 0.32f));
+            MakeButton("applianceTab", "", new Vector2(26, -128), new Vector2(310, 66), () => { selectedShop = 0; RefreshAll(); }, false, Coral, true);
+            MakeButton("phoneTab", "", new Vector2(346, -128), new Vector2(310, 66), () => { selectedShop = 1; RefreshAll(); }, false, Teal, true);
+            objectiveText = Label("objective", "", new Vector2(-920, -128), new Vector2(880, 65), 24, TextAnchor.MiddleRight, Navy, true);
+            noticeText = Label("notice", "", new Vector2(-1100, -235), new Vector2(640, 72), 30, TextAnchor.MiddleCenter, Navy, true);
+        }
+
+        private GameObject Panel(string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size, Color color)
+        {
+            GameObject obj = new GameObject(name, typeof(RectTransform), typeof(Image));
+            obj.transform.SetParent(canvas.transform, false);
+            RectTransform rect = obj.GetComponent<RectTransform>();
+            rect.anchorMin = anchorMin; rect.anchorMax = anchorMax; rect.pivot = new Vector2(0, anchorMax.y > 0.5f ? 1 : 0);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            obj.GetComponent<Image>().color = color;
+            return obj;
+        }
+
+        private Text Label(string key, string value, Vector2 position, Vector2 size, int fontSize, TextAnchor alignment, Color color, bool rightAnchor = false)
+        {
+            GameObject obj = new GameObject(key, typeof(RectTransform), typeof(Text));
+            obj.transform.SetParent(canvas.transform, false);
+            RectTransform rect = obj.GetComponent<RectTransform>();
+            rect.anchorMin = rightAnchor ? new Vector2(1, 1) : new Vector2(0, position.y < 0 ? 1 : 0);
+            rect.anchorMax = rect.anchorMin;
+            rect.pivot = rightAnchor ? new Vector2(0, 1) : new Vector2(0, position.y < 0 ? 1 : 0);
+            rect.anchoredPosition = position; rect.sizeDelta = size;
+            Text label = obj.GetComponent<Text>();
+            label.font = font; label.fontSize = fontSize; label.alignment = alignment; label.color = color; label.text = value;
+            label.resizeTextForBestFit = true; label.resizeTextMinSize = 18; label.resizeTextMaxSize = fontSize;
+            labels[key] = label;
+            return label;
+        }
+
+        private Button MakeButton(string key, string title, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction action, bool rightAnchor, Color color, bool topAnchor = false)
+        {
+            GameObject obj = new GameObject(key, typeof(RectTransform), typeof(Image), typeof(Button));
+            obj.transform.SetParent(canvas.transform, false);
+            RectTransform rect = obj.GetComponent<RectTransform>();
+            rect.anchorMin = rightAnchor ? new Vector2(1, 1) : topAnchor ? new Vector2(0, 1) : new Vector2(0, 0);
+            rect.anchorMax = rect.anchorMin;
+            rect.pivot = rightAnchor || topAnchor ? new Vector2(0, 1) : Vector2.zero;
+            rect.anchoredPosition = position; rect.sizeDelta = size;
+            obj.GetComponent<Image>().color = color;
+            Button button = obj.GetComponent<Button>();
+            button.onClick.AddListener(action);
+            GameObject textObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
+            textObj.transform.SetParent(obj.transform, false);
+            RectTransform textRect = textObj.GetComponent<RectTransform>();
+            textRect.anchorMin = Vector2.zero; textRect.anchorMax = Vector2.one;
+            textRect.offsetMin = new Vector2(8, 3); textRect.offsetMax = new Vector2(-8, -3);
+            Text text = textObj.GetComponent<Text>();
+            text.font = font; text.fontSize = 28; text.alignment = TextAnchor.MiddleCenter; text.color = Color.white; text.text = title;
+            text.resizeTextForBestFit = true; text.resizeTextMinSize = 19; text.resizeTextMaxSize = 28;
+            labels[key] = text; buttons[key] = button;
+            return button;
+        }
+
+        private void RefreshAll()
+        {
+            if (labels.Count == 0) return;
+            ShopRuntime shop = shops[selectedShop];
+            coinText.text = save.coins + " " + T("coins");
+            labels["title"].text = T("title");
+            labels["language"].text = save.language == "tr" ? "TR / EN" : "EN / TR";
+            labels["applianceTab"].text = T("appliances");
+            labels["phoneTab"].text = save.phones.unlocked ? T("phones") : T("phonesLocked");
+            labels["selected"].text = T(shop.titleKey);
+            labels["stats"].text = shop.state.unlocked ? shop.state.stations + "/3 " + T("stations") + "  •  " + (shop.baseRepairSeconds / (1f + 0.2f * shop.state.speedLevel)).ToString("0.0") + "s " + T("repair") : T("locked");
+            int stationCost = selectedShop == 0 ? (shop.state.stations == 1 ? 60 : 140) : (shop.state.stations == 1 ? 120 : 240);
+            int[] speedCosts = selectedShop == 0 ? new[] { 50, 100, 180 } : new[] { 80, 160, 280 };
+            labels["station"].text = shop.state.stations >= MaxStations ? T("max") : T("addStation") + "  " + stationCost;
+            labels["speed"].text = shop.state.speedLevel >= 3 ? T("max") : T("speed") + "  " + speedCosts[Mathf.Min(shop.state.speedLevel, 2)];
+            labels["phone"].text = save.phones.unlocked ? T("select") : T("unlockPhone") + "  250";
+            buttons["station"].interactable = shop.state.unlocked && shop.state.stations < MaxStations && save.coins >= stationCost;
+            buttons["speed"].interactable = shop.state.unlocked && shop.state.speedLevel < 3 && save.coins >= speedCosts[Mathf.Min(shop.state.speedLevel, 2)];
+            buttons["phone"].interactable = save.phones.unlocked || (save.appliances.stations >= 2 && save.coins >= 250);
+            objectiveText.text = save.appliances.stations < 2 ? T("goalStation") : !save.phones.unlocked ? T("goalPhone") : T("goalGrow");
+        }
+
+        private void Notice(string message)
+        {
+            if (noticeText == null) return;
+            noticeText.text = message;
+            noticeUntil = Time.time + 2.2f;
+        }
+
+        private string T(string key)
+        {
+            bool tr = save.language == "tr";
+            switch (key)
+            {
+                case "title": return tr ? "Tamirci Mahallesi" : "Repair Town";
+                case "coins": return tr ? "jeton" : "coins";
+                case "appliances": return tr ? "Ev Aletleri" : "Appliances";
+                case "phones": return tr ? "Telefon Servisi" : "Phone Repair";
+                case "phonesLocked": return tr ? "Telefon • kilitli" : "Phones • locked";
+                case "stations": return tr ? "istasyon" : "stations";
+                case "repair": return tr ? "tamir" : "repair";
+                case "locked": return tr ? "Dükkan kilitli" : "Shop locked";
+                case "max": return tr ? "En yüksek seviye" : "Max level";
+                case "addStation": return tr ? "İstasyon ekle" : "Add station";
+                case "speed": return tr ? "Hızı artır" : "Faster repairs";
+                case "select": return tr ? "Dükkanı seç" : "Select shop";
+                case "unlockPhone": return tr ? "Telefonu aç" : "Open phones";
+                case "goalStation": return tr ? "Hedef: ikinci istasyonu aç" : "Goal: open a second station";
+                case "goalPhone": return tr ? "Hedef: telefon servisini aç" : "Goal: open phone repair";
+                case "goalGrow": return tr ? "Mahalleni büyüt!" : "Grow your repair town!";
+                case "needStation": return tr ? "Önce ikinci istasyonu aç" : "Open a second station first";
+                case "notEnough": return tr ? "Yeterli jeton yok" : "Not enough coins";
+                case "shopOpened": return tr ? "Yeni dükkan açıldı!" : "New shop opened!";
+                default: return key;
+            }
+        }
+
+        private static GameObject Cube(string name, Vector3 position, Vector3 scale, Color color, Transform parent = null)
+        {
+            GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            obj.name = name;
+            if (parent != null) obj.transform.SetParent(parent);
+            obj.transform.position = position; obj.transform.localScale = scale;
+            Material material = new Material(Shader.Find("Standard"));
+            material.color = color;
+            obj.GetComponent<Renderer>().material = material;
+            return obj;
+        }
+
+        private static GameObject Sphere(string name, Vector3 position, Vector3 scale, Color color, Transform parent = null)
+        {
+            GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            obj.name = name;
+            if (parent != null) obj.transform.SetParent(parent);
+            obj.transform.position = position; obj.transform.localScale = scale;
+            Material material = new Material(Shader.Find("Standard"));
+            material.color = color;
+            obj.GetComponent<Renderer>().material = material;
+            return obj;
+        }
+
+        private static GameObject CreatePerson(string name, Vector3 position, Color shirt, Transform parent, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg)
+        {
+            GameObject root = new GameObject(name);
+            if (parent != null) root.transform.SetParent(parent);
+            root.transform.position = position;
+            Cube("Body", position + new Vector3(0, 0.9f, 0), new Vector3(0.55f, 0.72f, 0.32f), shirt, root.transform);
+            Sphere("Head", position + new Vector3(0, 1.47f, 0), new Vector3(0.48f, 0.52f, 0.43f), new Color(0.95f, 0.76f, 0.59f), root.transform);
+            Cube("Hair", position + new Vector3(0, 1.72f, 0), new Vector3(0.5f, 0.13f, 0.43f), Navy, root.transform);
+            leftArm = Limb("Left Arm", root.transform, new Vector3(-0.34f, 1.2f, 0), new Vector3(0.18f, 0.65f, 0.2f), shirt);
+            rightArm = Limb("Right Arm", root.transform, new Vector3(0.34f, 1.2f, 0), new Vector3(0.18f, 0.65f, 0.2f), shirt);
+            leftLeg = Limb("Left Leg", root.transform, new Vector3(-0.16f, 0.56f, 0), new Vector3(0.2f, 0.72f, 0.2f), Navy);
+            rightLeg = Limb("Right Leg", root.transform, new Vector3(0.16f, 0.56f, 0), new Vector3(0.2f, 0.72f, 0.2f), Navy);
+            return root;
+        }
+
+        private static Transform Limb(string name, Transform root, Vector3 localPivot, Vector3 size, Color color)
+        {
+            GameObject pivot = new GameObject(name);
+            pivot.transform.SetParent(root, false);
+            pivot.transform.localPosition = localPivot;
+            GameObject mesh = Cube(name + " mesh", pivot.position, size, color, pivot.transform);
+            mesh.transform.localPosition = new Vector3(0, -size.y * 0.42f, 0);
+            return pivot.transform;
+        }
+    }
+}
