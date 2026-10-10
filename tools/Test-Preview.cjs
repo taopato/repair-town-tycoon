@@ -7,7 +7,7 @@ const { pathToFileURL } = require('node:url');
 
 const root = path.resolve(__dirname, '..');
 const chrome = String.raw`C:\Program Files\Google\Chrome\Application\chrome.exe`;
-const profile = path.join(root, 'Artifacts', 'ChromeSmokeProfile');
+const profile = path.join(root, 'Artifacts', `ChromeSmokeProfile-${process.pid}-${Date.now()}`);
 const portFile = path.join(profile, 'DevToolsActivePort');
 fs.mkdirSync(profile, { recursive: true });
 const pageUrl = pathToFileURL(path.join(root, 'preview', 'index.html')).href;
@@ -58,7 +58,10 @@ async function run() {
     await pause(700);
     const restored = await evalJs('document.querySelector("#coins").textContent + "/" + document.querySelector("#stationCount").textContent + "/" + document.querySelector("#title").textContent');
     if (restored !== '20/2/3/Repair Town') throw new Error(`Local save failed: ${restored}`);
-    console.log('PASS preview: initial money, workstation purchase, TR/EN, reload persistence');
+    await pause(25000);
+    const earned = Number(await evalJs('document.querySelector("#coins").textContent'));
+    if (earned <= 20) throw new Error(`Customers did not generate repair income: ${earned}`);
+    console.log('PASS preview: purchase, TR/EN, reload persistence, automatic repair income');
   } finally {
     try { await send('Browser.close'); } catch { /* browser already closed */ }
     ws.close();

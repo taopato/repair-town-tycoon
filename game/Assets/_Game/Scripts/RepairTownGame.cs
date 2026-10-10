@@ -108,6 +108,7 @@ namespace RepairTown
             RefreshAll();
         }
 
+
         private void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
@@ -182,7 +183,7 @@ namespace RepairTown
                 cameraObject.transform.position = new Vector3(0f, 18f, -18f);
                 cameraObject.transform.LookAt(new Vector3(0f, 0f, 1f));
             }
-            if (FindObjectOfType<Light>() == null)
+            if (FindAnyObjectByType<Light>() == null)
             {
                 GameObject lightObject = new GameObject("Sun");
                 Light light = lightObject.AddComponent<Light>();
@@ -540,9 +541,7 @@ namespace RepairTown
             obj.name = name;
             if (parent != null) obj.transform.SetParent(parent);
             obj.transform.position = position; obj.transform.localScale = scale;
-            Material material = new Material(Shader.Find("Standard"));
-            material.color = color;
-            obj.GetComponent<Renderer>().material = material;
+            obj.GetComponent<Renderer>().material.color = color;
             return obj;
         }
 
@@ -552,9 +551,7 @@ namespace RepairTown
             obj.name = name;
             if (parent != null) obj.transform.SetParent(parent);
             obj.transform.position = position; obj.transform.localScale = scale;
-            Material material = new Material(Shader.Find("Standard"));
-            material.color = color;
-            obj.GetComponent<Renderer>().material = material;
+            obj.GetComponent<Renderer>().material.color = color;
             return obj;
         }
 
@@ -578,7 +575,7 @@ namespace RepairTown
             GameObject pivot = new GameObject(name);
             pivot.transform.SetParent(root, false);
             pivot.transform.localPosition = localPivot;
-            GameObject mesh = Cube(name + " mesh", pivot.position, size, color, pivot.transform);
+            GameObject mesh = Cube(name + " mesh", pivot.transform.position, size, color, pivot.transform);
             mesh.transform.localPosition = new Vector3(0, -size.y * 0.42f, 0);
             return pivot.transform;
         }

@@ -4,11 +4,13 @@ Geçici çalışma adı: **Repair Town Tycoon / Tamirci Mahallesi**. Adın mağa
 
 Amaç: Sports City Tycoon'da sevilen görünür tesis büyümesini, kendi görsel kimliği olan bir tamirci mahallesinde denemek. Oyuncu işletmeyi yönetir; müşteriler ve ustalar otomatik hareket eder.
 
-**Durum:** Bu depo başlangıç planını ve hazırlık araçlarını içerir. Henüz Unity projesi, çalışan oyun veya APK oluşturulmadı. Gerçek ilerleme [STATUS.md](STATUS.md) dosyasında tutulur.
+**Durum:** Unity projesi ve Windows geliştirme build'i hazır; Android APK henüz hazırlanıyor. Doğrulanmış ilerleme ve eksikler [STATUS.md](STATUS.md) dosyasında tutulur.
 
 Kurulum beklerken açılabilen [tarayıcı önizlemesi](preview/index.html) eklendi. `preview/index.html` dosyasına çift tıklayarak müşteri gelişi, otomatik tamir, para, istasyon ve ikinci dükkân akışını deneyebilirsin. Bu HTML önizlemesi Android APK veya Unity oyun çıktısı değildir.
 
-Önizleme için otomatik kontrol: `node tools/Test-Preview.cjs`. Chrome ile satın alma, dil değişimi ve yerel kaydı dener.
+Önizleme için otomatik kontrol: `node tools/Test-Preview.cjs`. Chrome ile satın alma, dil değişimi, yerel kayıt ve otomatik tamir gelirini dener.
+
+Unity projesini Hub'da `game/` klasöründen aç. Ana sahne `Assets/_Game/Scenes/WorkshopPrototype.unity`; Play ile dene. Windows build'i yalnızca yerel makinede `Artifacts/Windows/RepairTown.exe` yolunda bulunur (GitHub'a büyük build dosyaları yüklenmez). Android APK hazırlandığında yolu ve durumu STATUS'ta yazılacak.
 
 ## Nereden başlayacağım?
 
