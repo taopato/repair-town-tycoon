@@ -10,6 +10,7 @@
 [Rr]ecordings/
 .vs/
 .vsconfig
+.utmp/
 .idea/
 *.csproj
 *.sln
