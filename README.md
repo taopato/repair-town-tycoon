@@ -4,13 +4,13 @@ Geçici çalışma adı: **Repair Town Tycoon / Tamirci Mahallesi**. Adın mağa
 
 Amaç: Sports City Tycoon'da sevilen görünür tesis büyümesini, kendi görsel kimliği olan bir tamirci mahallesinde denemek. Oyuncu işletmeyi yönetir; müşteriler ve ustalar otomatik hareket eder.
 
-**Durum:** Unity projesi, Windows geliştirme build'i ve ARM64 Android test APK'sı hazır. Gerçek telefon/görsel etkileşim testi henüz yapılmadı. Doğrulanmış ilerleme ve eksikler [STATUS.md](STATUS.md) dosyasında tutulur.
+**Durum:** Unity projesi, Windows geliştirme build'i ve ARM64 Android test APK'sı hazır. Unity'nin gerçek render görüntüsü ve otomatik oynanış/kayıt testleri alındı; gerçek telefonda dokunmatik test henüz yapılmadı. Doğrulanmış ilerleme ve eksikler [STATUS.md](STATUS.md) dosyasında tutulur.
 
 Kurulum beklerken açılabilen [tarayıcı önizlemesi](preview/index.html) eklendi. `preview/index.html` dosyasına çift tıklayarak müşteri gelişi, otomatik tamir, para, istasyon ve ikinci dükkân akışını deneyebilirsin. Bu HTML önizlemesi Android APK veya Unity oyun çıktısı değildir.
 
 Önizleme için otomatik kontrol: `node tools/Test-Preview.cjs`. Chrome ile satın alma, dil değişimi, yerel kayıt ve otomatik tamir gelirini dener.
 
-Unity projesini Hub'da `game/` klasöründen aç. Ana sahne `Assets/_Game/Scenes/WorkshopPrototype.unity`; Play ile dene. Windows build'i `Artifacts/Windows/RepairTown.exe`, Android test APK'sı `Artifacts/Android/RepairTown-0.1.0-arm64-dev.apk` yolundadır. Bunlar büyük yerel build dosyaları olduğundan GitHub geçmişine eklenmez. APK ARM64 gerçek telefon içindir; mevcut x86 emülatöre uygun değildir.
+Unity projesini Hub'da `game/` klasöründen aç. Ana sahne `Assets/_Game/Scenes/WorkshopPrototype.unity`; Play ile dene. Windows build'i `Artifacts/Windows/RepairTown.exe`, Android test APK'sı `Artifacts/Android/RepairTown-0.2.0-arm64-dev.apk` yolundadır. Son Unity render görüntüsü `Artifacts/Screenshots/unity-offscreen.png` içindedir. Bunlar büyük yerel build dosyaları olduğundan GitHub geçmişine eklenmez. APK ARM64 gerçek telefon içindir; mevcut x86 emülatöre uygun değildir.
 
 ## Nereden başlayacağım?
 
@@ -22,6 +22,8 @@ Unity projesini Hub'da `game/` klasöründen aç. Ana sahne `Assets/_Game/Scenes
 6. Uygulama: [03 — Teknik kararlar](docs/03-TEKNIK-KARARLAR.md).
 7. Test ve teslim: [05 — Test rehberi](docs/05-TEST-VE-TESLIM.md).
 8. Araştırma: [07 — Kaynaklar](docs/07-KAYNAKLAR.md).
+9. Oynanış akışı ve sonraki üretim sırası: [08 — Oynanış algoritması](docs/08-OYNANIS-ALGORITMASI.md).
+10. Gece onay pencerelerinin açıklaması: [09 — Onay pencereleri](docs/09-ONAY-PENCERELERI.md).
 
 ## Dosyaların konumu
 

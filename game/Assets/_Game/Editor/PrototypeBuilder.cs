@@ -13,10 +13,12 @@ namespace RepairTown.EditorTools
     public static class PrototypeBuilder
     {
         private const string ScenePath = "Assets/_Game/Scenes/WorkshopPrototype.unity";
+        private const string MaterialPath = "Assets/_Game/Resources/PrototypeMaterial.mat";
 
         [MenuItem("Repair Town/Create or Update Prototype Scene")]
         public static void CreateOrUpdate()
         {
+            EnsureMaterial();
             Directory.CreateDirectory("Assets/_Game/Scenes");
             Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
             GameObject root = new GameObject("Repair Town Game");
@@ -53,15 +55,15 @@ namespace RepairTown.EditorTools
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town Prototype";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.taopato.repairtown.prototype");
-            PlayerSettings.bundleVersion = "0.1.0";
-            PlayerSettings.Android.bundleVersionCode = 1;
+            PlayerSettings.bundleVersion = "0.2.0";
+            PlayerSettings.Android.bundleVersionCode = 2;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             EditorUserBuildSettings.buildAppBundle = false;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
             Directory.CreateDirectory(root);
-            string path = Path.Combine(root, "RepairTown-0.1.0-arm64-dev.apk");
+            string path = Path.Combine(root, "RepairTown-0.2.0-arm64-dev.apk");
             BuildPlayerOptions options = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
@@ -76,7 +78,19 @@ namespace RepairTown.EditorTools
 
         private static void EnsureScene()
         {
+            EnsureMaterial();
             if (!File.Exists(ScenePath)) CreateOrUpdate();
+        }
+
+        private static void EnsureMaterial()
+        {
+            if (AssetDatabase.LoadAssetAtPath<Material>(MaterialPath) != null) return;
+            Directory.CreateDirectory("Assets/_Game/Resources");
+            Shader shader = Shader.Find("Standard");
+            if (shader == null) throw new Exception("Built-in Standard shader was not found in the Editor.");
+            Material material = new Material(shader) { name = "Prototype Material" };
+            AssetDatabase.CreateAsset(material, MaterialPath);
+            AssetDatabase.SaveAssets();
         }
     }
 }
