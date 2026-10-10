@@ -4,13 +4,13 @@ Geçici çalışma adı: **Repair Town Tycoon / Tamirci Mahallesi**. Adın mağa
 
 Amaç: Sports City Tycoon'da sevilen görünür tesis büyümesini, kendi görsel kimliği olan bir tamirci mahallesinde denemek. Oyuncu işletmeyi yönetir; müşteriler ve ustalar otomatik hareket eder.
 
-**Durum:** Üç dükkânlı Unity prototipi, Windows geliştirme build'i ve ARM64 Android test APK'sı hazır. Unity'nin gerçek render görüntüsü ve otomatik oynanış/kayıt testleri alındı; gerçek telefonda dokunmatik test henüz yapılmadı. Doğrulanmış ilerleme ve eksikler [STATUS.md](STATUS.md) dosyasında tutulur.
+**Durum:** Üç dükkânlı Unity prototipi, Windows geliştirme build'i ve ARM64 Android test APK'sı hazır. 0.6.0 ile kuyruk kapasitesi yükseltmesi, ayarlar menüsü, ses efektleri, iki saatle sınırlı çevrimdışı kazanç ve özgün ikon eklendi. Gerçek telefonda dokunmatik test henüz yapılmadı; TestFlight build'i yok. Doğrulanmış ilerleme ve eksikler [STATUS.md](STATUS.md) dosyasında tutulur.
 
 Kurulum beklerken açılabilen [tarayıcı önizlemesi](preview/index.html) eklendi. `preview/index.html` dosyasına çift tıklayarak müşteri gelişi, otomatik tamir, para, istasyon ve ikinci dükkân akışını deneyebilirsin. Bu HTML önizlemesi Android APK veya Unity oyun çıktısı değildir.
 
 Önizleme için otomatik kontrol: `node tools/Test-Preview.cjs`. Chrome ile satın alma, dil değişimi, yerel kayıt ve otomatik tamir gelirini dener.
 
-Unity projesini Hub'da `game/` klasöründen aç. Ana sahne `Assets/_Game/Scenes/WorkshopPrototype.unity`; Play ile dene. Windows build'i `Artifacts/Windows/RepairTown.exe`, Android test APK'sı `Artifacts/Android/RepairTown-0.5.0-arm64-dev.apk` yolundadır. Unity görüntüleri `Artifacts/Screenshots/unity-offscreen.png` ve `Artifacts/Screenshots/unity-safe-area.png` içindedir. İkinci görüntü çentik için ayrılan alanı taklit eden Windows testidir, gerçek telefon testi değildir. Bunlar büyük yerel build dosyaları olduğundan GitHub geçmişine eklenmez. APK ARM64 gerçek telefon içindir; mevcut x86 emülatöre uygun değildir.
+Unity projesini Hub'da `game/` klasöründen aç. Ana sahne `Assets/_Game/Scenes/WorkshopPrototype.unity`; Play ile dene. Windows build'i `Artifacts/Windows/RepairTown.exe`, Android test APK'sı `Artifacts/Android/RepairTown-0.6.0-arm64-dev.apk` yolundadır. Unity görüntüleri `Artifacts/Screenshots/unity-offscreen.png`, `unity-settings.png` ve `unity-safe-area.png` içindedir. Sonuncusu çentik için ayrılan alanı taklit eden Windows testidir, gerçek telefon testi değildir. Büyük yerel build dosyaları GitHub geçmişine eklenmez. APK ARM64 gerçek telefon içindir; mevcut x86 emülatöre uygun değildir. iOS için [TestFlight hazırlık yolu](docs/11-TESTFLIGHT-HAZIRLIK.md) ayrı tutulur.
 
 ## Nereden başlayacağım?
 

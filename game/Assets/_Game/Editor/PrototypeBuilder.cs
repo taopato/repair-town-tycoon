@@ -7,6 +7,9 @@ using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+#if UNITY_EDITOR_WIN
+using UnityEditor.Android;
+#endif
 
 namespace RepairTown.EditorTools
 {
@@ -14,6 +17,9 @@ namespace RepairTown.EditorTools
     {
         private const string ScenePath = "Assets/_Game/Scenes/WorkshopPrototype.unity";
         private const string MaterialPath = "Assets/_Game/Resources/PrototypeMaterial.mat";
+        private const string IconPath = "Assets/_Game/Art/RepairTownIcon.png";
+        private const string ForegroundIconPath = "Assets/_Game/Art/RepairTownIconForeground.png";
+        private const string BackgroundIconPath = "Assets/_Game/Art/RepairTownIconBackground.png";
 
         [MenuItem("Repair Town/Create or Update Prototype Scene")]
         public static void CreateOrUpdate()
@@ -33,6 +39,7 @@ namespace RepairTown.EditorTools
         public static void BuildWindows()
         {
             EnsureScene();
+            ApplyIcon(NamedBuildTarget.Standalone);
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Windows"));
             Directory.CreateDirectory(root);
             string path = Path.Combine(root, "RepairTown.exe");
@@ -52,18 +59,22 @@ namespace RepairTown.EditorTools
         public static void BuildAndroid()
         {
             EnsureScene();
+            ApplyIcon(NamedBuildTarget.Android);
+#if UNITY_EDITOR_WIN
+            ApplyAndroidPlatformIcons();
+#endif
             PlayerSettings.companyName = "Taopato";
-            PlayerSettings.productName = "Repair Town Prototype";
+            PlayerSettings.productName = "Repair Town";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.taopato.repairtown.prototype");
-            PlayerSettings.bundleVersion = "0.5.0";
-            PlayerSettings.Android.bundleVersionCode = 6;
+            PlayerSettings.bundleVersion = "0.6.0";
+            PlayerSettings.Android.bundleVersionCode = 7;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             EditorUserBuildSettings.buildAppBundle = false;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
             Directory.CreateDirectory(root);
-            string path = Path.Combine(root, "RepairTown-0.5.0-arm64-dev.apk");
+            string path = Path.Combine(root, "RepairTown-0.6.0-arm64-dev.apk");
             BuildPlayerOptions options = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
@@ -75,6 +86,80 @@ namespace RepairTown.EditorTools
             if (report.summary.result != BuildResult.Succeeded) throw new Exception("Android build failed: " + report.summary.result);
             Debug.Log("Android build ready: " + path);
         }
+
+        [MenuItem("Repair Town/Build iOS Xcode Project (macOS only)")]
+        public static void BuildIOSProject()
+        {
+            if (Application.platform != RuntimePlatform.OSXEditor)
+                throw new Exception("iOS/TestFlight requires a macOS Unity Editor, iOS Build Support and Xcode. This Windows machine cannot produce an IPA.");
+            string bundleId = Environment.GetEnvironmentVariable("REPAIR_TOWN_IOS_BUNDLE_ID");
+            if (string.IsNullOrWhiteSpace(bundleId) || !bundleId.Contains("."))
+                throw new Exception("Set REPAIR_TOWN_IOS_BUNDLE_ID to the exact bundle ID registered in App Store Connect.");
+            EnsureScene();
+            ApplyIcon(NamedBuildTarget.iOS);
+            PlayerSettings.companyName = "Taopato";
+            PlayerSettings.productName = "Repair Town";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, bundleId);
+            PlayerSettings.bundleVersion = "0.6.0";
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/iOS/RepairTown"));
+            Directory.CreateDirectory(Path.GetDirectoryName(path));
+            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = BuildTarget.iOS,
+                options = BuildOptions.None
+            });
+            if (report.summary.result != BuildResult.Succeeded) throw new Exception("iOS Xcode project build failed: " + report.summary.result);
+            Debug.Log("iOS Xcode project ready: " + path + ". Archive, sign and upload with Xcode on macOS.");
+        }
+
+        private static void ApplyIcon(NamedBuildTarget target)
+        {
+            Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
+            if (icon == null) throw new Exception("Missing app icon: " + IconPath);
+            int[] sizes = PlayerSettings.GetIconSizes(target, IconKind.Application);
+            if (sizes.Length == 0) { Debug.LogWarning("No legacy icon slots for " + target + "; assign platform icons in Player Settings before release."); return; }
+            Texture2D[] icons = new Texture2D[sizes.Length];
+            for (int i = 0; i < icons.Length; i++) icons[i] = icon;
+            PlayerSettings.SetIcons(target, icons, IconKind.Application);
+            Debug.Log("App icon assigned to " + target + " (" + icons.Length + " slots).");
+        }
+
+#if UNITY_EDITOR_WIN
+        private static void ApplyAndroidPlatformIcons()
+        {
+            EnsureAdaptiveBackground();
+            Texture2D foreground = AssetDatabase.LoadAssetAtPath<Texture2D>(ForegroundIconPath);
+            Texture2D background = AssetDatabase.LoadAssetAtPath<Texture2D>(BackgroundIconPath);
+            if (foreground == null || background == null) throw new Exception("Android icon layers are missing.");
+            PlatformIcon[] adaptive = PlayerSettings.GetPlatformIcons(NamedBuildTarget.Android, AndroidPlatformIconKind.Adaptive);
+            for (int i = 0; i < adaptive.Length; i++) adaptive[i].SetTextures(new[] { background, foreground });
+            PlayerSettings.SetPlatformIcons(NamedBuildTarget.Android, AndroidPlatformIconKind.Adaptive, adaptive);
+            Debug.Log("Android adaptive app icon assigned (" + adaptive.Length + " slots).");
+        }
+
+        private static void EnsureAdaptiveBackground()
+        {
+            if (File.Exists(BackgroundIconPath)) return;
+            Texture2D texture = new Texture2D(512, 512, TextureFormat.RGB24, false);
+            Color center = new Color(0.23f, 0.71f, 0.69f);
+            Color edge = new Color(0.08f, 0.34f, 0.43f);
+            for (int y = 0; y < 512; y++)
+            for (int x = 0; x < 512; x++)
+            {
+                float distance = Mathf.Clamp01(Vector2.Distance(new Vector2(x, y), new Vector2(256, 256)) / 360f);
+                texture.SetPixel(x, y, Color.Lerp(center, edge, distance * distance));
+            }
+            texture.Apply();
+            Directory.CreateDirectory(Path.GetDirectoryName(BackgroundIconPath));
+            File.WriteAllBytes(BackgroundIconPath, texture.EncodeToPNG());
+            UnityEngine.Object.DestroyImmediate(texture);
+            AssetDatabase.ImportAsset(BackgroundIconPath, ImportAssetOptions.ForceSynchronousImport);
+        }
+#endif
 
         private static void EnsureScene()
         {
