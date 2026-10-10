@@ -89,6 +89,8 @@ namespace RepairTown
         private Font font;
         private float noticeUntil;
         private int completedJobs;
+        private int repairEffectFrames;
+        private int successEffectFrames;
         private readonly int[] completedByKind = new int[Enum.GetValues(typeof(ItemKind)).Length];
         private long completedJobIncome;
         private int selectedShop;
@@ -147,6 +149,10 @@ namespace RepairTown
             public Transform itemAnchor;
             public GameObject progressTrack;
             public Transform progressFill;
+            public GameObject repairEffect;
+            public Renderer[] repairSparks;
+            public bool effectSuccess;
+            public float successUntil;
             public Customer customer;
             public float remaining;
             public float total;
@@ -576,9 +582,10 @@ namespace RepairTown
                 bool queuesSafe = true;
                 foreach (ShopRuntime shop in shops) queuesSafe &= shop.queue.Count <= shop.queueLimit;
                 bool passed = completedJobs >= 10 && customers.Count <= MaxCustomers && queuesSafe && shops[0].lostCustomers > 0 && shops[0].lostCustomers < appliances && appliances > 0 && distinctAppliances >= 2;
+                passed &= repairEffectFrames > 0 && successEffectFrames > 0;
                 passed &= computerSmokeMode ? laptops > 0 && phones > 0 : phoneSmokeMode ? phones > 0 && laptops == 0 : phones == 0 && laptops == 0;
                 passed &= completedJobs == appliances + phones + laptops && save.coins == 80 + completedJobIncome;
-                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", lost=" + shops[0].lostCustomers + ", queuesSafe=" + queuesSafe + ", applianceVariety=" + distinctAppliances + ", phones=" + phones + ", computers=" + laptops);
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", lost=" + shops[0].lostCustomers + ", queuesSafe=" + queuesSafe + ", applianceVariety=" + distinctAppliances + ", phones=" + phones + ", computers=" + laptops + ", repairFx=" + repairEffectFrames + ", successFx=" + successEffectFrames);
                 Application.Quit(passed ? 0 : 1);
             }
         }
@@ -1006,6 +1013,14 @@ namespace RepairTown
             Cube("Progress background", p + new Vector3(0, 1.56f, 0), new Vector3(1.45f, 0.13f, 0.13f), Navy, station.progressTrack.transform);
             station.progressFill = Cube("Progress fill", p + new Vector3(-0.65f, 1.56f, -0.02f), new Vector3(0.08f, 0.09f, 0.16f), Teal, station.progressTrack.transform).transform;
             station.progressTrack.SetActive(false);
+            station.repairEffect = new GameObject("Visible repair sparks");
+            station.repairEffect.transform.SetParent(stationRoot.transform);
+            station.repairEffect.transform.position = p + new Vector3(0, 1.12f, 0);
+            Vector3[] sparks = { new Vector3(-0.42f, 0.07f, 0), new Vector3(0.42f, 0.13f, 0), new Vector3(0, 0.26f, -0.34f), new Vector3(0, 0.05f, 0.34f) };
+            station.repairSparks = new Renderer[sparks.Length];
+            for (int spark = 0; spark < sparks.Length; spark++)
+                station.repairSparks[spark] = Sphere("Repair spark " + spark, station.repairEffect.transform.position + sparks[spark], new Vector3(0.14f, 0.14f, 0.14f), new Color(1f, 0.73f, 0.25f), station.repairEffect.transform).GetComponent<Renderer>();
+            station.repairEffect.SetActive(false);
             GameObject worker = CreatePerson("Repair worker", p + new Vector3(0, 0.08f, 1.35f), shop.color, stationRoot.transform, out Transform leftArm, out _, out _, out _);
             worker.transform.localRotation = Quaternion.Euler(0, 180f, 0);
             station.workerArm = leftArm;
@@ -1064,6 +1079,21 @@ namespace RepairTown
                 Station station = shop.stations[i];
                 if (station.workerArm != null) station.workerArm.localRotation = station.customer != null && station.customer.phase == CustomerPhase.Repairing ? Quaternion.Euler(Mathf.Sin(Time.time * 9f) * 30f, 0, 0) : Quaternion.identity;
                 SetAnimation(station.workerAnimator, station.customer != null && station.customer.phase == CustomerPhase.Repairing ? "Repair" : "Idle");
+                bool repairing = station.customer != null && station.customer.phase == CustomerPhase.Repairing;
+                bool visibleEffect = repairing || Time.time < station.successUntil;
+                if (repairing) repairEffectFrames++;
+                else if (visibleEffect) successEffectFrames++;
+                if (station.repairEffect.activeSelf != visibleEffect) station.repairEffect.SetActive(visibleEffect);
+                if (visibleEffect)
+                {
+                    if (repairing && station.effectSuccess)
+                    {
+                        foreach (Renderer spark in station.repairSparks) spark.sharedMaterial = MaterialFor(new Color(1f, 0.73f, 0.25f));
+                        station.effectSuccess = false;
+                    }
+                    station.repairEffect.transform.Rotate(0f, dt * 240f, 0f);
+                    station.repairEffect.transform.localScale = Vector3.one * (0.92f + 0.12f * Mathf.Sin(Time.time * 11f));
+                }
                 if (station.customer == null || station.customer.phase != CustomerPhase.Repairing) continue;
                 station.remaining -= dt;
                 float progress = Mathf.Clamp01(1f - station.remaining / station.total);
@@ -1093,6 +1123,9 @@ namespace RepairTown
                 customer.carriedItem.localRotation = Quaternion.identity;
                 customer.carriedItem.localScale = Vector3.one;
                 customer.itemStatus.sharedMaterial = MaterialFor(new Color(0.30f, 0.87f, 0.54f));
+                foreach (Renderer spark in station.repairSparks) spark.sharedMaterial = MaterialFor(new Color(0.30f, 0.87f, 0.54f));
+                station.effectSuccess = true;
+                station.successUntil = Time.time + 0.85f;
                 station.progressTrack.SetActive(false);
                 customer.phase = CustomerPhase.Leaving;
                 customer.target = shop.index == 0 ? new Vector3(-14f, 0.12f, -4.4f) : shop.index == 1 ? new Vector3(14f, 0.12f, -4.4f) : new Vector3(25f, 0.12f, -4.4f);
@@ -1319,14 +1352,14 @@ namespace RepairTown
             UpdateSafeArea();
             GameObject eventSystem = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.EventSystems.StandaloneInputModule));
             eventSystem.transform.SetParent(canvasObject.transform);
-            Panel("Top bar", new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 112), Navy);
-            Label("title", "Repair Town", new Vector2(36, -22), new Vector2(420, 70), 42, TextAnchor.MiddleLeft, Color.white);
-            coinText = Label("coins", "", new Vector2(-690, -22), new Vector2(385, 70), 36, TextAnchor.MiddleRight, new Color(1f, 0.87f, 0.42f), true);
-            MakeButton("settings", "", new Vector2(-260, -24), new Vector2(120, 67), ToggleSettings, true, new Color(0.32f, 0.46f, 0.54f));
-            MakeButton("language", "EN / TR", new Vector2(-125, -24), new Vector2(115, 67), SwitchLanguage, true, Teal);
-            Panel("Bottom bar", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 184), new Color(0.10f, 0.18f, 0.25f, 0.93f));
-            Label("selected", "", new Vector2(30, 103), new Vector2(490, 63), 32, TextAnchor.MiddleLeft, Color.white);
-            Label("stats", "", new Vector2(30, 39), new Vector2(520, 55), 25, TextAnchor.MiddleLeft, Cream);
+            Panel("Top bar", new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 88), Navy);
+            Label("title", "Repair Town", new Vector2(32, -12), new Vector2(420, 60), 37, TextAnchor.MiddleLeft, Color.white);
+            coinText = Label("coins", "", new Vector2(-690, -12), new Vector2(385, 60), 32, TextAnchor.MiddleRight, new Color(1f, 0.87f, 0.42f), true);
+            MakeButton("settings", "", new Vector2(-250, -15), new Vector2(110, 58), ToggleSettings, true, new Color(0.32f, 0.46f, 0.54f));
+            MakeButton("language", "EN / TR", new Vector2(-125, -15), new Vector2(110, 58), SwitchLanguage, true, Teal);
+            Panel("Bottom bar", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 146), new Color(0.10f, 0.18f, 0.25f, 0.93f));
+            Label("selected", "", new Vector2(30, 81), new Vector2(490, 50), 29, TextAnchor.MiddleLeft, Color.white);
+            Label("stats", "", new Vector2(30, 30), new Vector2(520, 43), 23, TextAnchor.MiddleLeft, Cream);
             MakeButton("station", "", new Vector2(660, 53), new Vector2(330, 95), AddStation, false, Coral);
             MakeButton("speed", "", new Vector2(1010, 53), new Vector2(330, 95), UpgradeSpeed, false, Teal);
             MakeButton("queue", "", new Vector2(1010, 53), new Vector2(250, 95), UpgradeQueue, false, new Color(0.38f, 0.58f, 0.77f));
@@ -1335,23 +1368,23 @@ namespace RepairTown
             StretchBottomButton("speed", 0.52f, 0.68f);
             StretchBottomButton("queue", 0.68f, 0.84f);
             StretchBottomButton("phone", 0.84f, 1f);
-            MakeButton("applianceTab", "", new Vector2(26, -128), new Vector2(210, 66), () => SelectShop(0), false, Coral, true);
-            MakeButton("phoneTab", "", new Vector2(246, -128), new Vector2(210, 66), () => SelectShop(1), false, Teal, true);
-            MakeButton("computerTab", "", new Vector2(466, -128), new Vector2(210, 66), () => SelectShop(2), false, new Color(0.52f,0.48f,0.77f), true);
+            MakeButton("applianceTab", "", new Vector2(26, -99), new Vector2(210, 58), () => SelectShop(0), false, Coral, true);
+            MakeButton("phoneTab", "", new Vector2(246, -99), new Vector2(210, 58), () => SelectShop(1), false, Teal, true);
+            MakeButton("computerTab", "", new Vector2(466, -99), new Vector2(210, 58), () => SelectShop(2), false, new Color(0.52f,0.48f,0.77f), true);
             GameObject objectiveCard = new GameObject("Objective card", typeof(RectTransform), typeof(Image));
             objectiveCard.transform.SetParent(safeRoot, false);
             RectTransform objectiveRect = objectiveCard.GetComponent<RectTransform>();
             objectiveRect.anchorMin = objectiveRect.anchorMax = new Vector2(1f, 1f);
             objectiveRect.pivot = new Vector2(0f, 1f);
-            objectiveRect.anchoredPosition = new Vector2(-800f, -128f);
-            objectiveRect.sizeDelta = new Vector2(760f, 65f);
+            objectiveRect.anchoredPosition = new Vector2(-800f, -99f);
+            objectiveRect.sizeDelta = new Vector2(760f, 58f);
             Image objectiveImage = objectiveCard.GetComponent<Image>();
             objectiveImage.sprite = RoundedUiSprite();
             objectiveImage.type = Image.Type.Sliced;
             objectiveImage.color = new Color(0.98f, 0.96f, 0.88f, 0.9f);
             objectiveImage.raycastTarget = false;
-            objectiveText = Label("objective", "", new Vector2(-800, -128), new Vector2(760, 65), 24, TextAnchor.MiddleRight, Navy, true);
-            noticeText = Label("notice", "", new Vector2(-1100, -235), new Vector2(640, 72), 30, TextAnchor.MiddleCenter, Navy, true);
+            objectiveText = Label("objective", "", new Vector2(-800, -99), new Vector2(760, 58), 23, TextAnchor.MiddleRight, Navy, true);
+            noticeText = Label("notice", "", new Vector2(-1100, -205), new Vector2(640, 72), 30, TextAnchor.MiddleCenter, Navy, true);
             BuildSettingsPanel();
         }
 
@@ -1392,8 +1425,8 @@ namespace RepairTown
             rect.anchorMin = new Vector2(left, 0f);
             rect.anchorMax = new Vector2(right, 0f);
             rect.pivot = Vector2.zero;
-            rect.offsetMin = new Vector2(8f, 53f);
-            rect.offsetMax = new Vector2(-8f, 148f);
+            rect.offsetMin = new Vector2(8f, 30f);
+            rect.offsetMax = new Vector2(-8f, 120f);
         }
 
         private GameObject Panel(string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size, Color color)
