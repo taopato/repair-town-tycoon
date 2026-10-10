@@ -55,6 +55,8 @@ namespace RepairTown
         private readonly Dictionary<string, Text> labels = new Dictionary<string, Text>();
         private readonly Dictionary<string, Button> buttons = new Dictionary<string, Button>();
         private Canvas canvas;
+        private RectTransform safeRoot;
+        private Rect lastSafeArea;
         private Text coinText;
         private Text noticeText;
         private Text objectiveText;
@@ -78,6 +80,7 @@ namespace RepairTown
         private bool saveReadMode;
         private bool renderMode;
         private bool renderComputerMode;
+        private bool renderSafeAreaMode;
         private bool missionTestMode;
         private float smokeStartedAt;
 
@@ -145,7 +148,8 @@ namespace RepairTown
             saveWriteMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--save-write-test") >= 0;
             saveReadMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--save-read-test") >= 0;
             renderComputerMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-computer-test") >= 0;
-            renderMode = renderComputerMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
+            renderSafeAreaMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-safe-area-test") >= 0;
+            renderMode = renderComputerMode || renderSafeAreaMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
             if (smokeMode) { Time.timeScale = 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
@@ -164,6 +168,7 @@ namespace RepairTown
         {
             if (renderMode)
             {
+                if (renderSafeAreaMode && !ValidateSafeAreaLayout()) { Application.Quit(1); return; }
                 StartCoroutine(RenderTest());
                 return;
             }
@@ -188,11 +193,16 @@ namespace RepairTown
             bool computerButtonPassed = buttons["phone"].interactable;
             buttons["phone"].onClick.Invoke();
             bool computerPassed = save.computers.unlocked && save.coins == 0 && selectedShop == 2;
+            bool cameraPassed = Mathf.Approximately(targetCameraX, 11f);
+            buttons["applianceTab"].onClick.Invoke();
+            cameraPassed &= selectedShop == 0 && Mathf.Approximately(targetCameraX, 0f);
+            buttons["computerTab"].onClick.Invoke();
+            cameraPassed &= selectedShop == 2 && Mathf.Approximately(targetCameraX, 11f);
             string before = save.language;
             buttons["language"].onClick.Invoke();
             bool languagePassed = save.language != before;
-            bool passed = initialButtonPassed && stationPassed && speedPassed && unlockButtonPassed && unlockPassed && computerButtonPassed && computerPassed && languagePassed;
-            Debug.Log((passed ? "PASS" : "FAIL") + " Unity economy smoke: ui=" + initialButtonPassed + ", station=" + stationPassed + ", speed=" + speedPassed + ", phoneUi=" + unlockButtonPassed + ", phone=" + unlockPassed + ", computerUi=" + computerButtonPassed + ", computer=" + computerPassed + ", language=" + languagePassed);
+            bool passed = initialButtonPassed && stationPassed && speedPassed && unlockButtonPassed && unlockPassed && computerButtonPassed && computerPassed && cameraPassed && languagePassed;
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity economy smoke: ui=" + initialButtonPassed + ", station=" + stationPassed + ", speed=" + speedPassed + ", phoneUi=" + unlockButtonPassed + ", phone=" + unlockPassed + ", computerUi=" + computerButtonPassed + ", computer=" + computerPassed + ", camera=" + cameraPassed + ", language=" + languagePassed);
             Application.Quit(passed ? 0 : 1);
         }
 
@@ -331,7 +341,7 @@ namespace RepairTown
                 pixels.Apply();
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots"));
                 Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, renderComputerMode ? "unity-computer.png" : "unity-offscreen.png");
+                string path = Path.Combine(folder, renderSafeAreaMode ? "unity-safe-area.png" : renderComputerMode ? "unity-computer.png" : "unity-offscreen.png");
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
                 Debug.Log("PASS Unity render test: " + path);
             }
@@ -365,6 +375,7 @@ namespace RepairTown
             }
             UpdateCustomers(dt);
             UpdateCamera(dt);
+            UpdateSafeArea();
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
             if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 35f)
             {
@@ -437,6 +448,34 @@ namespace RepairTown
             if (Screen.width <= 0) return;
             float worldWidth = 2f * gameCamera.orthographicSize * gameCamera.aspect;
             targetCameraX = Mathf.Clamp(targetCameraX - deltaPixels * worldWidth / Screen.width, -2f, 13f);
+        }
+
+        private void UpdateSafeArea()
+        {
+            if (safeRoot == null || Screen.width <= 0 || Screen.height <= 0) return;
+            Rect safe = renderSafeAreaMode
+                ? new Rect(Screen.width * 0.06f, Screen.height * 0.04f, Screen.width * 0.88f, Screen.height * 0.92f)
+                : Screen.safeArea;
+            if (safe.Equals(lastSafeArea)) return;
+            lastSafeArea = safe;
+            safeRoot.anchorMin = new Vector2(safe.xMin / Screen.width, safe.yMin / Screen.height);
+            safeRoot.anchorMax = new Vector2(safe.xMax / Screen.width, safe.yMax / Screen.height);
+            safeRoot.offsetMin = Vector2.zero;
+            safeRoot.offsetMax = Vector2.zero;
+        }
+
+        private bool ValidateSafeAreaLayout()
+        {
+            Canvas.ForceUpdateCanvases();
+            bool inside = safeRoot.anchorMin.x > 0f && safeRoot.anchorMax.x < 1f;
+            foreach (string key in new[] { "station", "speed", "phone", "language" })
+            {
+                Bounds bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(safeRoot, buttons[key].transform);
+                inside &= bounds.min.x >= safeRoot.rect.xMin - 2f && bounds.max.x <= safeRoot.rect.xMax + 2f;
+                inside &= bounds.min.y >= safeRoot.rect.yMin - 2f && bounds.max.y <= safeRoot.rect.yMax + 2f;
+            }
+            Debug.Log((inside ? "PASS" : "FAIL") + " Unity safe area layout: left=" + safeRoot.anchorMin.x.ToString("0.00") + ", right=" + safeRoot.anchorMax.x.ToString("0.00"));
+            return inside;
         }
 
         private void OnApplicationPause(bool paused) { if (paused) Save(); }
@@ -822,6 +861,14 @@ namespace RepairTown
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1600, 900);
             scaler.matchWidthOrHeight = 0.5f;
+            GameObject safeObject = new GameObject("Safe UI", typeof(RectTransform));
+            safeRoot = safeObject.GetComponent<RectTransform>();
+            safeRoot.SetParent(canvas.transform, false);
+            safeRoot.anchorMin = Vector2.zero;
+            safeRoot.anchorMax = Vector2.one;
+            safeRoot.offsetMin = Vector2.zero;
+            safeRoot.offsetMax = Vector2.zero;
+            UpdateSafeArea();
             GameObject eventSystem = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.EventSystems.StandaloneInputModule));
             eventSystem.transform.SetParent(canvasObject.transform);
             Panel("Top bar", new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 112), Navy);
@@ -830,10 +877,13 @@ namespace RepairTown
             MakeButton("language", "EN / TR", new Vector2(-125, -24), new Vector2(115, 67), SwitchLanguage, true, Teal);
             Panel("Bottom bar", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 184), new Color(0.10f, 0.18f, 0.25f, 0.93f));
             Label("selected", "", new Vector2(30, 103), new Vector2(490, 63), 32, TextAnchor.MiddleLeft, Color.white);
-            Label("stats", "", new Vector2(30, 39), new Vector2(575, 55), 25, TextAnchor.MiddleLeft, Cream);
+            Label("stats", "", new Vector2(30, 39), new Vector2(520, 55), 25, TextAnchor.MiddleLeft, Cream);
             MakeButton("station", "", new Vector2(660, 53), new Vector2(330, 95), AddStation, false, Coral);
             MakeButton("speed", "", new Vector2(1010, 53), new Vector2(330, 95), UpgradeSpeed, false, Teal);
             MakeButton("phone", "", new Vector2(1350, 53), new Vector2(220, 95), UnlockNextShop, false, new Color(0.85f, 0.67f, 0.32f));
+            StretchBottomButton("station", 0.41f, 0.62f);
+            StretchBottomButton("speed", 0.62f, 0.84f);
+            StretchBottomButton("phone", 0.84f, 1f);
             MakeButton("applianceTab", "", new Vector2(26, -128), new Vector2(210, 66), () => SelectShop(0), false, Coral, true);
             MakeButton("phoneTab", "", new Vector2(246, -128), new Vector2(210, 66), () => SelectShop(1), false, Teal, true);
             MakeButton("computerTab", "", new Vector2(466, -128), new Vector2(210, 66), () => SelectShop(2), false, new Color(0.52f,0.48f,0.77f), true);
@@ -841,10 +891,20 @@ namespace RepairTown
             noticeText = Label("notice", "", new Vector2(-1100, -235), new Vector2(640, 72), 30, TextAnchor.MiddleCenter, Navy, true);
         }
 
+        private void StretchBottomButton(string key, float left, float right)
+        {
+            RectTransform rect = buttons[key].GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(left, 0f);
+            rect.anchorMax = new Vector2(right, 0f);
+            rect.pivot = Vector2.zero;
+            rect.offsetMin = new Vector2(8f, 53f);
+            rect.offsetMax = new Vector2(-8f, 148f);
+        }
+
         private GameObject Panel(string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size, Color color)
         {
             GameObject obj = new GameObject(name, typeof(RectTransform), typeof(Image));
-            obj.transform.SetParent(canvas.transform, false);
+            obj.transform.SetParent(safeRoot, false);
             RectTransform rect = obj.GetComponent<RectTransform>();
             rect.anchorMin = anchorMin; rect.anchorMax = anchorMax; rect.pivot = new Vector2(0, anchorMax.y > 0.5f ? 1 : 0);
             rect.anchoredPosition = position;
@@ -856,7 +916,7 @@ namespace RepairTown
         private Text Label(string key, string value, Vector2 position, Vector2 size, int fontSize, TextAnchor alignment, Color color, bool rightAnchor = false)
         {
             GameObject obj = new GameObject(key, typeof(RectTransform), typeof(Text));
-            obj.transform.SetParent(canvas.transform, false);
+            obj.transform.SetParent(safeRoot, false);
             RectTransform rect = obj.GetComponent<RectTransform>();
             rect.anchorMin = rightAnchor ? new Vector2(1, 1) : new Vector2(0, position.y < 0 ? 1 : 0);
             rect.anchorMax = rect.anchorMin;
@@ -872,7 +932,7 @@ namespace RepairTown
         private Button MakeButton(string key, string title, Vector2 position, Vector2 size, UnityEngine.Events.UnityAction action, bool rightAnchor, Color color, bool topAnchor = false)
         {
             GameObject obj = new GameObject(key, typeof(RectTransform), typeof(Image), typeof(Button));
-            obj.transform.SetParent(canvas.transform, false);
+            obj.transform.SetParent(safeRoot, false);
             RectTransform rect = obj.GetComponent<RectTransform>();
             rect.anchorMin = rightAnchor ? new Vector2(1, 1) : topAnchor ? new Vector2(0, 1) : new Vector2(0, 0);
             rect.anchorMax = rect.anchorMin;
