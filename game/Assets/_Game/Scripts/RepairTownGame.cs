@@ -544,7 +544,7 @@ namespace RepairTown
                 pixels.Apply();
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots"));
                 Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, renderEndgameMode ? "unity-endgame.png" : renderSettingsMode ? "unity-settings.png" : renderUpgradesMode ? "unity-upgrades-0.9.4.png" : renderSafeAreaMode ? "unity-safe-area.png" : renderComputerMode ? "unity-computer.png" : "unity-offscreen-0.9.4.png");
+                string path = Path.Combine(folder, renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSettingsMode ? "unity-settings-0.9.5.png" : renderUpgradesMode ? "unity-upgrades-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
                 Debug.Log("PASS Unity render test: " + path);
                 passed = true;
@@ -687,7 +687,7 @@ namespace RepairTown
         {
             Canvas.ForceUpdateCanvases();
             bool inside = safeRoot.anchorMin.x > 0f && safeRoot.anchorMax.x < 1f;
-            foreach (string key in new[] { "station", "speed", "phone", "language" })
+            foreach (string key in new[] { "upgrades", "applianceTab", "phoneTab", "computerTab", "station", "speed", "phone", "language" })
             {
                 Bounds bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(safeRoot, buttons[key].transform);
                 inside &= bounds.min.x >= safeRoot.rect.xMin - 2f && bounds.max.x <= safeRoot.rect.xMax + 2f;
@@ -1372,11 +1372,16 @@ namespace RepairTown
             UpdateSafeArea();
             GameObject eventSystem = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.EventSystems.StandaloneInputModule));
             eventSystem.transform.SetParent(canvasObject.transform);
-            Panel("Top bar", new Vector2(0, 1), new Vector2(1, 1), Vector2.zero, new Vector2(0, 88), Navy);
-            Label("title", "Repair Town", new Vector2(32, -12), new Vector2(420, 60), 37, TextAnchor.MiddleLeft, Color.white);
-            coinText = Label("coins", "", new Vector2(-690, -12), new Vector2(385, 60), 32, TextAnchor.MiddleRight, new Color(1f, 0.87f, 0.42f), true);
-            MakeButton("settings", "", new Vector2(-250, -15), new Vector2(110, 58), ToggleSettings, true, new Color(0.32f, 0.46f, 0.54f));
-            MakeButton("language", "EN / TR", new Vector2(-125, -15), new Vector2(110, 58), SwitchLanguage, true, Teal);
+            GameObject titlePill = Panel("Game title pill", new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -10), new Vector2(290, 62), new Color(0.10f, 0.18f, 0.25f, 0.94f));
+            titlePill.GetComponent<Image>().raycastTarget = false;
+            Label("title", "Repair Town", new Vector2(27, -13), new Vector2(265, 55), 27, TextAnchor.MiddleLeft, Color.white);
+            GameObject coinPill = Panel("Coin pill", new Vector2(1, 1), new Vector2(1, 1), new Vector2(-468, -10), new Vector2(205, 62), new Color(0.10f, 0.18f, 0.25f, 0.94f));
+            RectTransform coinRect = coinPill.GetComponent<RectTransform>();
+            coinRect.pivot = new Vector2(0f, 1f);
+            coinPill.GetComponent<Image>().raycastTarget = false;
+            coinText = Label("coins", "", new Vector2(-458, -13), new Vector2(185, 55), 27, TextAnchor.MiddleCenter, new Color(1f, 0.87f, 0.42f), true);
+            MakeButton("settings", "", new Vector2(-247, -13), new Vector2(105, 56), ToggleSettings, true, new Color(0.25f, 0.39f, 0.48f));
+            MakeButton("language", "EN / TR", new Vector2(-127, -13), new Vector2(105, 56), SwitchLanguage, true, Teal);
             GameObject statusPill = Panel("Shop status", Vector2.zero, Vector2.zero, new Vector2(18, 18), new Vector2(540, 91), new Color(0.10f, 0.18f, 0.25f, 0.84f));
             statusPill.GetComponent<Image>().raycastTarget = false;
             Label("selected", "", new Vector2(38, 59), new Vector2(500, 35), 26, TextAnchor.MiddleLeft, Color.white);
@@ -1386,23 +1391,30 @@ namespace RepairTown
             launcherRect.anchorMin = launcherRect.anchorMax = new Vector2(1f, 0f);
             launcherRect.pivot = new Vector2(1f, 0f);
             launcherRect.anchoredPosition = new Vector2(-20f, 22f);
-            MakeButton("applianceTab", "", new Vector2(26, -99), new Vector2(210, 58), () => SelectShop(0), false, Coral, true);
-            MakeButton("phoneTab", "", new Vector2(246, -99), new Vector2(210, 58), () => SelectShop(1), false, Teal, true);
-            MakeButton("computerTab", "", new Vector2(466, -99), new Vector2(210, 58), () => SelectShop(2), false, new Color(0.52f,0.48f,0.77f), true);
+            MakeButton("applianceTab", "", new Vector2(16, -83), new Vector2(180, 54), () => SelectShop(0), false, Coral, true);
+            MakeButton("phoneTab", "", new Vector2(204, -83), new Vector2(180, 54), () => SelectShop(1), false, Teal, true);
+            MakeButton("computerTab", "", new Vector2(392, -83), new Vector2(180, 54), () => SelectShop(2), false, new Color(0.52f,0.48f,0.77f), true);
+            foreach (string tab in new[] { "applianceTab", "phoneTab", "computerTab" })
+            {
+                Text tabText = labels[tab];
+                tabText.fontSize = 23;
+                tabText.resizeTextMaxSize = 23;
+                tabText.resizeTextMinSize = 16;
+            }
             GameObject objectiveCard = new GameObject("Objective card", typeof(RectTransform), typeof(Image));
             objectiveCard.transform.SetParent(safeRoot, false);
             RectTransform objectiveRect = objectiveCard.GetComponent<RectTransform>();
             objectiveRect.anchorMin = objectiveRect.anchorMax = new Vector2(1f, 1f);
             objectiveRect.pivot = new Vector2(0f, 1f);
-            objectiveRect.anchoredPosition = new Vector2(-800f, -99f);
-            objectiveRect.sizeDelta = new Vector2(760f, 58f);
+            objectiveRect.anchoredPosition = new Vector2(-742f, -83f);
+            objectiveRect.sizeDelta = new Vector2(720f, 54f);
             Image objectiveImage = objectiveCard.GetComponent<Image>();
             objectiveImage.sprite = RoundedUiSprite();
             objectiveImage.type = Image.Type.Sliced;
             objectiveImage.color = new Color(0.98f, 0.96f, 0.88f, 0.9f);
             objectiveImage.raycastTarget = false;
-            objectiveText = Label("objective", "", new Vector2(-800, -99), new Vector2(760, 58), 23, TextAnchor.MiddleRight, Navy, true);
-            noticeText = Label("notice", "", new Vector2(-1100, -205), new Vector2(640, 72), 30, TextAnchor.MiddleCenter, Navy, true);
+            objectiveText = Label("objective", "", new Vector2(-742, -83), new Vector2(720, 54), 22, TextAnchor.MiddleRight, Navy, true);
+            noticeText = Label("notice", "", new Vector2(-1030, -179), new Vector2(610, 68), 28, TextAnchor.MiddleCenter, Navy, true);
             BuildUpgradesPanel();
             BuildSettingsPanel();
         }
