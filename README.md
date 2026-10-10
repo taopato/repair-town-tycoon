@@ -1,16 +1,22 @@
 # Repair Town Tycoon — İlk geliştirme paketi
 
+## 0.7.0 oyun ilerlemesi
+
+Oyuncu ev aletleri tamirhanesiyle başlar; istasyon, hız ve bekleme alanını geliştirerek telefon servisini, sonra bilgisayar atölyesini açar. Üç istasyondan sonra tekrar satın alınabilen **Ustalık** seviyesi tamir başına geliri artırır. İlk yedi hedeften sonra giderek büyüyen sözleşmeler gelir; yeni bölümler henüz mevcut değildir ve arayüzde **“Bölüm 2 yakında”** görünür. Böylece mevcut mahallede oynanış sürer; şu an yeni bina/harita açılıyormuş gibi gösterilmez.
+
+Gerçek Unity Windows render'ı: `Artifacts/Screenshots/unity-endgame.png`. Bu ekran Android tablet fotoğrafı değil; tabletin fiziksel dokunmatik testi kullanıcı tarafından yapılacak. ARM64 Android test APK'sının son durumu `STATUS.md` içinde.
+
 Geçici çalışma adı: **Repair Town Tycoon / Tamirci Mahallesi**. Adın mağaza ve marka uygunluğu henüz araştırılmadı.
 
 Amaç: Sports City Tycoon'da sevilen görünür tesis büyümesini, kendi görsel kimliği olan bir tamirci mahallesinde denemek. Oyuncu işletmeyi yönetir; müşteriler ve ustalar otomatik hareket eder.
 
-**Durum:** Üç dükkânlı Unity prototipi, Windows geliştirme build'i ve ARM64 Android test APK'sı hazır. 0.6.0 ile kuyruk kapasitesi yükseltmesi, ayarlar menüsü, ses efektleri, iki saatle sınırlı çevrimdışı kazanç ve özgün ikon eklendi. Gerçek telefonda dokunmatik test henüz yapılmadı; TestFlight build'i yok. Doğrulanmış ilerleme ve eksikler [STATUS.md](STATUS.md) dosyasında tutulur.
+**Durum:** Üç dükkânlı Unity prototipi, Windows geliştirme build'i ve 0.7.0 ARM64 Android test APK'sı hazır. Ayarlar, ses, iki saatle sınırlı çevrimdışı kazanç, tekrar eden ustalık ve sözleşmeler var. Android tablette dokunmatik test henüz yapılmadı; TestFlight build'i yok. Doğrulanmış ilerleme ve eksikler [STATUS.md](STATUS.md) dosyasında tutulur.
 
 Kurulum beklerken açılabilen [tarayıcı önizlemesi](preview/index.html) eklendi. `preview/index.html` dosyasına çift tıklayarak müşteri gelişi, otomatik tamir, para, istasyon ve ikinci dükkân akışını deneyebilirsin. Bu HTML önizlemesi Android APK veya Unity oyun çıktısı değildir.
 
 Önizleme için otomatik kontrol: `node tools/Test-Preview.cjs`. Chrome ile satın alma, dil değişimi, yerel kayıt ve otomatik tamir gelirini dener.
 
-Unity projesini Hub'da `game/` klasöründen aç. Ana sahne `Assets/_Game/Scenes/WorkshopPrototype.unity`; Play ile dene. Windows build'i `Artifacts/Windows/RepairTown.exe`, Android test APK'sı `Artifacts/Android/RepairTown-0.6.0-arm64-dev.apk` yolundadır. Unity görüntüleri `Artifacts/Screenshots/unity-offscreen.png`, `unity-settings.png` ve `unity-safe-area.png` içindedir. Sonuncusu çentik için ayrılan alanı taklit eden Windows testidir, gerçek telefon testi değildir. Büyük yerel build dosyaları GitHub geçmişine eklenmez. APK ARM64 gerçek telefon içindir; mevcut x86 emülatöre uygun değildir. iOS için [TestFlight hazırlık yolu](docs/11-TESTFLIGHT-HAZIRLIK.md) ayrı tutulur.
+Unity projesini Hub'da `game/` klasöründen aç. Ana sahne `Assets/_Game/Scenes/WorkshopPrototype.unity`; Play ile dene. Windows build'i `Artifacts/Windows/RepairTown.exe`, Android test APK'sı `Artifacts/Android/RepairTown-0.7.0-arm64-dev.apk` yolundadır. Unity görüntüleri `Artifacts/Screenshots/unity-offscreen.png`, `unity-endgame.png`, `unity-settings.png` ve `unity-safe-area.png` içindedir. Sonuncusu çentik için ayrılan alanı taklit eden Windows testidir, gerçek telefon testi değildir. Büyük yerel build dosyaları GitHub geçmişine eklenmez. APK ARM64 gerçek Android cihaz içindir; mevcut x86 emülatöre uygun değildir. iOS için [TestFlight hazırlık yolu](docs/11-TESTFLIGHT-HAZIRLIK.md) ayrı tutulur.
 
 ## Nereden başlayacağım?
 
