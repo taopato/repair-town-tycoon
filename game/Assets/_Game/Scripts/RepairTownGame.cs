@@ -19,12 +19,16 @@ namespace RepairTown
     [Serializable]
     public sealed class GameSave
     {
-        public int version = 2;
+        public int version = 3;
         public long coins = 80;
         public string language = "";
         public ShopSave appliances = new ShopSave { unlocked = true };
         public ShopSave phones = new ShopSave();
         public ShopSave computers = new ShopSave();
+        public int mission;
+        public int applianceJobs;
+        public int phoneJobs;
+        public int computerJobs;
     }
 
     public sealed class RepairTownGame : MonoBehaviour
@@ -33,6 +37,7 @@ namespace RepairTown
         private const int MaxStations = 3;
         private const int MaxCustomers = 30;
         private const float MoveSpeed = 2.8f;
+        private static readonly int[] MissionRewards = { 30, 40, 60, 80, 100, 150, 200 };
 
         private enum ItemKind { Toaster, Fan, Phone, Laptop }
 
@@ -73,6 +78,7 @@ namespace RepairTown
         private bool saveReadMode;
         private bool renderMode;
         private bool renderComputerMode;
+        private bool missionTestMode;
         private float smokeStartedAt;
 
         private sealed class ShopRuntime
@@ -138,7 +144,8 @@ namespace RepairTown
             saveReadMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--save-read-test") >= 0;
             renderComputerMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-computer-test") >= 0;
             renderMode = renderComputerMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
-            smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
+            missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
+            smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
             if (smokeMode) { Time.timeScale = 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Load();
@@ -159,6 +166,7 @@ namespace RepairTown
                 return;
             }
             if (saveWriteMode || saveReadMode) { RunSaveTest(); return; }
+            if (missionTestMode) { RunMissionTest(); return; }
             if (!economyMode) return;
             bool initialButtonPassed = buttons["station"].interactable && !buttons["phone"].interactable;
             buttons["station"].onClick.Invoke();
@@ -198,6 +206,9 @@ namespace RepairTown
                     save.appliances.speedLevel = 1;
                     save.phones.unlocked = true;
                     save.computers.unlocked = true;
+                    save.mission = 4;
+                    save.applianceJobs = 9;
+                    save.phoneJobs = 5;
                     save.language = "tr";
                     WriteSaveFile(path, save);
                     save.coins = 456;
@@ -207,14 +218,14 @@ namespace RepairTown
                 else
                 {
                     GameSave current = ReadValidSave(path);
-                    bool currentPassed = current != null && current.version == 2 && current.coins == 456 && current.appliances.stations == 2 && current.appliances.speedLevel == 1 && current.phones.unlocked && current.computers.unlocked && current.language == "tr";
+                    bool currentPassed = current != null && current.version == 3 && current.coins == 456 && current.appliances.stations == 2 && current.appliances.speedLevel == 1 && current.phones.unlocked && current.computers.unlocked && current.mission == 4 && current.applianceJobs == 9 && current.phoneJobs == 5 && current.language == "tr";
                     File.WriteAllText(path, "{broken-json");
                     GameSave backup = ReadValidSave(path);
                     bool backupPassed = backup != null && backup.coins == 123;
                     string legacyPath = path + ".legacy";
                     File.WriteAllText(legacyPath, "{\"version\":1,\"coins\":321,\"language\":\"en\",\"appliances\":{\"unlocked\":true,\"stations\":2,\"speedLevel\":1},\"phones\":{\"unlocked\":true,\"stations\":1,\"speedLevel\":0}}");
                     GameSave legacy = ReadValidSave(legacyPath);
-                    bool migrationPassed = legacy != null && legacy.version == 2 && legacy.coins == 321 && legacy.appliances.stations == 2 && legacy.phones.unlocked && legacy.computers != null && !legacy.computers.unlocked;
+                    bool migrationPassed = legacy != null && legacy.version == 3 && legacy.coins == 321 && legacy.appliances.stations == 2 && legacy.phones.unlocked && legacy.computers != null && !legacy.computers.unlocked && legacy.mission == 0;
                     bool passed = currentPassed && backupPassed && migrationPassed;
                     Debug.Log((passed ? "PASS" : "FAIL") + " Unity save read test: roundtrip=" + currentPassed + ", backup=" + backupPassed + ", v1Migration=" + migrationPassed);
                     Application.Quit(passed ? 0 : 1);
@@ -227,6 +238,76 @@ namespace RepairTown
                 Debug.LogError("FAIL Unity save test: " + error);
                 Application.Quit(1);
             }
+        }
+
+        private void RunMissionTest()
+        {
+            save.applianceJobs = 3;
+            bool first = CheckMissions() == 30 && save.mission == 1;
+            save.appliances.stations = 2;
+            bool second = CheckMissions() == 40 && save.mission == 2;
+            save.phones.unlocked = true;
+            bool third = CheckMissions() == 60 && save.mission == 3;
+            save.phoneJobs = 5;
+            bool fourth = CheckMissions() == 80 && save.mission == 4;
+            save.phones.stations = 2;
+            bool fifth = CheckMissions() == 100 && save.mission == 5;
+            save.computers.unlocked = true;
+            bool sixth = CheckMissions() == 150 && save.mission == 6;
+            save.computerJobs = 5;
+            bool seventh = CheckMissions() == 200 && save.mission == 7;
+            bool noDoublePay = CheckMissions() == 0 && save.coins == 740;
+            bool passed = first && second && third && fourth && fifth && sixth && seventh && noDoublePay;
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity mission test: stages=" + save.mission + ", coins=" + save.coins + ", noDoublePay=" + noDoublePay);
+            Application.Quit(passed ? 0 : 1);
+        }
+
+        private int CheckMissions()
+        {
+            if (smokeMode && !missionTestMode) return 0;
+            int totalReward = 0;
+            while (save.mission < MissionRewards.Length && MissionComplete(save.mission))
+            {
+                int reward = MissionRewards[save.mission];
+                save.coins += reward;
+                totalReward += reward;
+                save.mission++;
+            }
+            if (totalReward > 0) Notice(T("missionComplete") + " +" + totalReward + " " + T("coins"));
+            return totalReward;
+        }
+
+        private bool MissionComplete(int mission)
+        {
+            switch (mission)
+            {
+                case 0: return save.applianceJobs >= 3;
+                case 1: return save.appliances.stations >= 2;
+                case 2: return save.phones.unlocked;
+                case 3: return save.phoneJobs >= 5;
+                case 4: return save.phones.stations >= 2;
+                case 5: return save.computers.unlocked;
+                case 6: return save.computerJobs >= 5;
+                default: return false;
+            }
+        }
+
+        private string MissionText()
+        {
+            if (save.mission >= MissionRewards.Length) return T("goalGrow");
+            string goal;
+            string progress;
+            switch (save.mission)
+            {
+                case 0: goal = T("missionAppliances"); progress = Mathf.Min(3, save.applianceJobs) + "/3"; break;
+                case 1: goal = T("missionSecondWorker"); progress = Mathf.Min(2, save.appliances.stations) + "/2"; break;
+                case 2: goal = T("missionPhones"); progress = (save.phones.unlocked ? "1" : "0") + "/1"; break;
+                case 3: goal = T("missionPhoneJobs"); progress = Mathf.Min(5, save.phoneJobs) + "/5"; break;
+                case 4: goal = T("missionPhoneWorker"); progress = Mathf.Min(2, save.phones.stations) + "/2"; break;
+                case 5: goal = T("missionComputers"); progress = (save.computers.unlocked ? "1" : "0") + "/1"; break;
+                default: goal = T("missionLaptopJobs"); progress = Mathf.Min(5, save.computerJobs) + "/5"; break;
+            }
+            return T("missionPrefix") + " " + goal + "  " + progress + "  +" + MissionRewards[save.mission];
         }
 
         private IEnumerator RenderTest()
@@ -381,6 +462,10 @@ namespace RepairTown
             save.appliances.speedLevel = Mathf.Clamp(save.appliances.speedLevel, 0, 3);
             save.phones.speedLevel = Mathf.Clamp(save.phones.speedLevel, 0, 3);
             save.computers.speedLevel = Mathf.Clamp(save.computers.speedLevel, 0, 3);
+            save.mission = Mathf.Clamp(save.mission, 0, MissionRewards.Length);
+            save.applianceJobs = Mathf.Max(0, save.applianceJobs);
+            save.phoneJobs = Mathf.Max(0, save.phoneJobs);
+            save.computerJobs = Mathf.Max(0, save.computerJobs);
             if (!save.phones.unlocked) save.computers.unlocked = false;
             if (save.language != "tr" && save.language != "en") save.language = Application.systemLanguage == SystemLanguage.Turkish ? "tr" : "en";
         }
@@ -408,9 +493,9 @@ namespace RepairTown
             try
             {
                 GameSave loaded = JsonUtility.FromJson<GameSave>(File.ReadAllText(path));
-                if (loaded == null || (loaded.version != 1 && loaded.version != 2) || loaded.appliances == null || loaded.phones == null || loaded.coins < 0) return null;
+                if (loaded == null || loaded.version < 1 || loaded.version > 3 || loaded.appliances == null || loaded.phones == null || loaded.coins < 0) return null;
                 if (loaded.computers == null) loaded.computers = new ShopSave();
-                loaded.version = 2;
+                loaded.version = 3;
                 return loaded;
             }
             catch (Exception error)
@@ -597,8 +682,12 @@ namespace RepairTown
                     save.coins += shop.reward;
                     completedJobs++;
                     completedByKind[(int)customer.itemKind]++;
-                    Save();
+                    if (shop.index == 0) save.applianceJobs++;
+                    else if (shop.index == 1) save.phoneJobs++;
+                    else save.computerJobs++;
                     Notice("+" + shop.reward + " " + T("coins"));
+                    CheckMissions();
+                    Save();
                     RefreshAll();
                 }
                 customer.carriedItem.SetParent(customer.body.transform, false);
@@ -670,6 +759,7 @@ namespace RepairTown
             if (!Spend(cost)) return;
             shop.state.stations++;
             shop.building.transform.Find(shop.titleKey + " station " + shop.state.stations).gameObject.SetActive(true);
+            CheckMissions();
             Save(); RefreshAll();
         }
 
@@ -692,8 +782,9 @@ namespace RepairTown
             shops[next].building.SetActive(true);
             shops[next].lockedCover.SetActive(false);
             SelectShop(next);
+            int missionReward = CheckMissions();
             Save();
-            Notice(T("shopOpened"));
+            if (missionReward == 0) Notice(T("shopOpened"));
         }
 
         private bool Spend(int amount)
@@ -810,7 +901,7 @@ namespace RepairTown
             buttons["station"].interactable = shop.state.unlocked && shop.state.stations < MaxStations && save.coins >= stationCost;
             buttons["speed"].interactable = shop.state.unlocked && shop.state.speedLevel < 3 && save.coins >= speedCost;
             buttons["phone"].interactable = shops[next].state.unlocked || (shops[next - 1].state.stations >= 2 && save.coins >= shops[next].unlockCost);
-            objectiveText.text = !save.phones.unlocked ? (save.appliances.stations < 2 ? T("goalStation") : T("goalPhone")) : !save.computers.unlocked ? (save.phones.stations < 2 ? T("goalPhoneStation") : T("goalComputer")) : T("goalGrow");
+            objectiveText.text = MissionText();
         }
 
         private void Notice(string message)
@@ -847,6 +938,15 @@ namespace RepairTown
                 case "goalPhoneStation": return tr ? "Hedef: telefona 2. usta" : "Goal: 2 phone workers";
                 case "goalComputer": return tr ? "Hedef: bilgisayar atölyesi" : "Goal: computer workshop";
                 case "goalGrow": return tr ? "Mahalleni büyüt!" : "Grow your repair town!";
+                case "missionPrefix": return tr ? "Hedef:" : "Goal:";
+                case "missionAppliances": return tr ? "3 ev aleti tamir et" : "Repair 3 appliances";
+                case "missionSecondWorker": return tr ? "2. ustayı al" : "Hire 2nd worker";
+                case "missionPhones": return tr ? "Telefonu aç" : "Open phones";
+                case "missionPhoneJobs": return tr ? "5 telefon tamir et" : "Repair 5 phones";
+                case "missionPhoneWorker": return tr ? "2. telefon ustası" : "2nd phone worker";
+                case "missionComputers": return tr ? "Bilgisayarı aç" : "Open computers";
+                case "missionLaptopJobs": return tr ? "5 laptop tamir et" : "Repair 5 laptops";
+                case "missionComplete": return tr ? "Hedef tamamlandı!" : "Goal complete!";
                 case "needStation": return tr ? "Önce ikinci istasyonu aç" : "Open a second station first";
                 case "notEnough": return tr ? "Yeterli jeton yok" : "Not enough coins";
                 case "shopOpened": return tr ? "Yeni dükkan açıldı!" : "New shop opened!";
