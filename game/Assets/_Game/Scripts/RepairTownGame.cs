@@ -77,6 +77,7 @@ namespace RepairTown
         private Text noticeText;
         private Text objectiveText;
         private GameObject settingsPanel;
+        private GameObject upgradesPanel;
         private AudioSource soundSource;
         private AudioClip purchaseSound;
         private AudioClip rewardSound;
@@ -107,6 +108,7 @@ namespace RepairTown
         private bool renderComputerMode;
         private bool renderSafeAreaMode;
         private bool renderSettingsMode;
+        private bool renderUpgradesMode;
         private bool renderEndgameMode;
         private bool missionTestMode;
         private bool progressionTestMode;
@@ -191,8 +193,9 @@ namespace RepairTown
             renderComputerMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-computer-test") >= 0;
             renderSafeAreaMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-safe-area-test") >= 0;
             renderSettingsMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-settings-test") >= 0;
+            renderUpgradesMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-upgrades-test") >= 0;
             renderEndgameMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-endgame-test") >= 0;
-            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderEndgameMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
+            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderUpgradesMode || renderEndgameMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
             settingsTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--settings-test") >= 0;
@@ -232,6 +235,7 @@ namespace RepairTown
             RefreshAll();
             if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
             if (renderSettingsMode) ToggleSettings();
+            if (renderUpgradesMode) ToggleUpgrades();
         }
 
         private void Start()
@@ -249,6 +253,11 @@ namespace RepairTown
             if (offlineTestMode) { RunOfflineTest(); return; }
             if (!economyMode) return;
             bool initialButtonPassed = buttons["station"].interactable && !buttons["phone"].interactable;
+            bool upgradePanelPassed = !upgradesPanel.activeSelf;
+            buttons["upgrades"].onClick.Invoke();
+            upgradePanelPassed &= upgradesPanel.activeSelf;
+            buttons["upgradesClose"].onClick.Invoke();
+            upgradePanelPassed &= !upgradesPanel.activeSelf;
             buttons["station"].onClick.Invoke();
             bool stationPassed = save.appliances.stations == 2 && save.coins == 20 && !buttons["station"].interactable;
             save.coins = 100;
@@ -278,8 +287,8 @@ namespace RepairTown
             string before = save.language;
             buttons["language"].onClick.Invoke();
             bool languagePassed = save.language != before;
-            bool passed = initialButtonPassed && stationPassed && speedPassed && queuePassed && unlockButtonPassed && unlockPassed && computerButtonPassed && cameraPassed && languagePassed;
-            Debug.Log((passed ? "PASS" : "FAIL") + " Unity economy smoke: ui=" + initialButtonPassed + ", station=" + stationPassed + ", speed=" + speedPassed + ", queue=" + queuePassed + ", phoneUi=" + unlockButtonPassed + ", phone=" + unlockPassed + ", computerUi=" + computerButtonPassed + ", computer=" + computerPassed + ", camera=" + cameraPassed + ", language=" + languagePassed);
+            bool passed = initialButtonPassed && upgradePanelPassed && stationPassed && speedPassed && queuePassed && unlockButtonPassed && unlockPassed && computerButtonPassed && cameraPassed && languagePassed;
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity economy smoke: ui=" + initialButtonPassed + ", upgradePanel=" + upgradePanelPassed + ", station=" + stationPassed + ", speed=" + speedPassed + ", queue=" + queuePassed + ", phoneUi=" + unlockButtonPassed + ", phone=" + unlockPassed + ", computerUi=" + computerButtonPassed + ", computer=" + computerPassed + ", camera=" + cameraPassed + ", language=" + languagePassed);
             Application.Quit(passed ? 0 : 1);
         }
 
@@ -521,6 +530,7 @@ namespace RepairTown
             Camera camera = Camera.main;
             RenderTexture target = new RenderTexture(1280, 720, 24);
             Texture2D pixels = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            bool passed = false;
             try
             {
                 canvas.renderMode = RenderMode.ScreenSpaceCamera;
@@ -534,9 +544,10 @@ namespace RepairTown
                 pixels.Apply();
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots"));
                 Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, renderEndgameMode ? "unity-endgame.png" : renderSettingsMode ? "unity-settings.png" : renderSafeAreaMode ? "unity-safe-area.png" : renderComputerMode ? "unity-computer.png" : "unity-offscreen.png");
+                string path = Path.Combine(folder, renderEndgameMode ? "unity-endgame.png" : renderSettingsMode ? "unity-settings.png" : renderUpgradesMode ? "unity-upgrades-0.9.4.png" : renderSafeAreaMode ? "unity-safe-area.png" : renderComputerMode ? "unity-computer.png" : "unity-offscreen-0.9.4.png");
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
                 Debug.Log("PASS Unity render test: " + path);
+                passed = true;
             }
             catch (Exception error) { Debug.LogError("FAIL Unity render test: " + error); }
             finally
@@ -546,7 +557,7 @@ namespace RepairTown
                 Destroy(target);
                 Destroy(pixels);
             }
-            Application.Quit();
+            Application.Quit(passed ? 0 : 1);
         }
 
 
@@ -594,6 +605,7 @@ namespace RepairTown
         {
             selectedShop = index;
             targetCameraX = index * 11f;
+            if (upgradesPanel != null) upgradesPanel.SetActive(false);
             RefreshAll();
         }
 
@@ -1297,6 +1309,7 @@ namespace RepairTown
         private void ToggleSettings()
         {
             bool opening = !settingsPanel.activeSelf;
+            if (opening && upgradesPanel != null) upgradesPanel.SetActive(false);
             settingsPanel.SetActive(opening);
             if (opening) { timeScaleBeforeSettings = Time.timeScale; Time.timeScale = 0f; }
             else Time.timeScale = timeScaleBeforeSettings;
@@ -1308,6 +1321,13 @@ namespace RepairTown
             save.soundEnabled = !save.soundEnabled;
             if (save.soundEnabled) PlaySound(purchaseSound);
             Save(); RefreshAll();
+        }
+
+        private void ToggleUpgrades()
+        {
+            if (upgradesPanel == null) return;
+            upgradesPanel.SetActive(!upgradesPanel.activeSelf);
+            RefreshAll();
         }
 
         private void PlaySound(AudioClip clip)
@@ -1357,17 +1377,15 @@ namespace RepairTown
             coinText = Label("coins", "", new Vector2(-690, -12), new Vector2(385, 60), 32, TextAnchor.MiddleRight, new Color(1f, 0.87f, 0.42f), true);
             MakeButton("settings", "", new Vector2(-250, -15), new Vector2(110, 58), ToggleSettings, true, new Color(0.32f, 0.46f, 0.54f));
             MakeButton("language", "EN / TR", new Vector2(-125, -15), new Vector2(110, 58), SwitchLanguage, true, Teal);
-            Panel("Bottom bar", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 146), new Color(0.10f, 0.18f, 0.25f, 0.93f));
-            Label("selected", "", new Vector2(30, 81), new Vector2(490, 50), 29, TextAnchor.MiddleLeft, Color.white);
-            Label("stats", "", new Vector2(30, 30), new Vector2(520, 43), 23, TextAnchor.MiddleLeft, Cream);
-            MakeButton("station", "", new Vector2(660, 53), new Vector2(330, 95), AddStation, false, Coral);
-            MakeButton("speed", "", new Vector2(1010, 53), new Vector2(330, 95), UpgradeSpeed, false, Teal);
-            MakeButton("queue", "", new Vector2(1010, 53), new Vector2(250, 95), UpgradeQueue, false, new Color(0.38f, 0.58f, 0.77f));
-            MakeButton("phone", "", new Vector2(1350, 53), new Vector2(220, 95), UnlockNextShop, false, new Color(0.85f, 0.67f, 0.32f));
-            StretchBottomButton("station", 0.36f, 0.52f);
-            StretchBottomButton("speed", 0.52f, 0.68f);
-            StretchBottomButton("queue", 0.68f, 0.84f);
-            StretchBottomButton("phone", 0.84f, 1f);
+            GameObject statusPill = Panel("Shop status", Vector2.zero, Vector2.zero, new Vector2(18, 18), new Vector2(540, 91), new Color(0.10f, 0.18f, 0.25f, 0.84f));
+            statusPill.GetComponent<Image>().raycastTarget = false;
+            Label("selected", "", new Vector2(38, 59), new Vector2(500, 35), 26, TextAnchor.MiddleLeft, Color.white);
+            Label("stats", "", new Vector2(38, 25), new Vector2(500, 30), 20, TextAnchor.MiddleLeft, Cream);
+            Button upgradeLauncher = MakeButton("upgrades", "", Vector2.zero, new Vector2(178, 76), ToggleUpgrades, false, Coral);
+            RectTransform launcherRect = upgradeLauncher.GetComponent<RectTransform>();
+            launcherRect.anchorMin = launcherRect.anchorMax = new Vector2(1f, 0f);
+            launcherRect.pivot = new Vector2(1f, 0f);
+            launcherRect.anchoredPosition = new Vector2(-20f, 22f);
             MakeButton("applianceTab", "", new Vector2(26, -99), new Vector2(210, 58), () => SelectShop(0), false, Coral, true);
             MakeButton("phoneTab", "", new Vector2(246, -99), new Vector2(210, 58), () => SelectShop(1), false, Teal, true);
             MakeButton("computerTab", "", new Vector2(466, -99), new Vector2(210, 58), () => SelectShop(2), false, new Color(0.52f,0.48f,0.77f), true);
@@ -1385,7 +1403,30 @@ namespace RepairTown
             objectiveImage.raycastTarget = false;
             objectiveText = Label("objective", "", new Vector2(-800, -99), new Vector2(760, 58), 23, TextAnchor.MiddleRight, Navy, true);
             noticeText = Label("notice", "", new Vector2(-1100, -205), new Vector2(640, 72), 30, TextAnchor.MiddleCenter, Navy, true);
+            BuildUpgradesPanel();
             BuildSettingsPanel();
+        }
+
+        private void BuildUpgradesPanel()
+        {
+            upgradesPanel = Panel("Upgrades backdrop", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.04f, 0.09f, 0.13f, 0.64f));
+            GameObject card = new GameObject("Workshop upgrades card", typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(upgradesPanel.transform, false);
+            RectTransform rect = card.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(860f, 480f);
+            Image image = card.GetComponent<Image>();
+            image.sprite = RoundedUiSprite();
+            image.type = Image.Type.Sliced;
+            image.color = Cream;
+            ModalLabel("upgradesTitle", new Vector2(-75, 188), new Vector2(620, 58), 37, Navy, card.transform);
+            MakeButton("upgradesClose", "", new Vector2(370, 188), new Vector2(65, 57), ToggleUpgrades, false, Navy, false, card.transform);
+            MakeButton("station", "", new Vector2(-204, 73), new Vector2(380, 86), AddStation, false, Coral, false, card.transform);
+            MakeButton("speed", "", new Vector2(204, 73), new Vector2(380, 86), UpgradeSpeed, false, Teal, false, card.transform);
+            MakeButton("queue", "", new Vector2(-204, -36), new Vector2(380, 86), UpgradeQueue, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
+            MakeButton("phone", "", new Vector2(204, -36), new Vector2(380, 86), UnlockNextShop, false, new Color(0.77f, 0.59f, 0.27f), false, card.transform);
+            ModalLabel("upgradeHint", new Vector2(0, -164), new Vector2(760, 62), 23, Road, card.transform);
+            upgradesPanel.SetActive(false);
         }
 
         private void BuildSettingsPanel()
@@ -1417,16 +1458,6 @@ namespace RepairTown
             label.font = font; label.fontSize = fontSize; label.alignment = TextAnchor.MiddleCenter; label.color = color;
             label.resizeTextForBestFit = true; label.resizeTextMinSize = 18; label.resizeTextMaxSize = fontSize;
             labels[key] = label;
-        }
-
-        private void StretchBottomButton(string key, float left, float right)
-        {
-            RectTransform rect = buttons[key].GetComponent<RectTransform>();
-            rect.anchorMin = new Vector2(left, 0f);
-            rect.anchorMax = new Vector2(right, 0f);
-            rect.pivot = Vector2.zero;
-            rect.offsetMin = new Vector2(8f, 30f);
-            rect.offsetMax = new Vector2(-8f, 120f);
         }
 
         private GameObject Panel(string name, Vector2 anchorMin, Vector2 anchorMax, Vector2 position, Vector2 size, Color color)
@@ -1523,6 +1554,10 @@ namespace RepairTown
             labels["settingsLanguage"].text = T("languageSetting") + ": " + (save.language == "tr" ? "Türkçe" : "English");
             labels["settingsSound"].text = T("soundSetting") + ": " + (save.soundEnabled ? T("on") : T("off"));
             labels["settingsClose"].text = T("continue");
+            labels["upgrades"].text = T("upgrades");
+            labels["upgradesTitle"].text = T("upgradesTitle");
+            labels["upgradesClose"].text = "×";
+            labels["upgradeHint"].text = T("upgradeHint");
             labels["applianceTab"].text = T("appliances");
             labels["phoneTab"].text = save.phones.unlocked ? T("phones") : T("phonesLocked");
             labels["computerTab"].text = save.computers.unlocked ? T("computers") : T("computersLocked");
@@ -1568,6 +1603,9 @@ namespace RepairTown
                 case "queue": return tr ? "sıra" : "queue";
                 case "queueUpgrade": return tr ? "Bekleme alanı" : "Waiting area";
                 case "settingsShort": return tr ? "Ayarlar" : "Settings";
+                case "upgrades": return tr ? "Yükselt" : "Upgrade";
+                case "upgradesTitle": return tr ? "ATÖLYEYİ GELİŞTİR" : "UPGRADE WORKSHOP";
+                case "upgradeHint": return tr ? "Yükseltmeler bu dükkân için geçerlidir." : "Upgrades apply to this workshop.";
                 case "settingsTitle": return tr ? "OYUN AYARLARI" : "GAME SETTINGS";
                 case "settingsHint": return tr ? "Mahalleni büyüt, ustaları geliştir, kuyruğu yönet." : "Grow your town, upgrade workers, manage the queue.";
                 case "languageSetting": return tr ? "Dil" : "Language";
