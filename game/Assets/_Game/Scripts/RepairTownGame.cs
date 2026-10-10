@@ -52,6 +52,10 @@ namespace RepairTown
         private float noticeUntil;
         private int completedJobs;
         private int selectedShop;
+        private bool smokeMode;
+        private bool smokeChecked;
+        private bool economyMode;
+        private float smokeStartedAt;
 
         private sealed class ShopRuntime
         {
@@ -101,11 +105,33 @@ namespace RepairTown
 
         private void Awake()
         {
+            economyMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--economy-test") >= 0;
+            smokeMode = economyMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
+            if (smokeMode) { Time.timeScale = 5f; smokeStartedAt = Time.realtimeSinceStartup; }
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Load();
             BuildWorld();
             BuildInterface();
             RefreshAll();
+        }
+
+        private void Start()
+        {
+            if (!economyMode) return;
+            AddStation();
+            bool stationPassed = save.appliances.stations == 2 && save.coins == 20;
+            save.coins = 100;
+            UpgradeSpeed();
+            bool speedPassed = save.appliances.speedLevel == 1 && save.coins == 50;
+            save.coins = 250;
+            UnlockPhones();
+            bool unlockPassed = save.phones.unlocked && save.coins == 0 && selectedShop == 1;
+            string before = save.language;
+            SwitchLanguage();
+            bool languagePassed = save.language != before;
+            bool passed = stationPassed && speedPassed && unlockPassed && languagePassed;
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity economy smoke: station=" + stationPassed + ", speed=" + speedPassed + ", unlock=" + unlockPassed + ", language=" + languagePassed);
+            Application.Quit(passed ? 0 : 1);
         }
 
 
@@ -128,6 +154,13 @@ namespace RepairTown
             }
             UpdateCustomers(dt);
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
+            if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 35f)
+            {
+                smokeChecked = true;
+                bool passed = completedJobs >= 10 && save.coins == 80 + completedJobs * shops[0].reward && customers.Count <= MaxCustomers;
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity gameplay smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count);
+                Application.Quit(passed ? 0 : 1);
+            }
         }
 
         private void OnApplicationPause(bool paused) { if (paused) Save(); }
@@ -136,6 +169,7 @@ namespace RepairTown
         private void Load()
         {
             save = new GameSave();
+            if (smokeMode) return;
             try
             {
                 string path = Path.Combine(Application.persistentDataPath, SaveFileName);
@@ -157,6 +191,7 @@ namespace RepairTown
 
         private void Save()
         {
+            if (smokeMode) return;
             try
             {
                 string path = Path.Combine(Application.persistentDataPath, SaveFileName);
