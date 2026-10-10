@@ -55,15 +55,15 @@ namespace RepairTown.EditorTools
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town Prototype";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.taopato.repairtown.prototype");
-            PlayerSettings.bundleVersion = "0.4.0";
-            PlayerSettings.Android.bundleVersionCode = 4;
+            PlayerSettings.bundleVersion = "0.4.1";
+            PlayerSettings.Android.bundleVersionCode = 5;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             EditorUserBuildSettings.buildAppBundle = false;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
             Directory.CreateDirectory(root);
-            string path = Path.Combine(root, "RepairTown-0.4.0-arm64-dev.apk");
+            string path = Path.Combine(root, "RepairTown-0.4.1-arm64-dev.apk");
             BuildPlayerOptions options = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },

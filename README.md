@@ -10,7 +10,7 @@ Kurulum beklerken açılabilen [tarayıcı önizlemesi](preview/index.html) ekle
 
 Önizleme için otomatik kontrol: `node tools/Test-Preview.cjs`. Chrome ile satın alma, dil değişimi, yerel kayıt ve otomatik tamir gelirini dener.
 
-Unity projesini Hub'da `game/` klasöründen aç. Ana sahne `Assets/_Game/Scenes/WorkshopPrototype.unity`; Play ile dene. Windows build'i `Artifacts/Windows/RepairTown.exe`, Android test APK'sı `Artifacts/Android/RepairTown-0.4.0-arm64-dev.apk` yolundadır. Unity görüntüleri `Artifacts/Screenshots/unity-offscreen.png` ve `Artifacts/Screenshots/unity-computer.png` içindedir. Bunlar büyük yerel build dosyaları olduğundan GitHub geçmişine eklenmez. APK ARM64 gerçek telefon içindir; mevcut x86 emülatöre uygun değildir.
+Unity projesini Hub'da `game/` klasöründen aç. Ana sahne `Assets/_Game/Scenes/WorkshopPrototype.unity`; Play ile dene. Windows build'i `Artifacts/Windows/RepairTown.exe`, Android test APK'sı `Artifacts/Android/RepairTown-0.4.1-arm64-dev.apk` yolundadır. Unity görüntüleri `Artifacts/Screenshots/unity-offscreen.png` ve `Artifacts/Screenshots/unity-computer.png` içindedir. Bunlar büyük yerel build dosyaları olduğundan GitHub geçmişine eklenmez. APK ARM64 gerçek telefon içindir; mevcut x86 emülatöre uygun değildir.
 
 ## Nereden başlayacağım?
 

@@ -101,6 +101,8 @@ namespace RepairTown
             public readonly List<Station> stations = new List<Station>();
             public readonly List<Vector3> queuePoints = new List<Vector3>();
             public float arrivalClock;
+            public int lostCustomers;
+            public float lastQueueNotice;
         }
 
         private sealed class Station
@@ -312,7 +314,7 @@ namespace RepairTown
 
         private IEnumerator RenderTest()
         {
-            yield return new WaitForSecondsRealtime(9f);
+            yield return new WaitForSecondsRealtime(30f);
             Camera camera = Camera.main;
             RenderTexture target = new RenderTexture(1280, 720, 24);
             Texture2D pixels = new Texture2D(1280, 720, TextureFormat.RGB24, false);
@@ -370,10 +372,12 @@ namespace RepairTown
                 int appliances = completedByKind[(int)ItemKind.Toaster] + completedByKind[(int)ItemKind.Fan];
                 int phones = completedByKind[(int)ItemKind.Phone];
                 int laptops = completedByKind[(int)ItemKind.Laptop];
-                bool passed = completedJobs >= 10 && customers.Count <= MaxCustomers && appliances > 0 && completedByKind[(int)ItemKind.Toaster] > 0 && completedByKind[(int)ItemKind.Fan] > 0;
+                bool queuesSafe = true;
+                foreach (ShopRuntime shop in shops) queuesSafe &= shop.queue.Count <= shop.queueLimit;
+                bool passed = completedJobs >= 10 && customers.Count <= MaxCustomers && queuesSafe && shops[0].lostCustomers > 0 && appliances > 0 && completedByKind[(int)ItemKind.Toaster] > 0 && completedByKind[(int)ItemKind.Fan] > 0;
                 passed &= computerSmokeMode ? laptops > 0 && phones > 0 : phoneSmokeMode ? phones > 0 && laptops == 0 : phones == 0 && laptops == 0;
                 passed &= completedJobs == appliances + phones + laptops && save.coins == 80 + appliances * shops[0].reward + phones * shops[1].reward + laptops * shops[2].reward;
-                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", toasters=" + completedByKind[(int)ItemKind.Toaster] + ", fans=" + completedByKind[(int)ItemKind.Fan] + ", phones=" + phones + ", laptops=" + laptops);
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", lost=" + shops[0].lostCustomers + ", queuesSafe=" + queuesSafe + ", toasters=" + completedByKind[(int)ItemKind.Toaster] + ", fans=" + completedByKind[(int)ItemKind.Fan] + ", phones=" + phones + ", laptops=" + laptops);
                 Application.Quit(passed ? 0 : 1);
             }
         }
@@ -630,8 +634,17 @@ namespace RepairTown
 
         private void Spawn(ShopRuntime shop)
         {
-            if (customers.Count >= MaxCustomers || shop.queue.Count >= shop.queueLimit) return;
-            if (shop.queue.Count >= shop.queuePoints.Count) return;
+            if (customers.Count >= MaxCustomers || shop.queue.Count >= shop.queueLimit || shop.queue.Count >= shop.queuePoints.Count)
+            {
+                shop.lostCustomers++;
+                if (selectedShop == shop.index && Time.time - shop.lastQueueNotice >= 6f)
+                {
+                    Notice(T("queueFull") + " (" + shop.lostCustomers + ")");
+                    shop.lastQueueNotice = Time.time;
+                }
+                RefreshAll();
+                return;
+            }
             Vector3 start = shop.index == 0 ? new Vector3(-14f, 0.12f, -4.4f) : shop.index == 1 ? new Vector3(14f, 0.12f, -4.4f) : new Vector3(25f, 0.12f, -4.4f);
             Color shirt = UnityEngine.Random.value > 0.5f ? new Color(0.51f, 0.54f, 0.83f) : new Color(0.95f, 0.68f, 0.31f);
             GameObject person = CreatePerson("Customer", start, shirt, null, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg);
@@ -891,7 +904,7 @@ namespace RepairTown
             labels["phoneTab"].text = save.phones.unlocked ? T("phones") : T("phonesLocked");
             labels["computerTab"].text = save.computers.unlocked ? T("computers") : T("computersLocked");
             labels["selected"].text = T(shop.titleKey);
-            labels["stats"].text = shop.state.unlocked ? shop.state.stations + "/3 " + T("stations") + "  •  " + (shop.baseRepairSeconds / (1f + 0.2f * shop.state.speedLevel)).ToString("0.0") + "s " + T("repair") + "  •  " + T("queue") + " " + shop.queue.Count + "/" + shop.queueLimit : T("locked");
+            labels["stats"].text = shop.state.unlocked ? shop.state.stations + "/3 " + T("stations") + "  •  " + (shop.baseRepairSeconds / (1f + 0.2f * shop.state.speedLevel)).ToString("0.0") + "s " + T("repair") + "  •  " + T("queue") + " " + shop.queue.Count + "/" + shop.queueLimit + (shop.lostCustomers > 0 ? "  •  " + T("lost") + " " + shop.lostCustomers : "") : T("locked");
             int stationCost = shop.state.stations >= MaxStations ? 0 : shop.stationCosts[shop.state.stations - 1];
             int speedCost = shop.state.speedLevel >= 3 ? 0 : shop.speedCosts[shop.state.speedLevel];
             labels["station"].text = shop.state.stations >= MaxStations ? T("max") : T("addStation") + "  " + stationCost;
@@ -926,6 +939,8 @@ namespace RepairTown
                 case "stations": return tr ? "istasyon" : "stations";
                 case "repair": return tr ? "tamir" : "repair";
                 case "queue": return tr ? "sıra" : "queue";
+                case "lost": return tr ? "kaçan" : "lost";
+                case "queueFull": return tr ? "Kuyruk dolu, müşteri gitti" : "Queue full, customer left";
                 case "locked": return tr ? "Dükkan kilitli" : "Shop locked";
                 case "max": return tr ? "En yüksek seviye" : "Max level";
                 case "addStation": return tr ? "İstasyon ekle" : "Add station";
