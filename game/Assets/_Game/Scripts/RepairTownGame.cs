@@ -59,6 +59,7 @@ namespace RepairTown
         private bool smokeMode;
         private bool smokeChecked;
         private bool economyMode;
+        private bool phoneSmokeMode;
         private bool saveWriteMode;
         private bool saveReadMode;
         private float smokeStartedAt;
@@ -117,12 +118,14 @@ namespace RepairTown
         private void Awake()
         {
             economyMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--economy-test") >= 0;
+            phoneSmokeMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--phone-smoke-test") >= 0;
             saveWriteMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--save-write-test") >= 0;
             saveReadMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--save-read-test") >= 0;
-            smokeMode = economyMode || saveWriteMode || saveReadMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
+            smokeMode = economyMode || phoneSmokeMode || saveWriteMode || saveReadMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
             if (smokeMode) { Time.timeScale = 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             Load();
+            if (phoneSmokeMode) save.phones.unlocked = true;
             BuildWorld();
             BuildInterface();
             RefreshAll();
@@ -251,8 +254,11 @@ namespace RepairTown
             if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 35f)
             {
                 smokeChecked = true;
-                bool passed = completedJobs >= 10 && save.coins == 80 + completedJobs * shops[0].reward && customers.Count <= MaxCustomers && completedByKind[(int)ItemKind.Toaster] > 0 && completedByKind[(int)ItemKind.Fan] > 0;
-                Debug.Log((passed ? "PASS" : "FAIL") + " Unity gameplay smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", toasters=" + completedByKind[(int)ItemKind.Toaster] + ", fans=" + completedByKind[(int)ItemKind.Fan]);
+                int appliances = completedByKind[(int)ItemKind.Toaster] + completedByKind[(int)ItemKind.Fan];
+                int phones = completedByKind[(int)ItemKind.Phone];
+                bool passed = completedJobs >= 10 && customers.Count <= MaxCustomers && appliances > 0 && completedByKind[(int)ItemKind.Toaster] > 0 && completedByKind[(int)ItemKind.Fan] > 0;
+                passed &= phoneSmokeMode ? phones > 0 && save.coins == 80 + appliances * shops[0].reward + phones * shops[1].reward : phones == 0 && save.coins == 80 + appliances * shops[0].reward;
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", toasters=" + completedByKind[(int)ItemKind.Toaster] + ", fans=" + completedByKind[(int)ItemKind.Fan] + ", phones=" + phones);
                 Application.Quit(passed ? 0 : 1);
             }
         }
