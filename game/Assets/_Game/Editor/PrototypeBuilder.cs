@@ -70,15 +70,15 @@ namespace RepairTown.EditorTools
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.taopato.repairtown.prototype");
-            PlayerSettings.bundleVersion = "0.9.0";
-            PlayerSettings.Android.bundleVersionCode = 10;
+            PlayerSettings.bundleVersion = "0.9.1";
+            PlayerSettings.Android.bundleVersionCode = 11;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             EditorUserBuildSettings.buildAppBundle = false;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
             Directory.CreateDirectory(root);
-            string path = Path.Combine(root, "RepairTown-0.9.0-arm64-dev.apk");
+            string path = Path.Combine(root, "RepairTown-0.9.1-arm64-dev.apk");
             BuildPlayerOptions options = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
@@ -131,7 +131,7 @@ namespace RepairTown.EditorTools
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, bundleId);
-            PlayerSettings.bundleVersion = "0.9.0";
+            PlayerSettings.bundleVersion = "0.9.1";
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/iOS/RepairTown"));

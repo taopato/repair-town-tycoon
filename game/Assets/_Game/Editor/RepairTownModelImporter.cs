@@ -7,6 +7,7 @@ namespace RepairTown.EditorTools
     public sealed class RepairTownModelImporter : AssetPostprocessor
     {
         private bool IsGameModel => assetPath.StartsWith("Assets/_Game/Resources/KenneyFurniture/") ||
+                                    assetPath.StartsWith("Assets/_Game/Resources/KenneyBuilding/") ||
                                     assetPath.StartsWith("Assets/_Game/Resources/OriginalModels/") ||
                                     assetPath.StartsWith("Assets/_Game/Resources/MiniCharacters/");
 
@@ -17,7 +18,9 @@ namespace RepairTown.EditorTools
             importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
             importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
             bool character = assetPath.StartsWith("Assets/_Game/Resources/MiniCharacters/");
-            importer.importAnimation = character;
+            // One shared skeleton supplies the three clips; the other meshes do not
+            // need dozens of duplicate motion clips in every mobile build.
+            importer.importAnimation = assetPath.EndsWith("character-male-a.fbx");
             if (character) importer.animationType = ModelImporterAnimationType.Generic;
             importer.addCollider = false;
             importer.importCameras = false;
@@ -49,6 +52,11 @@ namespace RepairTown.EditorTools
             if (assetPath.StartsWith("Assets/_Game/Resources/MiniCharacters/"))
             {
                 Texture2D palette = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/Resources/MiniCharacters/colormap.png");
+                material.SetTexture("_BaseMap", texture != null ? texture : palette);
+            }
+            else if (assetPath.StartsWith("Assets/_Game/Resources/KenneyBuilding/") && material.name.ToLowerInvariant().Contains("colormap"))
+            {
+                Texture2D palette = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/_Game/Resources/KenneyBuilding/colormap.png");
                 material.SetTexture("_BaseMap", texture != null ? texture : palette);
             }
         }

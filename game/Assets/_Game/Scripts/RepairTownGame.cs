@@ -49,7 +49,12 @@ namespace RepairTown
 
         private enum ItemKind { Toaster, Fan, Phone, Laptop, Microwave, Blender, Washer, FridgeSmall, FridgeLarge, TelevisionAntenna, TelevisionModern, TelevisionVintage, Radio, Monitor, PhonePro }
         private static readonly ItemKind[] ApplianceItems = { ItemKind.Toaster, ItemKind.Toaster, ItemKind.Fan, ItemKind.Fan, ItemKind.Blender, ItemKind.Microwave, ItemKind.Radio, ItemKind.Washer, ItemKind.FridgeSmall, ItemKind.FridgeLarge, ItemKind.TelevisionAntenna, ItemKind.TelevisionModern, ItemKind.TelevisionVintage };
-        private static readonly string[] MiniCharacterNames = { "character-female-a", "character-female-c", "character-male-a", "character-male-c" };
+        private static readonly string[] MiniCharacterNames =
+        {
+            "character-female-a", "character-female-b", "character-female-c", "character-female-d", "character-female-e", "character-female-f",
+            "character-male-a", "character-male-b", "character-male-c", "character-male-d", "character-male-e", "character-male-f"
+        };
+        private static readonly string[] MiniWorkerNames = { "character-female-b", "character-female-e", "character-male-b", "character-male-e" };
 
         private static readonly Color Cream = new Color(0.95f, 0.91f, 0.79f);
         private static readonly Color Road = new Color(0.27f, 0.36f, 0.41f);
@@ -374,8 +379,11 @@ namespace RepairTown
                 models &= Resources.Load<GameObject>("KenneyFurniture/" + model) != null;
             }
             bool variety = modelCount >= 10 && ItemBonus(ItemKind.TelevisionModern) != ItemBonus(ItemKind.Toaster) && ItemTimeMultiplier(ItemKind.FridgeLarge) > ItemTimeMultiplier(ItemKind.Toaster);
-            bool passed = button && mastery && contract && noDoublePay && nextContract && chapter && models && variety;
-            Debug.Log((passed ? "PASS" : "FAIL") + " Unity progression test: button=" + button + ", mastery=" + mastery + ", contract=" + contract + ", noDoublePay=" + noDoublePay + ", nextContract=" + nextContract + ", chapter=" + chapter + ", models=" + models + "(" + modelCount + "), variety=" + variety);
+            bool characters = Resources.Load<RuntimeAnimatorController>("MiniCharacters/Worker") != null;
+            foreach (string modelName in MiniCharacterNames) characters &= Resources.Load<GameObject>("MiniCharacters/" + modelName) != null;
+            bool architecture = Resources.Load<GameObject>("KenneyBuilding/wall-window-wide-square-detailed") != null && Resources.Load<GameObject>("KenneyBuilding/column") != null;
+            bool passed = button && mastery && contract && noDoublePay && nextContract && chapter && models && variety && characters && architecture;
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity progression test: button=" + button + ", mastery=" + mastery + ", contract=" + contract + ", noDoublePay=" + noDoublePay + ", nextContract=" + nextContract + ", chapter=" + chapter + ", models=" + models + "(" + modelCount + "), variety=" + variety + ", characters=" + characters + "(" + MiniCharacterNames.Length + "), architecture=" + architecture);
             Application.Quit(passed ? 0 : 1);
         }
 
@@ -838,7 +846,15 @@ namespace RepairTown
             Color trim = Color.Lerp(shop.color, Color.white, 0.22f);
             Cube("Raised foundation", c + new Vector3(0, 0.01f, 0.9f), new Vector3(9.5f, 0.26f, 7.3f), new Color(0.72f, 0.67f, 0.59f), shop.building.transform);
             Cube("Floor", c + new Vector3(0, 0.15f, 0.9f), new Vector3(9.2f, 0.08f, 7f), new Color(0.94f, 0.89f, 0.78f), shop.building.transform);
-            Cube("Back wall", c + new Vector3(0, 1.6f, 4.4f), new Vector3(9.2f, 3.2f, 0.32f), wall, shop.building.transform);
+            bool modularBackWall = shop.index == 0 && Resources.Load<GameObject>("KenneyBuilding/wall-window-wide-square-detailed") != null;
+            if (modularBackWall)
+            {
+                PlaceModularBuilding("wall-window-wide-square-detailed", "Left modular window wall", c + new Vector3(-2.3f, 1.6f, 4.4f), new Vector3(0.32f, 3.2f, 4.6f), 90f, shop.building.transform);
+                PlaceModularBuilding("wall-window-wide-square-detailed", "Right modular window wall", c + new Vector3(2.3f, 1.6f, 4.4f), new Vector3(0.32f, 3.2f, 4.6f), 90f, shop.building.transform);
+                PlaceModularBuilding("column", "Left facade column", c + new Vector3(-4.5f, 1.6f, 4.36f), new Vector3(0.42f, 3.2f, 0.42f), 0f, shop.building.transform);
+                PlaceModularBuilding("column", "Right facade column", c + new Vector3(4.5f, 1.6f, 4.36f), new Vector3(0.42f, 3.2f, 0.42f), 0f, shop.building.transform);
+            }
+            else Cube("Back wall", c + new Vector3(0, 1.6f, 4.4f), new Vector3(9.2f, 3.2f, 0.32f), wall, shop.building.transform);
             Cube("Left cutaway wall", c + new Vector3(-4.45f, 0.75f, 1.6f), new Vector3(0.3f, 1.5f, 5.7f), wall, shop.building.transform);
             Cube("Right cutaway wall", c + new Vector3(4.45f, 0.75f, 1.6f), new Vector3(0.3f, 1.5f, 5.7f), wall, shop.building.transform);
             Cube("Left wall cap", c + new Vector3(-4.45f, 1.54f, 1.6f), new Vector3(0.43f, 0.12f, 5.8f), trim, shop.building.transform);
@@ -850,7 +866,7 @@ namespace RepairTown
                 Cube("Floor plank", c + new Vector3(-4.05f + tile * 0.9f, 0.205f, 0.85f), new Vector3(0.015f, 0.01f, 6.7f), new Color(0.77f, 0.72f, 0.64f), shop.building.transform);
             for (int tile = 0; tile < 7; tile++)
                 Cube("Floor cross joint", c + new Vector3(0, 0.206f, -2.1f + tile * 0.95f), new Vector3(8.8f, 0.009f, 0.014f), new Color(0.82f, 0.77f, 0.68f), shop.building.transform);
-            for (int window = 0; window < 2; window++)
+            for (int window = 0; window < (modularBackWall ? 0 : 2); window++)
             {
                 float x = window == 0 ? -2.8f : 2.8f;
                 Cube("Display window frame", c + new Vector3(x, 1.88f, 4.19f), new Vector3(1.62f, 1.48f, 0.1f), Navy, shop.building.transform);
@@ -1643,6 +1659,26 @@ namespace RepairTown
             TryAttachModel(display.transform, modelName);
         }
 
+        private static void PlaceModularBuilding(string resourceName, string label, Vector3 center, Vector3 desiredLocalSize, float yaw, Transform parent)
+        {
+            GameObject prefab = Resources.Load<GameObject>("KenneyBuilding/" + resourceName);
+            if (prefab == null) return;
+            GameObject pivot = new GameObject(label);
+            pivot.transform.SetParent(parent);
+            pivot.transform.position = center;
+            GameObject model = Instantiate(prefab, pivot.transform, false);
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) { Destroy(pivot); return; }
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            pivot.transform.localScale = new Vector3(desiredLocalSize.x / Mathf.Max(0.01f, bounds.size.x), desiredLocalSize.y / Mathf.Max(0.01f, bounds.size.y), desiredLocalSize.z / Mathf.Max(0.01f, bounds.size.z));
+            bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            model.transform.position += center - bounds.center;
+            pivot.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            foreach (Collider collider in model.GetComponentsInChildren<Collider>()) Destroy(collider);
+        }
+
         private static void DisplayPhone(ShopRuntime shop, float offsetX, bool pro)
         {
             GameObject holder = new GameObject("Display phone");
@@ -1734,7 +1770,8 @@ namespace RepairTown
             GameObject root = new GameObject(name);
             if (parent != null) root.transform.SetParent(parent);
             root.transform.position = position;
-            string modelName = MiniCharacterNames[UnityEngine.Random.Range(0, MiniCharacterNames.Length)];
+            string[] characters = name == "Repair worker" ? MiniWorkerNames : MiniCharacterNames;
+            string modelName = characters[UnityEngine.Random.Range(0, characters.Length)];
             GameObject prefab = Resources.Load<GameObject>("MiniCharacters/" + modelName);
             RuntimeAnimatorController controller = Resources.Load<RuntimeAnimatorController>("MiniCharacters/Worker");
             if (prefab != null && controller != null)
