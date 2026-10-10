@@ -381,7 +381,7 @@ namespace RepairTown
             bool variety = modelCount >= 10 && ItemBonus(ItemKind.TelevisionModern) != ItemBonus(ItemKind.Toaster) && ItemTimeMultiplier(ItemKind.FridgeLarge) > ItemTimeMultiplier(ItemKind.Toaster);
             bool characters = Resources.Load<RuntimeAnimatorController>("MiniCharacters/Worker") != null;
             foreach (string modelName in MiniCharacterNames) characters &= Resources.Load<GameObject>("MiniCharacters/" + modelName) != null;
-            bool architecture = Resources.Load<GameObject>("KenneyBuilding/wall-window-wide-square-detailed") != null && Resources.Load<GameObject>("KenneyBuilding/column") != null;
+            bool architecture = Resources.Load<GameObject>("KenneyBuilding/wall-window-wide-square-detailed") != null && Resources.Load<GameObject>("KenneyBuilding/wall-low") != null && Resources.Load<GameObject>("KenneyBuilding/column") != null;
             bool passed = button && mastery && contract && noDoublePay && nextContract && chapter && models && variety && characters && architecture;
             Debug.Log((passed ? "PASS" : "FAIL") + " Unity progression test: button=" + button + ", mastery=" + mastery + ", contract=" + contract + ", noDoublePay=" + noDoublePay + ", nextContract=" + nextContract + ", chapter=" + chapter + ", models=" + models + "(" + modelCount + "), variety=" + variety + ", characters=" + characters + "(" + MiniCharacterNames.Length + "), architecture=" + architecture);
             Application.Quit(passed ? 0 : 1);
@@ -855,8 +855,23 @@ namespace RepairTown
                 PlaceModularBuilding("column", "Right facade column", c + new Vector3(4.5f, 1.6f, 4.36f), new Vector3(0.42f, 3.2f, 0.42f), 0f, shop.building.transform);
             }
             else Cube("Back wall", c + new Vector3(0, 1.6f, 4.4f), new Vector3(9.2f, 3.2f, 0.32f), wall, shop.building.transform);
-            Cube("Left cutaway wall", c + new Vector3(-4.45f, 0.75f, 1.6f), new Vector3(0.3f, 1.5f, 5.7f), wall, shop.building.transform);
-            Cube("Right cutaway wall", c + new Vector3(4.45f, 0.75f, 1.6f), new Vector3(0.3f, 1.5f, 5.7f), wall, shop.building.transform);
+            bool modularSideWalls = shop.index == 0 && Resources.Load<GameObject>("KenneyBuilding/wall-low") != null;
+            if (modularSideWalls)
+            {
+                for (int segment = 0; segment < 3; segment++)
+                {
+                    float z = -0.3f + segment * 1.9f;
+                    PlaceSizedModel("KenneyBuilding/wall-low", "Left modular side wall", c + new Vector3(-4.45f, 0.75f, z), new Vector3(1.9f, 1.5f, 0.3f), 90f, shop.building.transform);
+                    PlaceSizedModel("KenneyBuilding/wall-low", "Right modular side wall", c + new Vector3(4.45f, 0.75f, z), new Vector3(1.9f, 1.5f, 0.3f), 90f, shop.building.transform);
+                }
+                PlaceModularBuilding("column", "Left entrance pillar", c + new Vector3(-4.45f, 0.75f, -1.23f), new Vector3(0.4f, 1.5f, 0.4f), 0f, shop.building.transform);
+                PlaceModularBuilding("column", "Right entrance pillar", c + new Vector3(4.45f, 0.75f, -1.23f), new Vector3(0.4f, 1.5f, 0.4f), 0f, shop.building.transform);
+            }
+            else
+            {
+                Cube("Left cutaway wall", c + new Vector3(-4.45f, 0.75f, 1.6f), new Vector3(0.3f, 1.5f, 5.7f), wall, shop.building.transform);
+                Cube("Right cutaway wall", c + new Vector3(4.45f, 0.75f, 1.6f), new Vector3(0.3f, 1.5f, 5.7f), wall, shop.building.transform);
+            }
             Cube("Left wall cap", c + new Vector3(-4.45f, 1.54f, 1.6f), new Vector3(0.43f, 0.12f, 5.8f), trim, shop.building.transform);
             Cube("Right wall cap", c + new Vector3(4.45f, 1.54f, 1.6f), new Vector3(0.43f, 0.12f, 5.8f), trim, shop.building.transform);
             Cube("Roof rim", c + new Vector3(0, 3.28f, 4.25f), new Vector3(9.6f, 0.34f, 0.72f), trim, shop.building.transform);
@@ -969,12 +984,17 @@ namespace RepairTown
             GameObject stationRoot = new GameObject(shop.titleKey + " station " + (index + 1));
             stationRoot.transform.SetParent(shop.building.transform);
             Vector3 p = station.position;
-            Cube("Bench top", p + new Vector3(0, 0.76f, 0), new Vector3(2.15f, 0.16f, 1.16f), new Color(0.64f, 0.44f, 0.29f), stationRoot.transform);
-            Cube("Bench front trim", p + new Vector3(0, 0.66f, -0.55f), new Vector3(2.1f, 0.10f, 0.09f), new Color(0.83f, 0.64f, 0.39f), stationRoot.transform);
-            for (int leg = 0; leg < 4; leg++)
-                Cylinder("Workbench leg", p + new Vector3(leg % 2 == 0 ? -0.83f : 0.83f, 0.38f, leg < 2 ? -0.4f : 0.4f), new Vector3(0.08f, 0.36f, 0.08f), Navy, stationRoot.transform);
-            Cube("Bench tool drawer", p + new Vector3(0.5f, 0.52f, -0.12f), new Vector3(0.76f, 0.24f, 0.7f), new Color(0.38f, 0.46f, 0.50f), stationRoot.transform);
-            Sphere("Drawer knob", p + new Vector3(0.5f, 0.52f, -0.49f), new Vector3(0.07f, 0.07f, 0.07f), Cream, stationRoot.transform);
+            bool detailedDesk = shop.index == 0 && Resources.Load<GameObject>("KenneyFurniture/desk") != null;
+            if (detailedDesk) PlaceSizedModel("KenneyFurniture/desk", "Modular repair desk", p + new Vector3(0, 0.43f, 0), new Vector3(2.15f, 0.86f, 1.16f), 0f, stationRoot.transform);
+            else
+            {
+                Cube("Bench top", p + new Vector3(0, 0.76f, 0), new Vector3(2.15f, 0.16f, 1.16f), new Color(0.64f, 0.44f, 0.29f), stationRoot.transform);
+                Cube("Bench front trim", p + new Vector3(0, 0.66f, -0.55f), new Vector3(2.1f, 0.10f, 0.09f), new Color(0.83f, 0.64f, 0.39f), stationRoot.transform);
+                for (int leg = 0; leg < 4; leg++)
+                    Cylinder("Workbench leg", p + new Vector3(leg % 2 == 0 ? -0.83f : 0.83f, 0.38f, leg < 2 ? -0.4f : 0.4f), new Vector3(0.08f, 0.36f, 0.08f), Navy, stationRoot.transform);
+                Cube("Bench tool drawer", p + new Vector3(0.5f, 0.52f, -0.12f), new Vector3(0.76f, 0.24f, 0.7f), new Color(0.38f, 0.46f, 0.50f), stationRoot.transform);
+                Sphere("Drawer knob", p + new Vector3(0.5f, 0.52f, -0.49f), new Vector3(0.07f, 0.07f, 0.07f), Cream, stationRoot.transform);
+            }
             Cylinder("Desk lamp base", p + new Vector3(-0.73f, 0.90f, 0.23f), new Vector3(0.15f, 0.035f, 0.15f), Navy, stationRoot.transform);
             Cylinder("Desk lamp arm", p + new Vector3(-0.73f, 1.12f, 0.23f), new Vector3(0.035f, 0.22f, 0.035f), Navy, stationRoot.transform);
             Sphere("Desk lamp shade", p + new Vector3(-0.73f, 1.32f, 0.23f), new Vector3(0.34f, 0.20f, 0.34f), new Color(0.97f, 0.80f, 0.44f), stationRoot.transform);
@@ -1661,7 +1681,12 @@ namespace RepairTown
 
         private static void PlaceModularBuilding(string resourceName, string label, Vector3 center, Vector3 desiredLocalSize, float yaw, Transform parent)
         {
-            GameObject prefab = Resources.Load<GameObject>("KenneyBuilding/" + resourceName);
+            PlaceSizedModel("KenneyBuilding/" + resourceName, label, center, desiredLocalSize, yaw, parent);
+        }
+
+        private static void PlaceSizedModel(string resourcePath, string label, Vector3 center, Vector3 desiredLocalSize, float yaw, Transform parent)
+        {
+            GameObject prefab = Resources.Load<GameObject>(resourcePath);
             if (prefab == null) return;
             GameObject pivot = new GameObject(label);
             pivot.transform.SetParent(parent);
