@@ -47,7 +47,9 @@ namespace RepairTown
         private const float MoveSpeed = 2.8f;
         private static readonly int[] MissionRewards = { 30, 40, 60, 80, 100, 150, 200 };
 
-        private enum ItemKind { Toaster, Fan, Phone, Laptop }
+        private enum ItemKind { Toaster, Fan, Phone, Laptop, Microwave, Blender, Washer, FridgeSmall, FridgeLarge, TelevisionAntenna, TelevisionModern, TelevisionVintage, Radio, Monitor, PhonePro }
+        private static readonly ItemKind[] ApplianceItems = { ItemKind.Toaster, ItemKind.Toaster, ItemKind.Fan, ItemKind.Fan, ItemKind.Blender, ItemKind.Microwave, ItemKind.Radio, ItemKind.Washer, ItemKind.FridgeSmall, ItemKind.FridgeLarge, ItemKind.TelevisionAntenna, ItemKind.TelevisionModern, ItemKind.TelevisionVintage };
+        private static readonly string[] MiniCharacterNames = { "character-female-a", "character-female-c", "character-male-a", "character-male-c" };
 
         private static readonly Color Cream = new Color(0.95f, 0.91f, 0.79f);
         private static readonly Color Road = new Color(0.27f, 0.36f, 0.41f);
@@ -82,7 +84,8 @@ namespace RepairTown
         private Font font;
         private float noticeUntil;
         private int completedJobs;
-        private readonly int[] completedByKind = new int[4];
+        private readonly int[] completedByKind = new int[Enum.GetValues(typeof(ItemKind)).Length];
+        private long completedJobIncome;
         private int selectedShop;
         private long offlineEarned;
         private float timeScaleBeforeSettings = 1f;
@@ -135,6 +138,7 @@ namespace RepairTown
         {
             public Vector3 position;
             public Transform workerArm;
+            public Animator workerAnimator;
             public Transform itemAnchor;
             public GameObject progressTrack;
             public Transform progressFill;
@@ -151,10 +155,13 @@ namespace RepairTown
             public Transform carriedItem;
             public Renderer itemStatus;
             public ItemKind itemKind;
+            public long reward;
+            public float repairSeconds;
             public Transform leftArm;
             public Transform rightArm;
             public Transform leftLeg;
             public Transform rightLeg;
+            public Animator animator;
             public Vector3 target;
             public ShopRuntime shop;
             public Station station;
@@ -208,8 +215,8 @@ namespace RepairTown
             if (computerSmokeMode) { save.phones.unlocked = true; save.computers.unlocked = true; }
             if (renderComputerMode) { save.phones.unlocked = true; save.computers.unlocked = true; }
             BuildWorld();
-            if (renderComputerMode) { selectedShop = 2; targetCameraX = 11f; gameCamera.transform.position += new Vector3(11f, 0f, 0f); }
-            if (renderEndgameMode) { selectedShop = 1; targetCameraX = 5.5f; gameCamera.transform.position += new Vector3(5.5f, 0f, 0f); }
+            if (renderComputerMode) { selectedShop = 2; targetCameraX = 22f; gameCamera.transform.position += new Vector3(22f, 0f, 0f); }
+            if (renderEndgameMode) { selectedShop = 1; targetCameraX = 11f; gameCamera.transform.position += new Vector3(11f, 0f, 0f); }
             BuildInterface();
             RefreshAll();
             if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
@@ -252,11 +259,11 @@ namespace RepairTown
             bool computerButtonPassed = buttons["phone"].interactable;
             buttons["phone"].onClick.Invoke();
             bool computerPassed = save.computers.unlocked && save.coins == 0 && selectedShop == 2;
-            bool cameraPassed = Mathf.Approximately(targetCameraX, 11f);
+            bool cameraPassed = Mathf.Approximately(targetCameraX, 22f);
             buttons["applianceTab"].onClick.Invoke();
             cameraPassed &= selectedShop == 0 && Mathf.Approximately(targetCameraX, 0f);
             buttons["computerTab"].onClick.Invoke();
-            cameraPassed &= selectedShop == 2 && Mathf.Approximately(targetCameraX, 11f);
+            cameraPassed &= selectedShop == 2 && Mathf.Approximately(targetCameraX, 22f);
             string before = save.language;
             buttons["language"].onClick.Invoke();
             bool languagePassed = save.language != before;
@@ -357,8 +364,18 @@ namespace RepairTown
             save.applianceJobs = 25;
             bool nextContract = CheckMissions() == 100 && save.contractTier == 2 && save.coins == 1000;
             bool chapter = T("chapterSoon") == "Bölüm 2 yakında";
-            bool passed = button && mastery && contract && noDoublePay && nextContract && chapter;
-            Debug.Log((passed ? "PASS" : "FAIL") + " Unity progression test: button=" + button + ", mastery=" + mastery + ", contract=" + contract + ", noDoublePay=" + noDoublePay + ", nextContract=" + nextContract + ", chapter=" + chapter);
+            bool models = true;
+            int modelCount = 0;
+            foreach (ItemKind kind in Enum.GetValues(typeof(ItemKind)))
+            {
+                string model = ModelName(kind);
+                if (string.IsNullOrEmpty(model)) continue;
+                modelCount++;
+                models &= Resources.Load<GameObject>("KenneyFurniture/" + model) != null;
+            }
+            bool variety = modelCount >= 10 && ItemBonus(ItemKind.TelevisionModern) != ItemBonus(ItemKind.Toaster) && ItemTimeMultiplier(ItemKind.FridgeLarge) > ItemTimeMultiplier(ItemKind.Toaster);
+            bool passed = button && mastery && contract && noDoublePay && nextContract && chapter && models && variety;
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity progression test: button=" + button + ", mastery=" + mastery + ", contract=" + contract + ", noDoublePay=" + noDoublePay + ", nextContract=" + nextContract + ", chapter=" + chapter + ", models=" + models + "(" + modelCount + "), variety=" + variety);
             Application.Quit(passed ? 0 : 1);
         }
 
@@ -539,18 +556,21 @@ namespace RepairTown
             UpdateCustomers(dt);
             UpdateCamera(dt);
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
-            if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 35f)
+            if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 45f)
             {
                 smokeChecked = true;
-                int appliances = completedByKind[(int)ItemKind.Toaster] + completedByKind[(int)ItemKind.Fan];
-                int phones = completedByKind[(int)ItemKind.Phone];
-                int laptops = completedByKind[(int)ItemKind.Laptop];
+                int appliances = save.applianceJobs;
+                int phones = save.phoneJobs;
+                int laptops = save.computerJobs;
+                HashSet<ItemKind> seenAppliances = new HashSet<ItemKind>();
+                foreach (ItemKind kind in ApplianceItems) if (completedByKind[(int)kind] > 0) seenAppliances.Add(kind);
+                int distinctAppliances = seenAppliances.Count;
                 bool queuesSafe = true;
                 foreach (ShopRuntime shop in shops) queuesSafe &= shop.queue.Count <= shop.queueLimit;
-                bool passed = completedJobs >= 10 && customers.Count <= MaxCustomers && queuesSafe && shops[0].lostCustomers > 0 && appliances > 0 && completedByKind[(int)ItemKind.Toaster] > 0 && completedByKind[(int)ItemKind.Fan] > 0;
+                bool passed = completedJobs >= 10 && customers.Count <= MaxCustomers && queuesSafe && shops[0].lostCustomers > 0 && shops[0].lostCustomers < appliances && appliances > 0 && distinctAppliances >= 2;
                 passed &= computerSmokeMode ? laptops > 0 && phones > 0 : phoneSmokeMode ? phones > 0 && laptops == 0 : phones == 0 && laptops == 0;
-                passed &= completedJobs == appliances + phones + laptops && save.coins == 80 + appliances * shops[0].reward + phones * shops[1].reward + laptops * shops[2].reward;
-                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", lost=" + shops[0].lostCustomers + ", queuesSafe=" + queuesSafe + ", toasters=" + completedByKind[(int)ItemKind.Toaster] + ", fans=" + completedByKind[(int)ItemKind.Fan] + ", phones=" + phones + ", laptops=" + laptops);
+                passed &= completedJobs == appliances + phones + laptops && save.coins == 80 + completedJobIncome;
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", lost=" + shops[0].lostCustomers + ", queuesSafe=" + queuesSafe + ", applianceVariety=" + distinctAppliances + ", phones=" + phones + ", computers=" + laptops);
                 Application.Quit(passed ? 0 : 1);
             }
         }
@@ -558,7 +578,7 @@ namespace RepairTown
         private void SelectShop(int index)
         {
             selectedShop = index;
-            targetCameraX = index == 2 ? 11f : 0f;
+            targetCameraX = index * 11f;
             RefreshAll();
         }
 
@@ -571,7 +591,7 @@ namespace RepairTown
                 Touch second = Input.GetTouch(1);
                 float previous = Vector2.Distance(first.position - first.deltaPosition, second.position - second.deltaPosition);
                 float current = Vector2.Distance(first.position, second.position);
-                gameCamera.orthographicSize = Mathf.Clamp(gameCamera.orthographicSize - (current - previous) * 0.012f, 8.5f, 14f);
+                gameCamera.orthographicSize = Mathf.Clamp(gameCamera.orthographicSize - (current - previous) * 0.012f, 7.8f, 14f);
                 touchDragging = false;
                 draggedFingerId = -1;
             }
@@ -608,10 +628,10 @@ namespace RepairTown
                 }
                 if (Input.GetMouseButtonUp(0)) mouseDragging = false;
                 if (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject())
-                    gameCamera.orthographicSize = Mathf.Clamp(gameCamera.orthographicSize - Input.mouseScrollDelta.y * 0.65f, 8.5f, 14f);
+                    gameCamera.orthographicSize = Mathf.Clamp(gameCamera.orthographicSize - Input.mouseScrollDelta.y * 0.65f, 7.8f, 14f);
             }
             Vector3 position = gameCamera.transform.position;
-            position.x = Mathf.Lerp(position.x, targetCameraX - 11f, Mathf.Min(1f, dt * 4f));
+            position.x = Mathf.Lerp(position.x, targetCameraX - 16.5f, Mathf.Min(1f, dt * 4f));
             gameCamera.transform.position = position;
         }
 
@@ -619,7 +639,7 @@ namespace RepairTown
         {
             if (Screen.width <= 0) return;
             float worldWidth = 2f * gameCamera.orthographicSize * gameCamera.aspect;
-            targetCameraX = Mathf.Clamp(targetCameraX - deltaPixels * worldWidth / Screen.width, -2f, 13f);
+            targetCameraX = Mathf.Clamp(targetCameraX - deltaPixels * worldWidth / Screen.width, -2f, 24f);
         }
 
         private void UpdateSafeArea()
@@ -764,10 +784,10 @@ namespace RepairTown
                 cameraObject.tag = "MainCamera";
                 gameCamera = cameraObject.AddComponent<Camera>();
                 gameCamera.orthographic = true;
-                gameCamera.orthographicSize = 12.3f;
+                gameCamera.orthographicSize = 8.7f;
                 gameCamera.backgroundColor = new Color(0.73f, 0.85f, 0.85f);
-                cameraObject.transform.position = new Vector3(-11f, 22f, -19f);
-                cameraObject.transform.LookAt(new Vector3(0f, 0f, 1.7f));
+                cameraObject.transform.position = new Vector3(-16.5f, 22f, -19f);
+                cameraObject.transform.LookAt(new Vector3(-5.5f, 0f, 1.7f));
             }
             else gameCamera = Camera.main;
             if (FindAnyObjectByType<Light>() == null)
@@ -789,9 +809,9 @@ namespace RepairTown
                 Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, -3.2f), new Vector3(0.025f, 0.008f, 1.38f), new Color(0.74f, 0.69f, 0.59f));
             shops = new[]
             {
-                new ShopRuntime { index=0, titleKey="appliances", center=new Vector3(-5.5f,0,1.4f), color=Coral, arrivalInterval=4f, baseRepairSeconds=12f, reward=15, baseQueueLimit=5, queueCosts=new[]{90,220}, stationCosts=new[]{60,140}, speedCosts=new[]{50,100,180}, state=save.appliances },
-                new ShopRuntime { index=1, titleKey="phones", center=new Vector3(5.5f,0,1.4f), color=Teal, arrivalInterval=6f, baseRepairSeconds=18f, reward=30, baseQueueLimit=4, queueCosts=new[]{150,300}, unlockCost=250, stationCosts=new[]{120,240}, speedCosts=new[]{80,160,280}, state=save.phones },
-                new ShopRuntime { index=2, titleKey="computers", center=new Vector3(16.5f,0,1.4f), color=new Color(0.52f,0.48f,0.77f), arrivalInterval=8f, baseRepairSeconds=24f, reward=55, baseQueueLimit=4, queueCosts=new[]{240,480}, unlockCost=650, stationCosts=new[]{200,380}, speedCosts=new[]{120,240,400}, state=save.computers }
+                new ShopRuntime { index=0, titleKey="appliances", center=new Vector3(-5.5f,0,1.4f), color=Coral, arrivalInterval=9.5f, baseRepairSeconds=12f, reward=15, baseQueueLimit=5, queueCosts=new[]{90,220}, stationCosts=new[]{60,140}, speedCosts=new[]{50,100,180}, state=save.appliances },
+                new ShopRuntime { index=1, titleKey="phones", center=new Vector3(5.5f,0,1.4f), color=Teal, arrivalInterval=11f, baseRepairSeconds=18f, reward=30, baseQueueLimit=4, queueCosts=new[]{150,300}, unlockCost=250, stationCosts=new[]{120,240}, speedCosts=new[]{80,160,280}, state=save.phones },
+                new ShopRuntime { index=2, titleKey="computers", center=new Vector3(16.5f,0,1.4f), color=new Color(0.52f,0.48f,0.77f), arrivalInterval=15f, baseRepairSeconds=24f, reward=55, baseQueueLimit=4, queueCosts=new[]{240,480}, unlockCost=650, stationCosts=new[]{200,380}, speedCosts=new[]{120,240,400}, state=save.computers }
             };
             foreach (ShopRuntime shop in shops) { shop.queueLimit = shop.baseQueueLimit + shop.state.queueLevel * 2; BuildShop(shop); }
             for (int i = -2; i <= 4; i++)
@@ -859,6 +879,23 @@ namespace RepairTown
             Cube("Tool shelf", c + new Vector3(2.9f, 1.55f, 3.85f), new Vector3(2.15f, 0.10f, 0.62f), Navy, shop.building.transform);
             for (int i = 0; i < 3; i++)
                 Cube("Spare parts box", c + new Vector3(2.25f + i * 0.62f, 1.82f, 3.85f), new Vector3(0.44f, 0.45f, 0.43f), i == 1 ? Teal : Cream, shop.building.transform);
+            Cube("Product display shelf", c + new Vector3(0, 1.5f, 3.65f), new Vector3(4.6f, 0.13f, 0.75f), new Color(0.44f, 0.29f, 0.20f), shop.building.transform);
+            if (shop.index == 0)
+            {
+                DisplayModel(shop, "televisionModern", -1.5f);
+                DisplayModel(shop, "kitchenMicrowave", 0f);
+                DisplayModel(shop, "washer", 1.5f);
+            }
+            else if (shop.index == 1)
+            {
+                DisplayPhone(shop, -0.9f, false);
+                DisplayPhone(shop, 0.9f, true);
+            }
+            else
+            {
+                DisplayModel(shop, "laptop", -0.9f);
+                DisplayModel(shop, "computerScreen", 0.9f);
+            }
             Cube("Tool pegboard", c + new Vector3(-2.8f, 1.92f, 4.15f), new Vector3(2.1f, 1.05f, 0.12f), new Color(0.64f, 0.51f, 0.37f), shop.building.transform);
             for (int tool = 0; tool < 4; tool++)
             {
@@ -936,6 +973,7 @@ namespace RepairTown
             GameObject worker = CreatePerson("Repair worker", p + new Vector3(0, 0.08f, 1.35f), shop.color, stationRoot.transform, out Transform leftArm, out _, out _, out _);
             worker.transform.localRotation = Quaternion.Euler(0, 180f, 0);
             station.workerArm = leftArm;
+            station.workerAnimator = worker.GetComponentInChildren<Animator>();
             stationRoot.SetActive(index < shop.state.stations);
         }
 
@@ -955,9 +993,9 @@ namespace RepairTown
             Vector3 start = shop.index == 0 ? new Vector3(-14f, 0.12f, -4.4f) : shop.index == 1 ? new Vector3(14f, 0.12f, -4.4f) : new Vector3(25f, 0.12f, -4.4f);
             Color shirt = UnityEngine.Random.value > 0.5f ? new Color(0.51f, 0.54f, 0.83f) : new Color(0.95f, 0.68f, 0.31f);
             GameObject person = CreatePerson("Customer", start, shirt, null, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg);
-            ItemKind itemKind = shop.index == 2 ? ItemKind.Laptop : shop.index == 1 ? ItemKind.Phone : UnityEngine.Random.value < 0.5f ? ItemKind.Toaster : ItemKind.Fan;
+            ItemKind itemKind = shop.index == 2 ? (UnityEngine.Random.value < 0.65f ? ItemKind.Laptop : ItemKind.Monitor) : shop.index == 1 ? (UnityEngine.Random.value < 0.65f ? ItemKind.Phone : ItemKind.PhonePro) : ApplianceItems[UnityEngine.Random.Range(0, ApplianceItems.Length)];
             GameObject item = CreateItem(itemKind, person.transform, out Renderer status);
-            Customer customer = new Customer { body=person, carriedItem=item.transform, itemStatus=status, itemKind=itemKind, leftArm=leftArm, rightArm=rightArm, leftLeg=leftLeg, rightLeg=rightLeg, shop=shop, phase=CustomerPhase.Arriving };
+            Customer customer = new Customer { body=person, carriedItem=item.transform, itemStatus=status, itemKind=itemKind, reward=RewardForShop(shop) + ItemBonus(itemKind), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=leftArm, rightArm=rightArm, leftLeg=leftLeg, rightLeg=rightLeg, animator=person.GetComponentInChildren<Animator>(), shop=shop, phase=CustomerPhase.Arriving };
             customers.Add(customer);
             shop.queue.Enqueue(customer);
             customer.target = shop.queuePoints[shop.queue.Count - 1];
@@ -989,6 +1027,7 @@ namespace RepairTown
             {
                 Station station = shop.stations[i];
                 if (station.workerArm != null) station.workerArm.localRotation = station.customer != null && station.customer.phase == CustomerPhase.Repairing ? Quaternion.Euler(Mathf.Sin(Time.time * 9f) * 30f, 0, 0) : Quaternion.identity;
+                SetAnimation(station.workerAnimator, station.customer != null && station.customer.phase == CustomerPhase.Repairing ? "Repair" : "Idle");
                 if (station.customer == null || station.customer.phase != CustomerPhase.Repairing) continue;
                 station.remaining -= dt;
                 float progress = Mathf.Clamp01(1f - station.remaining / station.total);
@@ -999,8 +1038,9 @@ namespace RepairTown
                 if (!customer.paid)
                 {
                     customer.paid = true;
-                    long reward = RewardForShop(shop);
+                    long reward = customer.reward;
                     save.coins += reward;
+                    completedJobIncome += reward;
                     PlaySound(rewardSound);
                     completedJobs++;
                     completedByKind[(int)customer.itemKind]++;
@@ -1038,6 +1078,7 @@ namespace RepairTown
                     float distance = direction.magnitude;
                     if (distance > 0.04f)
                     {
+                        SetAnimation(customer.animator, "Walk");
                         Vector3 move = direction.normalized * Mathf.Min(distance, MoveSpeed * dt);
                         customer.body.transform.position += move;
                         customer.body.transform.rotation = Quaternion.Slerp(customer.body.transform.rotation, Quaternion.LookRotation(direction), Mathf.Min(1, dt * 8));
@@ -1048,6 +1089,7 @@ namespace RepairTown
                     }
                     else
                     {
+                        SetAnimation(customer.animator, "Idle");
                         customer.leftLeg.localRotation = Quaternion.identity;
                         customer.rightLeg.localRotation = Quaternion.identity;
                         customer.leftArm.localRotation = Quaternion.identity;
@@ -1055,7 +1097,7 @@ namespace RepairTown
                         else if (customer.phase == CustomerPhase.ToStation)
                         {
                             customer.phase = CustomerPhase.Repairing;
-                            customer.station.total = customer.shop.baseRepairSeconds / (1f + customer.shop.state.speedLevel * 0.2f);
+                            customer.station.total = customer.repairSeconds / (1f + customer.shop.state.speedLevel * 0.2f);
                             customer.station.remaining = customer.station.total;
                             customer.carriedItem.SetParent(customer.station.itemAnchor, false);
                             customer.carriedItem.localPosition = Vector3.zero;
@@ -1096,6 +1138,30 @@ namespace RepairTown
         private static long RewardForShop(ShopRuntime shop)
         {
             return shop.reward + (long)shop.state.masteryLevel * (shop.index + 1) * 3L;
+        }
+
+        private static int ItemBonus(ItemKind kind)
+        {
+            switch (kind)
+            {
+                case ItemKind.Blender: return 2;
+                case ItemKind.Radio: return 3;
+                case ItemKind.Microwave: return 5;
+                case ItemKind.Washer: return 14;
+                case ItemKind.FridgeSmall: return 18;
+                case ItemKind.FridgeLarge: return 26;
+                case ItemKind.TelevisionAntenna: return 12;
+                case ItemKind.TelevisionModern: return 18;
+                case ItemKind.TelevisionVintage: return 22;
+                case ItemKind.PhonePro: return 12;
+                case ItemKind.Monitor: return 20;
+                default: return 0;
+            }
+        }
+
+        private static float ItemTimeMultiplier(ItemKind kind)
+        {
+            return 1f + ItemBonus(kind) / 25f;
         }
 
         private void UpgradeMastery(ShopRuntime shop)
@@ -1478,6 +1544,12 @@ namespace RepairTown
             GameObject root = new GameObject(kind + " to repair");
             root.transform.SetParent(carrier, false);
             root.transform.localPosition = new Vector3(0.4f, 1.05f, 0);
+            string modelName = ModelName(kind);
+            if (!string.IsNullOrEmpty(modelName) && TryAttachModel(root.transform, modelName))
+            {
+                status = SpherePart("Repair indicator", root.transform, new Vector3(0, 0.34f, -0.1f), new Vector3(0.10f, 0.10f, 0.10f), new Color(0.94f, 0.33f, 0.27f)).GetComponent<Renderer>();
+                return root;
+            }
             Color casing = kind == ItemKind.Phone || kind == ItemKind.Laptop ? new Color(0.14f, 0.20f, 0.29f) : new Color(0.82f, 0.84f, 0.80f);
             Color broken = new Color(0.94f, 0.33f, 0.27f);
             if (kind == ItemKind.Toaster)
@@ -1503,11 +1575,13 @@ namespace RepairTown
                 }
                 status = SpherePart("Fan center", root.transform, new Vector3(0, 0.13f, -0.12f), new Vector3(0.12f, 0.12f, 0.04f), broken).GetComponent<Renderer>();
             }
-            else if (kind == ItemKind.Phone)
+            else if (kind == ItemKind.Phone || kind == ItemKind.PhonePro)
             {
-                Part("Phone frame", root.transform, Vector3.zero, new Vector3(0.26f, 0.43f, 0.065f), casing);
-                status = Part("Phone screen", root.transform, new Vector3(0, 0.015f, -0.04f), new Vector3(0.21f, 0.34f, 0.012f), broken).GetComponent<Renderer>();
-                SpherePart("Phone camera", root.transform, new Vector3(0, 0.19f, -0.05f), new Vector3(0.025f, 0.025f, 0.015f), Navy);
+                bool pro = kind == ItemKind.PhonePro;
+                Part("Phone frame", root.transform, Vector3.zero, pro ? new Vector3(0.31f, 0.48f, 0.07f) : new Vector3(0.26f, 0.43f, 0.065f), pro ? new Color(0.70f, 0.74f, 0.79f) : casing);
+                status = Part("Phone screen", root.transform, new Vector3(0, 0.015f, -0.04f), pro ? new Vector3(0.25f, 0.39f, 0.012f) : new Vector3(0.21f, 0.34f, 0.012f), broken).GetComponent<Renderer>();
+                SpherePart("Phone camera", root.transform, new Vector3(-0.07f, 0.19f, -0.05f), new Vector3(0.025f, 0.025f, 0.015f), Navy);
+                if (pro) SpherePart("Second camera", root.transform, new Vector3(0.07f, 0.19f, -0.05f), new Vector3(0.025f, 0.025f, 0.015f), Navy);
             }
             else
             {
@@ -1518,6 +1592,65 @@ namespace RepairTown
                 Part("Trackpad", root.transform, new Vector3(0, -0.077f, -0.30f), new Vector3(0.14f, 0.008f, 0.08f), Cream);
             }
             return root;
+        }
+
+        private static string ModelName(ItemKind kind)
+        {
+            switch (kind)
+            {
+                case ItemKind.Toaster: return "toaster";
+                case ItemKind.Microwave: return "kitchenMicrowave";
+                case ItemKind.Blender: return "kitchenBlender";
+                case ItemKind.Washer: return "washer";
+                case ItemKind.FridgeSmall: return "kitchenFridgeSmall";
+                case ItemKind.FridgeLarge: return "kitchenFridgeLarge";
+                case ItemKind.TelevisionAntenna: return "televisionAntenna";
+                case ItemKind.TelevisionModern: return "televisionModern";
+                case ItemKind.TelevisionVintage: return "televisionVintage";
+                case ItemKind.Radio: return "radio";
+                case ItemKind.Laptop: return "laptop";
+                case ItemKind.Monitor: return "computerScreen";
+                default: return null;
+            }
+        }
+
+        private static bool TryAttachModel(Transform root, string modelName)
+        {
+            GameObject prefab = Resources.Load<GameObject>("KenneyFurniture/" + modelName);
+            if (prefab == null) return false;
+            GameObject model = Instantiate(prefab, root, false);
+            model.name = modelName + " 3D model";
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) { Destroy(model); return false; }
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            float maxDimension = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
+            if (maxDimension < 0.0001f) { Destroy(model); return false; }
+            model.transform.localScale *= 0.68f / maxDimension;
+            bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            model.transform.position += root.position - bounds.center;
+            foreach (Collider collider in model.GetComponentsInChildren<Collider>()) Destroy(collider);
+            return true;
+        }
+
+        private static void DisplayModel(ShopRuntime shop, string modelName, float offsetX)
+        {
+            GameObject display = new GameObject("Display " + modelName);
+            display.transform.SetParent(shop.building.transform);
+            display.transform.position = shop.center + new Vector3(offsetX, 1.98f, 3.58f);
+            display.transform.localScale = Vector3.one * 1.15f;
+            TryAttachModel(display.transform, modelName);
+        }
+
+        private static void DisplayPhone(ShopRuntime shop, float offsetX, bool pro)
+        {
+            GameObject holder = new GameObject("Display phone");
+            holder.transform.SetParent(shop.building.transform);
+            holder.transform.position = shop.center + new Vector3(offsetX, 1.98f, 3.58f);
+            holder.transform.localScale = Vector3.one * 1.5f;
+            GameObject phone = CreateItem(pro ? ItemKind.PhonePro : ItemKind.Phone, holder.transform, out _);
+            phone.transform.localPosition = Vector3.zero;
         }
 
         private static GameObject Part(string name, Transform parent, Vector3 localPosition, Vector3 scale, Color color)
@@ -1601,6 +1734,39 @@ namespace RepairTown
             GameObject root = new GameObject(name);
             if (parent != null) root.transform.SetParent(parent);
             root.transform.position = position;
+            string modelName = MiniCharacterNames[UnityEngine.Random.Range(0, MiniCharacterNames.Length)];
+            GameObject prefab = Resources.Load<GameObject>("MiniCharacters/" + modelName);
+            RuntimeAnimatorController controller = Resources.Load<RuntimeAnimatorController>("MiniCharacters/Worker");
+            if (prefab != null && controller != null)
+            {
+                GameObject model = Instantiate(prefab, root.transform, false);
+                Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
+                if (renderers.Length > 0)
+                {
+                    Bounds bounds = renderers[0].bounds;
+                    for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+                    model.transform.localScale *= 1.8f / Mathf.Max(0.01f, bounds.size.y);
+                    bounds = renderers[0].bounds;
+                    for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+                    model.transform.position += root.transform.position - new Vector3(bounds.center.x, bounds.min.y, bounds.center.z);
+                    Animator animator = model.GetComponentInChildren<Animator>();
+                    if (animator == null) animator = model.AddComponent<Animator>();
+                    animator.runtimeAnimatorController = controller;
+                    animator.applyRootMotion = false;
+                    animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                    animator.Play("Idle", 0, 0f);
+                    leftArm = new GameObject("Animation left arm proxy").transform;
+                    rightArm = new GameObject("Animation right arm proxy").transform;
+                    leftLeg = new GameObject("Animation left leg proxy").transform;
+                    rightLeg = new GameObject("Animation right leg proxy").transform;
+                    leftArm.SetParent(root.transform, false);
+                    rightArm.SetParent(root.transform, false);
+                    leftLeg.SetParent(root.transform, false);
+                    rightLeg.SetParent(root.transform, false);
+                    return root;
+                }
+                Destroy(model);
+            }
             Capsule("Jacket", position + new Vector3(0, 0.91f, 0), new Vector3(0.55f, 0.48f, 0.39f), shirt, root.transform);
             Sphere("Head", position + new Vector3(0, 1.50f, 0), new Vector3(0.48f, 0.52f, 0.45f), new Color(0.95f, 0.76f, 0.59f), root.transform);
             Sphere("Hair cap", position + new Vector3(0, 1.76f, 0.04f), new Vector3(0.49f, 0.22f, 0.43f), Navy, root.transform);
@@ -1617,6 +1783,14 @@ namespace RepairTown
             Sphere("Left shoe", leftLeg.position + new Vector3(0, -0.55f, -0.11f), new Vector3(0.25f, 0.15f, 0.4f), Navy, leftLeg);
             Sphere("Right shoe", rightLeg.position + new Vector3(0, -0.55f, -0.11f), new Vector3(0.25f, 0.15f, 0.4f), Navy, rightLeg);
             return root;
+        }
+
+        private static void SetAnimation(Animator animator, string state)
+        {
+            if (animator == null || animator.runtimeAnimatorController == null) return;
+            AnimatorStateInfo current = animator.GetCurrentAnimatorStateInfo(0);
+            if (!current.IsName(state) || current.normalizedTime >= 1f)
+                animator.Play(state, 0, 0f);
         }
 
         private static Transform Limb(string name, Transform root, Vector3 localPivot, Vector3 size, Color color)

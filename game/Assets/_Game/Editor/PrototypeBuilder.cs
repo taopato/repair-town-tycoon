@@ -5,6 +5,7 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEditor.SceneManagement;
+using UnityEditor.Animations;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 #if UNITY_EDITOR_WIN
@@ -20,6 +21,7 @@ namespace RepairTown.EditorTools
         private const string IconPath = "Assets/_Game/Art/RepairTownIcon.png";
         private const string ForegroundIconPath = "Assets/_Game/Art/RepairTownIconForeground.png";
         private const string BackgroundIconPath = "Assets/_Game/Art/RepairTownIconBackground.png";
+        private const string CharacterControllerPath = "Assets/_Game/Resources/MiniCharacters/Worker.controller";
 
         [MenuItem("Repair Town/Create or Update Prototype Scene")]
         public static void CreateOrUpdate()
@@ -39,6 +41,7 @@ namespace RepairTown.EditorTools
         public static void BuildWindows()
         {
             EnsureScene();
+            EnsureCharacterController();
             ApplyIcon(NamedBuildTarget.Standalone);
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Windows"));
             Directory.CreateDirectory(root);
@@ -59,6 +62,7 @@ namespace RepairTown.EditorTools
         public static void BuildAndroid()
         {
             EnsureScene();
+            EnsureCharacterController();
             ApplyIcon(NamedBuildTarget.Android);
 #if UNITY_EDITOR_WIN
             ApplyAndroidPlatformIcons();
@@ -66,15 +70,15 @@ namespace RepairTown.EditorTools
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.taopato.repairtown.prototype");
-            PlayerSettings.bundleVersion = "0.8.0";
-            PlayerSettings.Android.bundleVersionCode = 9;
+            PlayerSettings.bundleVersion = "0.9.0";
+            PlayerSettings.Android.bundleVersionCode = 10;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             EditorUserBuildSettings.buildAppBundle = false;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
             Directory.CreateDirectory(root);
-            string path = Path.Combine(root, "RepairTown-0.8.0-arm64-dev.apk");
+            string path = Path.Combine(root, "RepairTown-0.9.0-arm64-dev.apk");
             BuildPlayerOptions options = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
@@ -85,6 +89,33 @@ namespace RepairTown.EditorTools
             BuildReport report = BuildPipeline.BuildPlayer(options);
             if (report.summary.result != BuildResult.Succeeded) throw new Exception("Android build failed: " + report.summary.result);
             Debug.Log("Android build ready: " + path);
+        }
+
+        private static void EnsureCharacterController()
+        {
+            if (AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(CharacterControllerPath) != null) return;
+            const string source = "Assets/_Game/Resources/MiniCharacters/character-male-a.fbx";
+            UnityEngine.Object[] assets = AssetDatabase.LoadAllAssetsAtPath(source);
+            AnimationClip idle = null, walk = null, repair = null;
+            foreach (UnityEngine.Object asset in assets)
+            {
+                if (!(asset is AnimationClip clip) || clip.name.StartsWith("__preview__")) continue;
+                string name = clip.name.ToLowerInvariant();
+                if (name.Contains("|idle|") || name == "idle") idle = clip;
+                else if (name.Contains("|walk|") || name == "walk") walk = clip;
+                else if (name.Contains("|interact-left|") || name == "interact-left") repair = clip;
+            }
+            if (idle == null || walk == null || repair == null)
+                throw new Exception("Mini Characters idle/walk/interact-left animation clips are missing.");
+            AnimatorController controller = AnimatorController.CreateAnimatorControllerAtPath(CharacterControllerPath);
+            AnimatorStateMachine states = controller.layers[0].stateMachine;
+            AnimatorState idleState = states.AddState("Idle"); idleState.motion = idle;
+            AnimatorState walkState = states.AddState("Walk"); walkState.motion = walk;
+            AnimatorState repairState = states.AddState("Repair"); repairState.motion = repair;
+            states.defaultState = idleState;
+            EditorUtility.SetDirty(controller);
+            AssetDatabase.SaveAssets();
+            Debug.Log("Kenney rigged character animation controller created.");
         }
 
         [MenuItem("Repair Town/Build iOS Xcode Project (macOS only)")]
@@ -100,7 +131,7 @@ namespace RepairTown.EditorTools
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, bundleId);
-            PlayerSettings.bundleVersion = "0.8.0";
+            PlayerSettings.bundleVersion = "0.9.0";
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
             string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/iOS/RepairTown"));
