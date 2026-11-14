@@ -126,12 +126,13 @@ namespace RepairTown
         private bool renderSettingsMode;
         private bool renderUpgradesMode;
         private bool renderEndgameMode;
+        private bool renderPortraitMode;
         private bool missionTestMode;
         private bool progressionTestMode;
         private bool settingsTestMode;
         private bool offlineTestMode;
         private float smokeStartedAt;
-        private bool UsePortraitLayout { get { return Application.isMobilePlatform || Screen.height > Screen.width * 1.1f; } }
+        private bool UsePortraitLayout { get { return renderPortraitMode || Application.isMobilePlatform || Screen.height > Screen.width * 1.1f; } }
 
         private sealed class ShopRuntime
         {
@@ -213,7 +214,8 @@ namespace RepairTown
             renderSettingsMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-settings-test") >= 0;
             renderUpgradesMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-upgrades-test") >= 0;
             renderEndgameMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-endgame-test") >= 0;
-            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderUpgradesMode || renderEndgameMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
+            renderPortraitMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-portrait-test") >= 0;
+            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
             settingsTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--settings-test") >= 0;
@@ -260,6 +262,12 @@ namespace RepairTown
         {
             if (renderMode)
             {
+                if (renderPortraitMode && Screen.height <= Screen.width)
+                {
+                    Debug.LogError("FAIL portrait render test: launch with -screen-width 900 -screen-height 1600 -screen-fullscreen 0");
+                    Application.Quit(1);
+                    return;
+                }
                 if (renderSafeAreaMode && !ValidateSafeAreaLayout()) { Application.Quit(1); return; }
                 StartCoroutine(RenderTest());
                 return;
@@ -571,8 +579,10 @@ namespace RepairTown
         {
             yield return new WaitForSecondsRealtime(30f);
             Camera camera = Camera.main;
-            RenderTexture target = new RenderTexture(1280, 720, 24);
-            Texture2D pixels = new Texture2D(1280, 720, TextureFormat.RGB24, false);
+            int width = renderPortraitMode ? 900 : 1280;
+            int height = renderPortraitMode ? 1600 : 720;
+            RenderTexture target = new RenderTexture(width, height, 24);
+            Texture2D pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
             bool passed = false;
             try
             {
@@ -583,11 +593,11 @@ namespace RepairTown
                 camera.targetTexture = target;
                 camera.Render();
                 RenderTexture.active = target;
-                pixels.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0);
+                pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 pixels.Apply();
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots"));
                 Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSettingsMode ? "unity-settings-0.9.5.png" : renderUpgradesMode ? "unity-upgrades-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
+                string path = Path.Combine(folder, renderPortraitMode ? "unity-portrait-0.9.6.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSettingsMode ? "unity-settings-0.9.5.png" : renderUpgradesMode ? "unity-upgrades-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
                 Debug.Log("PASS Unity render test: " + path);
                 passed = true;
@@ -663,8 +673,15 @@ namespace RepairTown
             Vector3 point = ray.GetPoint(distance);
             foreach (ShopRuntime shop in shops)
             {
-                if (!shop.state.unlocked || Mathf.Abs(point.x - shop.center.x) > 5f || Mathf.Abs(point.z - shop.center.z) > 5f) continue;
+                if (Mathf.Abs(point.x - shop.center.x) > 5f || Mathf.Abs(point.z - shop.center.z) > 5f) continue;
                 SelectShop(shop.index);
+                if (!shop.state.unlocked)
+                {
+                    int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4;
+                    if (shop.index == next) upgradesPanel.SetActive(true);
+                    else Notice(T("unlockEarlier"));
+                    return;
+                }
                 for (int i = 0; i < shop.state.stations; i++)
                 {
                     Vector3 worker = shop.stations[i].position;
@@ -1687,7 +1704,7 @@ namespace RepairTown
             if (UsePortraitLayout)
             {
                 ApplyPortraitLayout(titlePill, playerPill, coinPill, diamondPill, statusPill, objectiveCard);
-                Label("tapHint", "", new Vector2(28, 163), new Vector2(550, 48), 23, TextAnchor.MiddleLeft, Navy);
+                Label("tapHint", "", new Vector2(28, 163), new Vector2(460, 48), 23, TextAnchor.MiddleLeft, Navy);
             }
         }
 
@@ -1731,34 +1748,36 @@ namespace RepairTown
         {
             CanvasScaler scaler = canvas.GetComponent<CanvasScaler>();
             scaler.referenceResolution = new Vector2(900, 1600);
-            SetUiRect(titlePill.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -12), new Vector2(390, 75));
-            SetUiRect(labels["title"].rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(26, -20), new Vector2(370, 60));
-            SetUiRect(playerPill.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(415, -100), new Vector2(225, 70));
-            SetUiRect(playerText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(425, -107), new Vector2(205, 55));
-            SetUiRect(coinPill.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-245, -12), new Vector2(230, 75));
-            SetUiRect(coinText.rectTransform, new Vector2(1, 1), new Vector2(0, 1), new Vector2(-235, -20), new Vector2(210, 60));
-            SetUiRect(diamondPill.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-245, -100), new Vector2(230, 70));
-            SetUiRect(diamondText.rectTransform, new Vector2(1, 1), new Vector2(0, 1), new Vector2(-235, -107), new Vector2(210, 55));
-            SetUiRect(buttons["settings"].GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -100), new Vector2(190, 70));
-            SetUiRect(buttons["language"].GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(212, -100), new Vector2(190, 70));
-            SetUiRect(buttons["applianceTab"].GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -188), new Vector2(205, 72));
-            SetUiRect(buttons["phoneTab"].GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(229, -188), new Vector2(205, 72));
-            SetUiRect(buttons["computerTab"].GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(446, -188), new Vector2(205, 72));
-            SetUiRect(buttons["bicycleTab"].GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(663, -188), new Vector2(205, 72));
-            SetUiRect(objectiveCard.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-880, -277), new Vector2(860, 83));
-            SetUiRect(objectiveText.rectTransform, new Vector2(1, 1), new Vector2(0, 1), new Vector2(-865, -282), new Vector2(830, 73));
+            scaler.matchWidthOrHeight = 0f;
+            SetUiRect(titlePill.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -12), new Vector2(320, 64));
+            SetUiRect(labels["title"].rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(25, -18), new Vector2(295, 52));
+            SetUiRect(playerPill.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(151, -96), new Vector2(245, 62));
+            SetUiRect(playerText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(161, -101), new Vector2(225, 52));
+            SetUiRect(coinPill.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-215, -12), new Vector2(200, 64));
+            SetUiRect(coinText.rectTransform, new Vector2(1, 1), new Vector2(0, 1), new Vector2(-205, -18), new Vector2(180, 52));
+            SetUiRect(diamondPill.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-215, -96), new Vector2(200, 62));
+            SetUiRect(diamondText.rectTransform, new Vector2(1, 1), new Vector2(0, 1), new Vector2(-205, -101), new Vector2(180, 52));
+            SetUiRect(buttons["settings"].GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -96), new Vector2(128, 62));
+            buttons["language"].gameObject.SetActive(false);
+            SetPortraitTab("applianceTab", 0);
+            SetPortraitTab("phoneTab", 1);
+            SetPortraitTab("computerTab", 2);
+            SetPortraitTab("bicycleTab", 3);
+            SetStretchWidth(objectiveCard.GetComponent<RectTransform>(), 12, 12, -277, 83);
+            SetStretchWidth(objectiveText.rectTransform, 25, 25, -282, 73);
             objectiveText.alignment = TextAnchor.MiddleCenter;
-            SetUiRect(noticeText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(25, -370), new Vector2(700, 65));
-            SetUiRect(statusPill.GetComponent<RectTransform>(), Vector2.zero, Vector2.zero, new Vector2(12, 20), new Vector2(565, 120));
-            SetUiRect(labels["selected"].rectTransform, Vector2.zero, Vector2.zero, new Vector2(30, 85), new Vector2(520, 35));
-            SetUiRect(labels["stats"].rectTransform, Vector2.zero, Vector2.zero, new Vector2(30, 37), new Vector2(520, 38));
-            SetUiRect(buttons["upgrades"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-15, 22), new Vector2(285, 112));
-            SetUiRect(buttons["rewards"].GetComponent<RectTransform>(), Vector2.zero, Vector2.zero, new Vector2(595, 160), new Vector2(285, 78));
+            SetStretchWidth(noticeText.rectTransform, 25, 25, -370, 65);
+            SetBottomStatus(statusPill.GetComponent<RectTransform>(), 12, -254, 20, 100);
+            SetBottomStatus(labels["selected"].rectTransform, 30, -278, 72, 34);
+            SetBottomStatus(labels["stats"].rectTransform, 30, -278, 34, 36);
+            SetUiRect(buttons["upgrades"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-15, 22), new Vector2(225, 96));
+            SetUiRect(buttons["rewards"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-15, 135), new Vector2(225, 68));
             RectTransform upgradesCard = upgradesPanel.transform.GetChild(0).GetComponent<RectTransform>();
             upgradesCard.sizeDelta = new Vector2(770, 525);
             foreach (string key in new[] { "station", "speed", "queue", "phone" })
                 buttons[key].GetComponent<RectTransform>().sizeDelta = new Vector2(330, 95);
             workerPanel.transform.GetChild(0).GetComponent<RectTransform>().sizeDelta = new Vector2(720, 420);
+            settingsPanel.transform.GetChild(0).GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 120);
         }
 
         private static void SetUiRect(RectTransform rect, Vector2 anchor, Vector2 pivot, Vector2 position, Vector2 size)
@@ -1767,6 +1786,34 @@ namespace RepairTown
             rect.pivot = pivot;
             rect.anchoredPosition = position;
             rect.sizeDelta = size;
+        }
+
+        private static void SetStretchWidth(RectTransform rect, float left, float right, float top, float height)
+        {
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(1f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(left, top);
+            rect.sizeDelta = new Vector2(-left - right, height);
+        }
+
+        private static void SetBottomStatus(RectTransform rect, float left, float widthAdjustment, float bottom, float height)
+        {
+            rect.anchorMin = Vector2.zero;
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = Vector2.zero;
+            rect.anchoredPosition = new Vector2(left, bottom);
+            rect.sizeDelta = new Vector2(widthAdjustment, height);
+        }
+
+        private void SetPortraitTab(string key, int index)
+        {
+            RectTransform rect = buttons[key].GetComponent<RectTransform>();
+            rect.anchorMin = new Vector2(index * 0.25f, 1f);
+            rect.anchorMax = new Vector2((index + 1) * 0.25f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(8f, -188f);
+            rect.sizeDelta = new Vector2(-16f, 72f);
         }
 
         private void BuildUpgradesPanel()
@@ -2074,6 +2121,7 @@ namespace RepairTown
                 case "missionLaptopJobs": return tr ? "5 laptop tamir et" : "Repair 5 laptops";
                 case "missionComplete": return tr ? "Hedef tamamlandı!" : "Goal complete!";
                 case "needStation": return tr ? "Önce ikinci istasyonu aç" : "Open a second station first";
+                case "unlockEarlier": return tr ? "Önce önceki atölyeyi aç" : "Open the previous workshop first";
                 case "notEnough": return tr ? "Yeterli jeton yok" : "Not enough coins";
                 case "shopOpened": return tr ? "Yeni dükkan açıldı!" : "New shop opened!";
                 default: return key;

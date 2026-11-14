@@ -61,6 +61,17 @@ namespace RepairTown.EditorTools
         [MenuItem("Repair Town/Build Android Test APK")]
         public static void BuildAndroid()
         {
+            BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-0.9.6-arm64-dev.apk");
+        }
+
+        [MenuItem("Repair Town/Build Android ARMv7 Emulator APK")]
+        public static void BuildAndroidArmv7Emulator()
+        {
+            BuildAndroidForArchitecture(AndroidArchitecture.ARMv7, "RepairTown-0.9.6-armv7-emulator-dev.apk");
+        }
+
+        private static void BuildAndroidForArchitecture(AndroidArchitecture architecture, string fileName)
+        {
             EnsureScene();
             EnsureCharacterController();
             ApplyIcon(NamedBuildTarget.Android);
@@ -73,12 +84,12 @@ namespace RepairTown.EditorTools
             PlayerSettings.bundleVersion = "0.9.6";
             PlayerSettings.Android.bundleVersionCode = 16;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
-            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
+            PlayerSettings.Android.targetArchitectures = architecture;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             EditorUserBuildSettings.buildAppBundle = false;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
             Directory.CreateDirectory(root);
-            string path = Path.Combine(root, "RepairTown-0.9.6-arm64-dev.apk");
+            string path = Path.Combine(root, fileName);
             BuildPlayerOptions options = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
