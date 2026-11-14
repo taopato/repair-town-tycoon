@@ -70,15 +70,15 @@ namespace RepairTown.EditorTools
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.taopato.repairtown.prototype");
-            PlayerSettings.bundleVersion = "0.9.5";
-            PlayerSettings.Android.bundleVersionCode = 15;
+            PlayerSettings.bundleVersion = "0.9.6";
+            PlayerSettings.Android.bundleVersionCode = 16;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARM64;
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             EditorUserBuildSettings.buildAppBundle = false;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
             Directory.CreateDirectory(root);
-            string path = Path.Combine(root, "RepairTown-0.9.5-arm64-dev.apk");
+            string path = Path.Combine(root, "RepairTown-0.9.6-arm64-dev.apk");
             BuildPlayerOptions options = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
@@ -131,9 +131,9 @@ namespace RepairTown.EditorTools
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, bundleId);
-            PlayerSettings.bundleVersion = "0.9.5";
+            PlayerSettings.bundleVersion = "0.9.6";
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
-            PlayerSettings.defaultInterfaceOrientation = UIOrientation.LandscapeLeft;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/iOS/RepairTown"));
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
