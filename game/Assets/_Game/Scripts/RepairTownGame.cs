@@ -122,6 +122,7 @@ namespace RepairTown
         private bool settingsTestMode;
         private bool offlineTestMode;
         private float smokeStartedAt;
+        private bool UsePortraitLayout { get { return Application.isMobilePlatform || Screen.height > Screen.width * 1.1f; } }
 
         private sealed class ShopRuntime
         {
@@ -867,7 +868,7 @@ namespace RepairTown
                 cameraObject.tag = "MainCamera";
                 gameCamera = cameraObject.AddComponent<Camera>();
                 gameCamera.orthographic = true;
-                gameCamera.orthographicSize = Application.isMobilePlatform ? 11f : 8.7f;
+                gameCamera.orthographicSize = UsePortraitLayout ? 11f : 8.7f;
                 gameCamera.backgroundColor = new Color(0.73f, 0.85f, 0.85f);
                 cameraObject.transform.position = new Vector3(-16.5f, 22f, -19f);
                 cameraObject.transform.LookAt(new Vector3(-5.5f, 0f, 1.7f));
@@ -1498,8 +1499,11 @@ namespace RepairTown
             BuildUpgradesPanel();
             BuildSettingsPanel();
             BuildWorkerPanel();
-            if (Application.isMobilePlatform)
+            if (UsePortraitLayout)
+            {
                 ApplyPortraitLayout(titlePill, coinPill, diamondPill, statusPill, objectiveCard);
+                Label("tapHint", "", new Vector2(28, 163), new Vector2(800, 48), 23, TextAnchor.MiddleLeft, Navy);
+            }
         }
 
         private void BuildWorkerPanel()
@@ -1708,6 +1712,7 @@ namespace RepairTown
             labels["upgradesTitle"].text = T("upgradesTitle");
             labels["upgradesClose"].text = "×";
             labels["upgradeHint"].text = T("upgradeHint");
+            if (labels.TryGetValue("tapHint", out Text tapHint)) tapHint.text = T("tapHint");
             labels["workerTitle"].text = T("worker") + " " + (selectedWorker + 1);
             int skillLevel = shop.state.workerSkills[selectedWorker];
             labels["workerHint"].text = T("workerHint") + "  " + skillLevel + "/5";
@@ -1751,6 +1756,7 @@ namespace RepairTown
                 case "worker": return tr ? "Usta" : "Worker";
                 case "workerHint": return tr ? "Kişisel tamir hızı" : "Personal repair speed";
                 case "workerUpgrade": return tr ? "Ustayı geliştir" : "Upgrade worker";
+                case "tapHint": return tr ? "Atölyeye dokun: yükselt   •   Ustaya dokun: beceri" : "Tap workshop: upgrades   •   Tap worker: skill";
                 case "notEnoughDiamonds": return tr ? "Yeterli elmas yok" : "Not enough diamonds";
                 case "offlineEarned": return tr ? "Sen yokken kazanıldı:" : "Earned while away:";
                 case "appliances": return tr ? "Ev Aletleri" : "Appliances";
