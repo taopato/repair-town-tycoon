@@ -100,6 +100,8 @@ namespace RepairTown
         private GameObject workerPanel;
         private GameObject rewardsPanel;
         private GameObject cityPanel;
+        private GameObject cityCelebrationPanel;
+        private RectTransform cityCelebrationCard;
         private AudioSource soundSource;
         private AudioClip purchaseSound;
         private AudioClip rewardSound;
@@ -147,6 +149,7 @@ namespace RepairTown
         private float nextMobileDiagnostic;
         private float resaleClock;
         private bool cityTestMode;
+        private bool renderCelebrationMode;
         private bool UsePortraitLayout { get { return renderPortraitMode || Application.isMobilePlatform || Screen.height > Screen.width * 1.1f; } }
 
         private sealed class ShopRuntime
@@ -232,7 +235,8 @@ namespace RepairTown
             renderPortraitMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-portrait-test") >= 0;
             renderCityMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-city-test") >= 0;
             renderResaleMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-resale-test") >= 0;
-            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
+            renderCelebrationMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-celebration-test") >= 0;
+            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
             settingsTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--settings-test") >= 0;
@@ -267,6 +271,18 @@ namespace RepairTown
             if (computerSmokeMode) { save.phones.unlocked = true; save.computers.unlocked = true; }
             if (renderComputerMode) { save.phones.unlocked = true; save.computers.unlocked = true; }
             if (renderResaleMode) { save.city.electronics.unlocked = true; save.city.electronics.shelves = 3; save.city.electronics.storage = 2; save.city.electronics.sales = 1; }
+            if (renderCelebrationMode)
+            {
+                foreach (ShopSave shop in new[] { save.appliances, save.phones, save.computers, save.bicycles })
+                {
+                    shop.unlocked = true; shop.stations = 3; shop.speedLevel = 3; shop.queueLevel = 2;
+                    for (int i = 0; i < 3; i++) shop.workerSkills[i] = 5;
+                }
+                foreach (ResaleStoreSave store in new[] { save.city.electronics, save.city.furnishings })
+                { store.unlocked = true; store.shelves = 3; store.storage = 3; store.sales = 3; }
+                save.mission = MissionRewards.Length;
+                save.city.finalContractClaimed = true;
+            }
             BuildWorld();
             if (renderComputerMode) { selectedShop = 2; targetCameraX = 22f; gameCamera.transform.position += new Vector3(22f, 0f, 0f); }
             if (renderEndgameMode) { selectedShop = 1; targetCameraX = 11f; gameCamera.transform.position += new Vector3(11f, 0f, 0f); }
@@ -464,8 +480,22 @@ namespace RepairTown
                 bool storeButtons = save.city.electronics.unlocked && save.city.electronics.shelves == 3 && save.city.electronics.storage == 3 && save.city.electronics.sales == 3 && ResaleIncome(save.city.electronics, 8) == 80;
                 for (int i = 0; i < 5; i++) buttons["workerCoinSkill"].onClick.Invoke();
                 bool coinTraining = save.appliances.workerSkills[0] == 5 && save.diamonds == 5;
-                bool passed = all && missingWorkshop && missingStore && missingUpgrade && missingFinal && claimed && singleReward && persisted && repeatablesExcluded && versionPreserved && storeButtons && coinTraining;
-                Debug.Log((passed ? "PASS" : "FAIL") + " Unity city test: all=" + all + ", missingWorkshop=" + missingWorkshop + ", missingStore=" + missingStore + ", missingUpgrade=" + missingUpgrade + ", missingFinal=" + missingFinal + ", rewardOnce=" + singleReward + ", persisted=" + persisted + ", repeatablesExcluded=" + repeatablesExcluded + ", versionPreserved=" + versionPreserved + ", storeButtons=" + storeButtons + ", coinTraining=" + coinTraining);
+                ShopSave[] currentShops = { save.appliances, save.phones, save.computers, save.bicycles };
+                foreach (ShopSave workshop in currentShops)
+                {
+                    workshop.unlocked = true; workshop.stations = 3; workshop.speedLevel = 3; workshop.queueLevel = 2;
+                    for (int i = 0; i < 3; i++) workshop.workerSkills[i] = 5;
+                }
+                foreach (ResaleStoreSave store in new[] { save.city.electronics, save.city.furnishings })
+                { store.unlocked = true; store.shelves = 3; store.storage = 3; store.sales = 3; }
+                save.mission = MissionRewards.Length;
+                save.city.finalContractClaimed = true;
+                RefreshAll();
+                bool celebration = cityCelebrationPanel.activeSelf && save.city.completionRewardClaimed && save.city.modernCenterUnlocked;
+                buttons["celebrationClose"].onClick.Invoke();
+                celebration &= !cityCelebrationPanel.activeSelf && cityPanel.activeSelf;
+                bool passed = all && missingWorkshop && missingStore && missingUpgrade && missingFinal && claimed && singleReward && persisted && repeatablesExcluded && versionPreserved && storeButtons && coinTraining && celebration;
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity city test: all=" + all + ", missingWorkshop=" + missingWorkshop + ", missingStore=" + missingStore + ", missingUpgrade=" + missingUpgrade + ", missingFinal=" + missingFinal + ", rewardOnce=" + singleReward + ", persisted=" + persisted + ", repeatablesExcluded=" + repeatablesExcluded + ", versionPreserved=" + versionPreserved + ", storeButtons=" + storeButtons + ", coinTraining=" + coinTraining + ", celebration=" + celebration);
                 Application.Quit(passed ? 0 : 1);
             }
             catch (Exception error) { Debug.LogError("FAIL Unity city test: " + error); Application.Quit(1); }
@@ -1981,6 +2011,7 @@ namespace RepairTown
             BuildWorkerPanel();
             BuildRewardsPanel();
             BuildCityPanel();
+            BuildCityCelebrationPanel();
             if (UsePortraitLayout)
             {
                 ApplyPortraitLayout(titlePill, playerPill, coinPill, diamondPill, statusPill, objectiveCard);
@@ -2047,6 +2078,38 @@ namespace RepairTown
             ModalLabel("nextCity", new Vector2(0, -270), new Vector2(690, 58), 23, Road, card.transform);
             MakeButton("cityClose", "", new Vector2(0, -375), new Vector2(620, 70), ToggleCityPanel, false, Navy, false, card.transform);
             cityPanel.SetActive(false);
+        }
+
+        private void BuildCityCelebrationPanel()
+        {
+            cityCelebrationPanel = Panel("City completion celebration", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.03f, 0.09f, 0.14f, 0.88f));
+            GameObject card = new GameObject("Master of Old Quarter badge", typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(cityCelebrationPanel.transform, false);
+            cityCelebrationCard = card.GetComponent<RectTransform>();
+            cityCelebrationCard.anchorMin = cityCelebrationCard.anchorMax = cityCelebrationCard.pivot = new Vector2(0.5f, 0.5f);
+            cityCelebrationCard.sizeDelta = new Vector2(760f, 610f);
+            Image background = card.GetComponent<Image>();
+            background.sprite = RoundedUiSprite(); background.type = Image.Type.Sliced; background.color = Cream;
+            ModalLabel("celebrationStar", new Vector2(0, 180), new Vector2(540, 140), 110, new Color(0.83f, 0.59f, 0.19f), card.transform);
+            ModalLabel("celebrationTitle", new Vector2(0, 70), new Vector2(680, 90), 39, Navy, card.transform);
+            ModalLabel("celebrationReward", new Vector2(0, -30), new Vector2(680, 85), 27, Road, card.transform);
+            ModalLabel("celebrationNext", new Vector2(0, -105), new Vector2(680, 70), 24, Road, card.transform);
+            MakeButton("celebrationClose", "", new Vector2(0, -215), new Vector2(560, 80), () => { cityCelebrationPanel.SetActive(false); cityPanel.SetActive(true); RefreshAll(); }, false, Teal, false, card.transform);
+            cityCelebrationPanel.SetActive(false);
+        }
+
+        private IEnumerator AnimateCityCelebration()
+        {
+            float elapsed = 0f;
+            while (elapsed < 0.42f && cityCelebrationPanel.activeSelf)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / 0.42f);
+                float overshoot = 1f + 0.08f * Mathf.Sin(t * Mathf.PI);
+                cityCelebrationCard.localScale = Vector3.one * Mathf.Lerp(0.72f, overshoot, t);
+                yield return null;
+            }
+            cityCelebrationCard.localScale = Vector3.one;
         }
 
         private void ApplyPortraitLayout(GameObject titlePill, GameObject playerPill, GameObject coinPill, GameObject diamondPill, GameObject statusPill, GameObject objectiveCard)
@@ -2310,7 +2373,13 @@ namespace RepairTown
             if (CityCompletionService.TryClaimCompletion(save))
             {
                 Save();
-                Notice(T("cityCompleted"));
+                cityPanel.SetActive(false);
+                upgradesPanel.SetActive(false);
+                workerPanel.SetActive(false);
+                rewardsPanel.SetActive(false);
+                cityCelebrationPanel.SetActive(true);
+                cityCelebrationCard.localScale = Vector3.one * 0.72f;
+                StartCoroutine(AnimateCityCelebration());
                 PlaySound(rewardSound);
             }
             for (int i = 0; i < shopSigns.Length; i++)
@@ -2348,6 +2417,11 @@ namespace RepairTown
             buttons["cityFinal"].interactable = !save.city.finalContractClaimed && save.mission >= MissionRewards.Length && TotalSavedJobs() >= 120 && save.city.electronics.unlocked && save.city.furnishings.unlocked;
             labels["nextCity"].text = save.city.modernCenterUnlocked ? T("modernCenterSoon") : T("modernCenterLocked");
             labels["cityClose"].text = T("continue");
+            labels["celebrationStar"].text = "★";
+            labels["celebrationTitle"].text = T("oldQuarterBadge");
+            labels["celebrationReward"].text = T("cityCompleted");
+            labels["celebrationNext"].text = T("modernCenterSoon");
+            labels["celebrationClose"].text = T("continue");
             labels["rewardsTitle"].text = T("rewardsTitle");
             labels["rewardsHint"].text = T("rewardsHint");
             labels["rewardsClose"].text = T("continue");
