@@ -22,7 +22,7 @@ namespace RepairTown
     [Serializable]
     public sealed class GameSave
     {
-        public int version = 8;
+        public int version = 9;
         public long coins = 80;
         public int diamonds = 5;
         public string cityName = "";
@@ -33,6 +33,7 @@ namespace RepairTown
         public ShopSave phones = new ShopSave();
         public ShopSave computers = new ShopSave();
         public ShopSave bicycles = new ShopSave();
+        public CitySave city = new CitySave();
         public int mission;
         public int applianceJobs;
         public int phoneJobs;
@@ -78,6 +79,10 @@ namespace RepairTown
         private readonly Dictionary<string, Text> labels = new Dictionary<string, Text>();
         private readonly Dictionary<string, Button> buttons = new Dictionary<string, Button>();
         private readonly TextMesh[] shopSigns = new TextMesh[4];
+        private readonly TextMesh[] resaleSigns = new TextMesh[2];
+        private readonly GameObject[] resaleBuildings = new GameObject[2];
+        private readonly GameObject[] resaleLots = new GameObject[2];
+        private readonly GameObject[,] resaleDetails = new GameObject[2, 3];
         private static readonly string[] TurkishShopSigns = { "EV", "TEL", "PC", "BİS" };
         private static readonly string[] EnglishShopSigns = { "HOME", "PHONE", "PC", "BIKE" };
         private Canvas canvas;
@@ -94,6 +99,7 @@ namespace RepairTown
         private GameObject upgradesPanel;
         private GameObject workerPanel;
         private GameObject rewardsPanel;
+        private GameObject cityPanel;
         private AudioSource soundSource;
         private AudioClip purchaseSound;
         private AudioClip rewardSound;
@@ -111,6 +117,7 @@ namespace RepairTown
         private readonly int[] completedByKind = new int[Enum.GetValues(typeof(ItemKind)).Length];
         private long completedJobIncome;
         private int selectedShop;
+        private int selectedResaleStore = -1;
         private int selectedWorker;
         private Vector2 touchStartPosition;
         private Vector2 mouseStartPosition;
@@ -130,12 +137,16 @@ namespace RepairTown
         private bool renderUpgradesMode;
         private bool renderEndgameMode;
         private bool renderPortraitMode;
+        private bool renderCityMode;
+        private bool renderResaleMode;
         private bool missionTestMode;
         private bool progressionTestMode;
         private bool settingsTestMode;
         private bool offlineTestMode;
         private float smokeStartedAt;
         private float nextMobileDiagnostic;
+        private float resaleClock;
+        private bool cityTestMode;
         private bool UsePortraitLayout { get { return renderPortraitMode || Application.isMobilePlatform || Screen.height > Screen.width * 1.1f; } }
 
         private sealed class ShopRuntime
@@ -219,12 +230,15 @@ namespace RepairTown
             renderUpgradesMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-upgrades-test") >= 0;
             renderEndgameMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-endgame-test") >= 0;
             renderPortraitMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-portrait-test") >= 0;
-            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
+            renderCityMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-city-test") >= 0;
+            renderResaleMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-resale-test") >= 0;
+            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
             settingsTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--settings-test") >= 0;
             offlineTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--offline-test") >= 0;
-            smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || offlineTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
+            cityTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--city-test") >= 0;
+            smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || offlineTestMode || cityTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
             if (smokeMode) { Time.timeScale = 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             soundSource = gameObject.AddComponent<AudioSource>();
@@ -252,14 +266,17 @@ namespace RepairTown
             if (phoneSmokeMode) save.phones.unlocked = true;
             if (computerSmokeMode) { save.phones.unlocked = true; save.computers.unlocked = true; }
             if (renderComputerMode) { save.phones.unlocked = true; save.computers.unlocked = true; }
+            if (renderResaleMode) { save.city.electronics.unlocked = true; save.city.electronics.shelves = 3; save.city.electronics.storage = 2; save.city.electronics.sales = 1; }
             BuildWorld();
             if (renderComputerMode) { selectedShop = 2; targetCameraX = 22f; gameCamera.transform.position += new Vector3(22f, 0f, 0f); }
             if (renderEndgameMode) { selectedShop = 1; targetCameraX = 11f; gameCamera.transform.position += new Vector3(11f, 0f, 0f); }
+            if (renderResaleMode) { selectedResaleStore = 0; targetCameraX = 44f; gameCamera.transform.position += new Vector3(44f, 0f, 0f); }
             BuildInterface();
             RefreshAll();
             if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
             if (renderSettingsMode) ToggleSettings();
             if (renderUpgradesMode) ToggleUpgrades();
+            if (renderCityMode) ToggleCityPanel();
         }
 
         private void Start()
@@ -281,6 +298,7 @@ namespace RepairTown
             if (progressionTestMode) { RunProgressionTest(); return; }
             if (settingsTestMode) { RunSettingsTest(); return; }
             if (offlineTestMode) { RunOfflineTest(); return; }
+            if (cityTestMode) { RunCityTest(); return; }
             if (!economyMode) return;
             bool initialButtonPassed = buttons["station"].interactable && !buttons["phone"].interactable;
             bool upgradePanelPassed = !upgradesPanel.activeSelf;
@@ -362,22 +380,22 @@ namespace RepairTown
                 else
                 {
                     GameSave current = ReadValidSave(path);
-                    bool currentPassed = current != null && current.version == 8 && current.coins == 456 && current.appliances.stations == 2 && current.appliances.speedLevel == 1 && current.appliances.queueLevel == 2 && current.phones.unlocked && current.computers.unlocked && current.bicycles.unlocked && current.bicycles.stations == 2 && current.bicycleJobs == 4 && current.cityName == "Tamir Vadisi" && current.nickname == "Usta 42" && current.lastDailyDiamondUtcTicks > 0 && current.mission == 4 && current.applianceJobs == 9 && current.phoneJobs == 5 && current.language == "tr" && !current.soundEnabled && current.lastSavedUtcTicks > 0;
+                    bool currentPassed = current != null && current.version == 9 && current.city != null && current.coins == 456 && current.appliances.stations == 2 && current.appliances.speedLevel == 1 && current.appliances.queueLevel == 2 && current.phones.unlocked && current.computers.unlocked && current.bicycles.unlocked && current.bicycles.stations == 2 && current.bicycleJobs == 4 && current.cityName == "Tamir Vadisi" && current.nickname == "Usta 42" && current.lastDailyDiamondUtcTicks > 0 && current.mission == 4 && current.applianceJobs == 9 && current.phoneJobs == 5 && current.language == "tr" && !current.soundEnabled && current.lastSavedUtcTicks > 0;
                     File.WriteAllText(path, "{broken-json");
                     GameSave backup = ReadValidSave(path);
                     bool backupPassed = backup != null && backup.coins == 123;
                     string legacyPath = path + ".legacy";
                     File.WriteAllText(legacyPath, "{\"version\":1,\"coins\":321,\"language\":\"en\",\"appliances\":{\"unlocked\":true,\"stations\":2,\"speedLevel\":1},\"phones\":{\"unlocked\":true,\"stations\":1,\"speedLevel\":0}}");
                     GameSave legacy = ReadValidSave(legacyPath);
-                    bool migrationPassed = legacy != null && legacy.version == 8 && legacy.coins == 321 && legacy.appliances.stations == 2 && legacy.phones.unlocked && legacy.computers != null && !legacy.computers.unlocked && legacy.mission == 0 && legacy.soundEnabled && legacy.appliances.queueLevel == 0 && legacy.lastSavedUtcTicks == 0;
+                    bool migrationPassed = legacy != null && legacy.version == 9 && legacy.city != null && legacy.coins == 321 && legacy.appliances.stations == 2 && legacy.phones.unlocked && legacy.computers != null && !legacy.computers.unlocked && legacy.mission == 0 && legacy.soundEnabled && legacy.appliances.queueLevel == 0 && legacy.lastSavedUtcTicks == 0;
                     string v5Path = path + ".v5";
                     File.WriteAllText(v5Path, "{\"version\":5,\"coins\":999,\"mission\":7,\"applianceJobs\":20,\"phoneJobs\":10,\"computerJobs\":5,\"appliances\":{\"unlocked\":true,\"stations\":3},\"phones\":{\"unlocked\":true,\"stations\":3},\"computers\":{\"unlocked\":true,\"stations\":3}}");
                     GameSave v5 = ReadValidSave(v5Path);
-                    bool v5MigrationPassed = v5 != null && v5.version == 8 && v5.contractStartJobs == 35 && v5.contractTier == 0;
+                    bool v5MigrationPassed = v5 != null && v5.version == 9 && v5.contractStartJobs == 35 && v5.contractTier == 0;
                     string v7Path = path + ".v7";
                     File.WriteAllText(v7Path, "{\"version\":7,\"coins\":200,\"diamonds\":7,\"appliances\":{\"unlocked\":true,\"stations\":2,\"workerSkills\":[2,1,0]},\"phones\":{\"unlocked\":true},\"computers\":{\"unlocked\":true}}");
                     GameSave v7 = ReadValidSave(v7Path);
-                    bool v7MigrationPassed = v7 != null && v7.version == 8 && v7.diamonds == 7 && v7.appliances.workerSkills[0] == 2 && v7.bicycles != null && !v7.bicycles.unlocked;
+                    bool v7MigrationPassed = v7 != null && v7.version == 9 && v7.diamonds == 7 && v7.appliances.workerSkills[0] == 2 && v7.bicycles != null && !v7.bicycles.unlocked && v7.city != null;
                     bool passed = currentPassed && backupPassed && migrationPassed && v5MigrationPassed && v7MigrationPassed;
                     Debug.Log((passed ? "PASS" : "FAIL") + " Unity save read test: roundtrip=" + currentPassed + ", backup=" + backupPassed + ", v1Migration=" + migrationPassed + ", v5Migration=" + v5MigrationPassed + ", v7Migration=" + v7MigrationPassed);
                     Application.Quit(passed ? 0 : 1);
@@ -390,6 +408,67 @@ namespace RepairTown
                 Debug.LogError("FAIL Unity save test: " + error);
                 Application.Quit(1);
             }
+        }
+
+        private void RunCityTest()
+        {
+            try
+            {
+                GameSave sample = new GameSave();
+                ShopSave[] workshops = { sample.appliances, sample.phones, sample.computers, sample.bicycles };
+                foreach (ShopSave workshop in workshops)
+                {
+                    workshop.unlocked = true;
+                    workshop.stations = 3;
+                    workshop.speedLevel = 3;
+                    workshop.queueLevel = 2;
+                    for (int i = 0; i < 3; i++) workshop.workerSkills[i] = 5;
+                }
+                ResaleStoreSave[] stores = { sample.city.electronics, sample.city.furnishings };
+                foreach (ResaleStoreSave store in stores) { store.unlocked = true; store.shelves = 3; store.storage = 3; store.sales = 3; }
+                sample.mission = MissionRewards.Length;
+                sample.applianceJobs = 120;
+                sample.city.finalContractClaimed = true;
+                bool all = CityCompletionService.Evaluate(sample).complete;
+                sample.bicycles.unlocked = false;
+                bool missingWorkshop = !CityCompletionService.Evaluate(sample).complete;
+                sample.bicycles.unlocked = true;
+                sample.city.furnishings.unlocked = false;
+                bool missingStore = !CityCompletionService.Evaluate(sample).complete;
+                sample.city.furnishings.unlocked = true;
+                sample.phones.speedLevel = 2;
+                bool missingUpgrade = !CityCompletionService.Evaluate(sample).complete;
+                sample.phones.speedLevel = 3;
+                sample.city.finalContractClaimed = false;
+                bool missingFinal = !CityCompletionService.Evaluate(sample).complete;
+                sample.city.finalContractClaimed = true;
+                bool claimed = CityCompletionService.TryClaimCompletion(sample) && sample.city.modernCenterUnlocked && sample.coins == 2580 && sample.diamonds == 25;
+                bool singleReward = !CityCompletionService.TryClaimCompletion(sample) && sample.coins == 2580 && sample.diamonds == 25;
+                string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../../TestData/repair-town-city-test.json"));
+                WriteSaveFile(path, sample);
+                GameSave loaded = ReadValidSave(path);
+                bool persisted = loaded != null && loaded.city.completionRewardClaimed && loaded.city.modernCenterUnlocked && CityCompletionService.Evaluate(loaded).complete;
+                loaded.lastDailyDiamondUtcTicks = 0;
+                loaded.appliances.masteryLevel = 1000000;
+                bool repeatablesExcluded = CityCompletionService.Evaluate(loaded).complete;
+                // A released city's frozen completion and unlock survive later optional content.
+                loaded.city.requirementVersion = 1;
+                loaded.bicycles.unlocked = false;
+                bool versionPreserved = loaded.city.completionRewardClaimed && loaded.city.modernCenterUnlocked && CityCompletionService.Evaluate(loaded).percent == 100;
+                save.coins = 100000;
+                save.computers.unlocked = true;
+                save.appliances.stations = 3;
+                RefreshAll();
+                buttons["cityStoreOneUpgrade"].onClick.Invoke();
+                for (int i = 0; i < 9; i++) buttons["cityStoreOneUpgrade"].onClick.Invoke();
+                bool storeButtons = save.city.electronics.unlocked && save.city.electronics.shelves == 3 && save.city.electronics.storage == 3 && save.city.electronics.sales == 3 && ResaleIncome(save.city.electronics, 8) == 80;
+                for (int i = 0; i < 5; i++) buttons["workerCoinSkill"].onClick.Invoke();
+                bool coinTraining = save.appliances.workerSkills[0] == 5 && save.diamonds == 5;
+                bool passed = all && missingWorkshop && missingStore && missingUpgrade && missingFinal && claimed && singleReward && persisted && repeatablesExcluded && versionPreserved && storeButtons && coinTraining;
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity city test: all=" + all + ", missingWorkshop=" + missingWorkshop + ", missingStore=" + missingStore + ", missingUpgrade=" + missingUpgrade + ", missingFinal=" + missingFinal + ", rewardOnce=" + singleReward + ", persisted=" + persisted + ", repeatablesExcluded=" + repeatablesExcluded + ", versionPreserved=" + versionPreserved + ", storeButtons=" + storeButtons + ", coinTraining=" + coinTraining);
+                Application.Quit(passed ? 0 : 1);
+            }
+            catch (Exception error) { Debug.LogError("FAIL Unity city test: " + error); Application.Quit(1); }
         }
 
         private void RunMissionTest()
@@ -641,6 +720,16 @@ namespace RepairTown
                 AssignStations(shop);
             }
             UpdateCustomers(dt);
+            if (!smokeMode)
+            {
+                resaleClock += dt;
+                if (resaleClock >= 20f)
+                {
+                    resaleClock -= 20f;
+                    long income = ResaleIncome(save.city.electronics, 8) + ResaleIncome(save.city.furnishings, 12);
+                    if (income > 0) { save.coins += income; Save(); RefreshAll(); }
+                }
+            }
             UpdateCamera(dt);
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
             if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 45f)
@@ -665,6 +754,7 @@ namespace RepairTown
 
         private void SelectShop(int index)
         {
+            selectedResaleStore = -1;
             selectedShop = index;
             targetCameraX = index * 11f;
             if (upgradesPanel != null) upgradesPanel.SetActive(false);
@@ -673,9 +763,16 @@ namespace RepairTown
             RefreshAll();
         }
 
+        private void FocusResaleStore(int index)
+        {
+            selectedResaleStore = index;
+            targetCameraX = 44f + index * 11f;
+            RefreshAll();
+        }
+
         private void OnWorldTap(Vector2 screenPosition)
         {
-            if (settingsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf) return;
+            if (settingsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf) return;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
             if (!ground.Raycast(ray, out float distance)) return;
@@ -701,6 +798,13 @@ namespace RepairTown
                     return;
                 }
                 upgradesPanel.SetActive(true);
+                return;
+            }
+            for (int store = 0; store < 2; store++)
+            {
+                if (Mathf.Abs(point.x - (38.5f + store * 11f)) > 5f || Mathf.Abs(point.z - 1.4f) > 5f) continue;
+                FocusResaleStore(store);
+                cityPanel.SetActive(true);
                 return;
             }
         }
@@ -771,7 +875,7 @@ namespace RepairTown
         {
             if (Screen.width <= 0) return;
             float worldWidth = 2f * gameCamera.orthographicSize * gameCamera.aspect;
-            targetCameraX = Mathf.Clamp(targetCameraX - deltaPixels * worldWidth / Screen.width, -2f, 36f);
+            targetCameraX = Mathf.Clamp(targetCameraX - deltaPixels * worldWidth / Screen.width, -2f, 58f);
         }
 
         private void UpdateSafeArea()
@@ -850,6 +954,11 @@ namespace RepairTown
             save.computers.masteryLevel = Mathf.Clamp(save.computers.masteryLevel, 0, 1000000);
             save.bicycles.masteryLevel = Mathf.Clamp(save.bicycles.masteryLevel, 0, 1000000);
             save.mission = Mathf.Clamp(save.mission, 0, MissionRewards.Length);
+            if (save.city == null) save.city = new CitySave();
+            if (save.city.electronics == null) save.city.electronics = new ResaleStoreSave();
+            if (save.city.furnishings == null) save.city.furnishings = new ResaleStoreSave();
+            ClampResaleStore(save.city.electronics);
+            ClampResaleStore(save.city.furnishings);
             save.contractTier = Mathf.Clamp(save.contractTier, 0, 1000000);
             save.applianceJobs = Mathf.Max(0, save.applianceJobs);
             save.phoneJobs = Mathf.Max(0, save.phoneJobs);
@@ -894,9 +1003,14 @@ namespace RepairTown
             try
             {
                 GameSave loaded = JsonUtility.FromJson<GameSave>(File.ReadAllText(path));
-                if (loaded == null || loaded.version < 1 || loaded.version > 8 || loaded.appliances == null || loaded.phones == null || loaded.coins < 0) return null;
+                if (loaded == null || loaded.version < 1 || loaded.version > 9 || loaded.appliances == null || loaded.phones == null || loaded.coins < 0) return null;
                 if (loaded.computers == null) loaded.computers = new ShopSave();
                 if (loaded.bicycles == null) loaded.bicycles = new ShopSave();
+                if (loaded.city == null) loaded.city = new CitySave();
+                if (loaded.city.electronics == null) loaded.city.electronics = new ResaleStoreSave();
+                if (loaded.city.furnishings == null) loaded.city.furnishings = new ResaleStoreSave();
+                ClampResaleStore(loaded.city.electronics);
+                ClampResaleStore(loaded.city.furnishings);
                 if (loaded.version < 4) loaded.soundEnabled = true;
                 if (loaded.version < 6 && loaded.mission >= MissionRewards.Length)
                     loaded.contractStartJobs = (long)loaded.applianceJobs + loaded.phoneJobs + loaded.computerJobs;
@@ -906,7 +1020,7 @@ namespace RepairTown
                 EnsureWorkerSkills(loaded.phones);
                 EnsureWorkerSkills(loaded.computers);
                 EnsureWorkerSkills(loaded.bicycles);
-                loaded.version = 8;
+                loaded.version = 9;
                 return loaded;
             }
             catch (Exception error)
@@ -922,6 +1036,13 @@ namespace RepairTown
                 state.workerSkills = new int[MaxStations];
             for (int i = 0; i < state.workerSkills.Length; i++)
                 state.workerSkills[i] = Mathf.Clamp(state.workerSkills[i], 0, 5);
+        }
+
+        private static void ClampResaleStore(ResaleStoreSave store)
+        {
+            store.shelves = Mathf.Clamp(store.shelves, 0, 3);
+            store.storage = Mathf.Clamp(store.storage, 0, 3);
+            store.sales = Mathf.Clamp(store.sales, 0, 3);
         }
 
         private static void WriteSaveFile(string path, GameSave data)
@@ -966,11 +1087,11 @@ namespace RepairTown
                 lightObject.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
             }
             RenderSettings.ambientLight = new Color(0.77f, 0.81f, 0.84f);
-            Cube("Ground", new Vector3(11f, -0.22f, 0), new Vector3(64, 0.4f, 24), new Color(0.84f, 0.85f, 0.74f));
-            Cube("Street", new Vector3(11f, 0.01f, -5.6f), new Vector3(64, 0.07f, 3.3f), Road);
-            for (int i = -3; i <= 9; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -5.6f), new Vector3(1.8f, 0.03f, 0.07f), Cream);
-            Cube("Walkway", new Vector3(11f, 0.02f, -3.2f), new Vector3(63, 0.08f, 1.4f), new Color(0.86f, 0.79f, 0.67f));
-            for (int i = -10; i < 35; i++)
+            Cube("Ground", new Vector3(16.5f, -0.22f, 0), new Vector3(88, 0.4f, 24), new Color(0.84f, 0.85f, 0.74f));
+            Cube("Street", new Vector3(16.5f, 0.01f, -5.6f), new Vector3(88, 0.07f, 3.3f), Road);
+            for (int i = -3; i <= 15; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -5.6f), new Vector3(1.8f, 0.03f, 0.07f), Cream);
+            Cube("Walkway", new Vector3(16.5f, 0.02f, -3.2f), new Vector3(87, 0.08f, 1.4f), new Color(0.86f, 0.79f, 0.67f));
+            for (int i = -10; i < 53; i++)
                 Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, -3.2f), new Vector3(0.025f, 0.008f, 1.38f), new Color(0.74f, 0.69f, 0.59f));
             shops = new[]
             {
@@ -980,6 +1101,8 @@ namespace RepairTown
                 new ShopRuntime { index=3, titleKey="bicycles", center=new Vector3(27.5f,0,1.4f), color=new Color(0.38f,0.62f,0.42f), arrivalInterval=19f, baseRepairSeconds=30f, reward=85, baseQueueLimit=3, queueCosts=new[]{420,800}, unlockCost=5000, stationCosts=new[]{380,720}, speedCosts=new[]{220,420,700}, state=save.bicycles }
             };
             foreach (ShopRuntime shop in shops) { shop.queueLimit = shop.baseQueueLimit + shop.state.queueLevel * 2; BuildShop(shop); }
+            BuildResaleStore(0);
+            BuildResaleStore(1);
             for (int i = -2; i <= 6; i++)
             {
                 Vector3 p = new Vector3(i * 5.5f, 0.1f, 9f);
@@ -994,6 +1117,61 @@ namespace RepairTown
                 Cylinder("Streetlamp post", lamp + new Vector3(0, 1.25f, 0), new Vector3(0.08f, 1.25f, 0.08f), Navy);
                 Sphere("Streetlamp globe", lamp + new Vector3(0, 2.55f, 0), new Vector3(0.48f, 0.48f, 0.48f), new Color(1f, 0.91f, 0.62f));
             }
+        }
+
+        private void BuildResaleStore(int index)
+        {
+            Vector3 c = new Vector3(38.5f + index * 11f, 0f, 1.4f);
+            Color accent = index == 0 ? Teal : new Color(0.73f, 0.52f, 0.31f);
+            GameObject building = new GameObject(index == 0 ? "Used electronics store" : "Used furnishings store");
+            resaleBuildings[index] = building;
+            Transform root = building.transform;
+            Cube("Foundation", c + new Vector3(0, 0.02f, 0.9f), new Vector3(9.5f, 0.28f, 7.3f), new Color(0.69f, 0.65f, 0.57f), root);
+            Cube("Store floor", c + new Vector3(0, 0.18f, 0.9f), new Vector3(9.2f, 0.08f, 7f), new Color(0.87f, 0.83f, 0.72f), root);
+            Cube("Back wall", c + new Vector3(0, 1.6f, 4.4f), new Vector3(9.2f, 3.2f, 0.24f), Color.Lerp(accent, Cream, 0.65f), root);
+            Cube("Left low wall", c + new Vector3(-4.45f, 0.72f, 1.6f), new Vector3(0.28f, 1.4f, 5.7f), accent, root);
+            Cube("Right low wall", c + new Vector3(4.45f, 0.72f, 1.6f), new Vector3(0.28f, 1.4f, 5.7f), accent, root);
+            Cube("Awning", c + new Vector3(0, 3.24f, 3.98f), new Vector3(9.7f, 0.30f, 0.86f), accent, root);
+            Cube("Store fascia", c + new Vector3(0, 2.76f, 3.98f), new Vector3(4.7f, 0.55f, 0.16f), Navy, root);
+            GameObject sign = new GameObject("Resale store sign", typeof(TextMesh));
+            sign.transform.SetParent(root, false);
+            sign.transform.position = c + new Vector3(0, 2.76f, 3.83f);
+            TextMesh text = sign.GetComponent<TextMesh>();
+            text.font = font; text.fontSize = 60; text.characterSize = 0.08f;
+            text.anchor = TextAnchor.MiddleCenter; text.alignment = TextAlignment.Center; text.color = Color.white;
+            resaleSigns[index] = text;
+            PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "Display shelving", c + new Vector3(-2.7f, 0.98f, 3.75f), new Vector3(2.1f, 1.5f, 0.72f), 0f, root);
+            PlaceSizedModel(index == 0 ? "KenneyFurniture/televisionModern" : "KenneyFurniture/lampRoundFloor", "Featured secondhand item", c + new Vector3(1.2f, 0.76f, 2.5f), index == 0 ? new Vector3(1.8f, 1.15f, 0.65f) : new Vector3(0.7f, 1.6f, 0.7f), 0f, root);
+            PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Store checkout", c + new Vector3(3.2f, 0.64f, 0.35f), new Vector3(1.25f, 0.9f, 0.85f), 0f, root);
+            PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "Second display shelving", c + new Vector3(2.8f, 0.98f, 3.75f), new Vector3(2.1f, 1.5f, 0.72f), 0f, root);
+            PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Center display table", c + new Vector3(-0.65f, 0.62f, 1.95f), new Vector3(1.45f, 0.85f, 0.9f), 0f, root);
+            PlaceSizedModel(index == 0 ? "KenneyFurniture/radio" : "KenneyFurniture/lampRoundFloor", "Center featured item", c + new Vector3(-0.65f, 1.26f, 1.95f), index == 0 ? new Vector3(0.95f, 0.5f, 0.48f) : new Vector3(0.55f, 1.25f, 0.55f), 18f, root);
+            PlaceSizedModel(index == 0 ? "KenneyFurniture/televisionVintage" : "KenneyFurniture/sideTableDrawers", "Side featured item", c + new Vector3(2.6f, 0.62f, 1.95f), index == 0 ? new Vector3(1.3f, 0.95f, 0.65f) : new Vector3(1.05f, 0.85f, 0.8f), -10f, root);
+            for (int paving = 0; paving < 4; paving++)
+                Cube("Interior floor seam", c + new Vector3(-3.3f + paving * 2.2f, 0.228f, 0.9f), new Vector3(0.018f, 0.006f, 6.8f), new Color(0.72f, 0.68f, 0.57f), root);
+            for (int paving = 0; paving < 3; paving++)
+                Cube("Interior floor seam", c + new Vector3(0f, 0.229f, -1.2f + paving * 2.2f), new Vector3(9.1f, 0.006f, 0.018f), new Color(0.72f, 0.68f, 0.57f), root);
+            for (int stage = 0; stage < 3; stage++)
+            {
+                GameObject detail = new GameObject("Store upgrade display " + (stage + 1));
+                detail.transform.SetParent(root, false);
+                resaleDetails[index, stage] = detail;
+                PlaceSizedModel(stage == 0 ? "KenneyFurniture/cardboardBoxClosed" : stage == 1 ? "KenneyFurniture/televisionVintage" : "KenneyFurniture/radio", "Resale inventory", c + new Vector3(-1.3f + stage * 1.4f, 0.43f, 0.85f), new Vector3(0.9f, 0.65f, 0.6f), stage * 12f, detail.transform);
+            }
+            GameObject lot = new GameObject("Locked resale lot");
+            resaleLots[index] = lot;
+            Cube("Empty store plot", c + new Vector3(0, 0.10f, 0.9f), new Vector3(9.4f, 0.25f, 7.1f), Color.Lerp(accent, Cream, 0.72f), lot.transform);
+            Cube("Construction supplies", c + new Vector3(-1.6f, 0.38f, 1.4f), new Vector3(2.7f, 0.54f, 1.3f), new Color(0.62f, 0.47f, 0.31f), lot.transform);
+            RefreshResaleStoreVisual(index);
+        }
+
+        private void RefreshResaleStoreVisual(int index)
+        {
+            ResaleStoreSave store = index == 0 ? save.city.electronics : save.city.furnishings;
+            if (resaleBuildings[index] == null) return;
+            resaleBuildings[index].SetActive(store.unlocked);
+            resaleLots[index].SetActive(!store.unlocked);
+            for (int stage = 0; stage < 3; stage++) resaleDetails[index, stage].SetActive(store.shelves > stage);
         }
 
         private void BuildShop(ShopRuntime shop)
@@ -1124,16 +1302,11 @@ namespace RepairTown
                 Cylinder("Pegboard tool", c + new Vector3(x, 1.92f, 4.05f), new Vector3(0.055f, 0.26f + tool % 2 * 0.08f, 0.055f), tool % 2 == 0 ? Navy : new Color(0.82f, 0.62f, 0.36f), shop.building.transform);
             }
             Cube("Counter", c + new Vector3(-3.7f, 0.64f, -1.1f), new Vector3(0.72f, 1.28f, 1.1f), new Color(0.60f, 0.41f, 0.31f), shop.building.transform);
-            Cube("Rolling tool cabinet", c + new Vector3(3.55f, 0.62f, 0.15f), new Vector3(0.86f, 0.82f, 0.68f), shop.color, shop.building.transform);
-            Cube("Cabinet worktop", c + new Vector3(3.55f, 1.06f, 0.15f), new Vector3(0.95f, 0.09f, 0.75f), Navy, shop.building.transform);
-            for (int drawer = 0; drawer < 3; drawer++)
-            {
-                float y = 0.41f + drawer * 0.22f;
-                Cube("Tool drawer", c + new Vector3(3.55f, y, -0.205f), new Vector3(0.66f, 0.15f, 0.025f), Color.Lerp(shop.color, Cream, 0.45f), shop.building.transform);
-                Cube("Drawer handle", c + new Vector3(3.55f, y, -0.23f), new Vector3(0.25f, 0.025f, 0.025f), Navy, shop.building.transform);
-            }
-            for (int wheel = 0; wheel < 2; wheel++)
-                Cylinder("Cabinet wheel", c + new Vector3(3.25f + wheel * 0.6f, 0.16f, -0.13f), new Vector3(0.12f, 0.10f, 0.12f), Navy, shop.building.transform);
+            PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Service drawer unit", c + new Vector3(3.45f, 0.63f, 0.35f), new Vector3(1.05f, 0.85f, 0.75f), 0f, shop.building.transform);
+            PlaceSizedModel("KenneyFurniture/radio", "Radio awaiting repair", c + new Vector3(3.45f, 1.18f, 0.35f), new Vector3(0.55f, 0.35f, 0.35f), 15f, shop.building.transform);
+            PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "Parts shelves", c + new Vector3(3.42f, 0.95f, 2.65f), new Vector3(1.55f, 1.45f, 0.7f), 0f, shop.building.transform);
+            PlaceSizedModel("KenneyFurniture/cardboardBoxClosed", "Stored repair parts", c + new Vector3(2.25f, 0.43f, 3.0f), new Vector3(0.7f, 0.53f, 0.6f), 15f, shop.building.transform);
+            PlaceSizedModel("KenneyFurniture/trashcan", "Recycling bin", c + new Vector3(-3.65f, 0.49f, 2.75f), new Vector3(0.52f, 0.62f, 0.52f), 0f, shop.building.transform);
             for (int pot = 0; pot < 2; pot++)
             {
                 float x = pot == 0 ? -4.05f : 4.05f;
@@ -1523,6 +1696,17 @@ namespace RepairTown
             Save(); RefreshAll();
         }
 
+        private void TrainWorkerWithCoins()
+        {
+            ShopRuntime shop = shops[selectedShop];
+            if (!shop.state.unlocked || selectedWorker >= shop.state.stations) return;
+            int level = shop.state.workerSkills[selectedWorker];
+            if (level >= 5 || !Spend(150L * (level + 1) * (level + 1))) return;
+            shop.state.workerSkills[selectedWorker]++;
+            PlaySound(purchaseSound);
+            Save(); RefreshAll();
+        }
+
         private void CloseWorkerPanel() { workerPanel.SetActive(false); }
 
         private void UnlockNextShop()
@@ -1561,6 +1745,7 @@ namespace RepairTown
             if (opening && upgradesPanel != null) upgradesPanel.SetActive(false);
             if (opening && workerPanel != null) workerPanel.SetActive(false);
             if (opening && rewardsPanel != null) rewardsPanel.SetActive(false);
+            if (opening && cityPanel != null) cityPanel.SetActive(false);
             if (!opening) CommitNames();
             settingsPanel.SetActive(opening);
             if (opening)
@@ -1580,6 +1765,7 @@ namespace RepairTown
             bool opening = !rewardsPanel.activeSelf;
             if (opening && upgradesPanel != null) upgradesPanel.SetActive(false);
             if (opening && workerPanel != null) workerPanel.SetActive(false);
+            if (opening && cityPanel != null) cityPanel.SetActive(false);
             rewardsPanel.SetActive(opening);
             RefreshAll();
         }
@@ -1592,6 +1778,69 @@ namespace RepairTown
             save.diamonds++;
             PlaySound(rewardSound);
             Save(); RefreshAll();
+        }
+
+        private static long ResaleIncome(ResaleStoreSave store, int baseIncome)
+        {
+            return store.unlocked ? baseIncome * (1L + store.shelves + store.storage + store.sales) : 0L;
+        }
+
+        private void UpgradeResaleStore(int index)
+        {
+            ResaleStoreSave store = index == 0 ? save.city.electronics : save.city.furnishings;
+            int unlockCost = index == 0 ? 750 : 1400;
+            bool justOpened = !store.unlocked;
+            if (!store.unlocked)
+            {
+                if (!save.computers.unlocked || !Spend(unlockCost)) return;
+                store.unlocked = true;
+            }
+            else if (store.shelves < 3)
+            {
+                if (!Spend(180L * (store.shelves + 1) * (index + 1))) return;
+                store.shelves++;
+            }
+            else if (store.storage < 3)
+            {
+                if (!Spend(220L * (store.storage + 1) * (index + 1))) return;
+                store.storage++;
+            }
+            else if (store.sales < 3)
+            {
+                if (!Spend(260L * (store.sales + 1) * (index + 1))) return;
+                store.sales++;
+            }
+            else return;
+            RefreshResaleStoreVisual(index);
+            if (justOpened) { cityPanel.SetActive(false); FocusResaleStore(index); }
+            PlaySound(purchaseSound);
+            Save(); RefreshAll();
+        }
+
+        private void ClaimCityFinalContract()
+        {
+            if (save.city.finalContractClaimed) return;
+            if (save.mission < MissionRewards.Length || TotalSavedJobs() < 120 ||
+                !save.city.electronics.unlocked || !save.city.furnishings.unlocked) return;
+            save.city.finalContractClaimed = true;
+            save.coins += 1200;
+            save.diamonds += 5;
+            PlaySound(rewardSound);
+            Save(); RefreshAll();
+        }
+
+        private void ToggleCityPanel()
+        {
+            bool opening = !cityPanel.activeSelf;
+            if (opening)
+            {
+                upgradesPanel.SetActive(false);
+                workerPanel.SetActive(false);
+                rewardsPanel.SetActive(false);
+                if (settingsPanel.activeSelf) ToggleSettings();
+            }
+            cityPanel.SetActive(opening);
+            RefreshAll();
         }
 
         private static string SanitizeName(string value)
@@ -1623,9 +1872,11 @@ namespace RepairTown
 
         private void ToggleUpgrades()
         {
+            if (selectedResaleStore >= 0) { ToggleCityPanel(); return; }
             if (upgradesPanel == null) return;
             if (workerPanel != null) workerPanel.SetActive(false);
             if (rewardsPanel != null) rewardsPanel.SetActive(false);
+            if (cityPanel != null) cityPanel.SetActive(false);
             upgradesPanel.SetActive(!upgradesPanel.activeSelf);
             RefreshAll();
         }
@@ -1699,6 +1950,7 @@ namespace RepairTown
             launcherRect.pivot = new Vector2(1f, 0f);
             launcherRect.anchoredPosition = new Vector2(-20f, 22f);
             MakeButton("rewards", "", new Vector2(610, 22), new Vector2(185, 76), ToggleRewards, false, new Color(0.48f, 0.47f, 0.73f));
+            MakeButton("cityMap", "", new Vector2(410, 22), new Vector2(185, 76), ToggleCityPanel, false, new Color(0.24f, 0.54f, 0.52f));
             MakeButton("applianceTab", "", new Vector2(16, -83), new Vector2(180, 54), () => SelectShop(0), false, Coral, true);
             MakeButton("phoneTab", "", new Vector2(204, -83), new Vector2(180, 54), () => SelectShop(1), false, Teal, true);
             MakeButton("computerTab", "", new Vector2(392, -83), new Vector2(180, 54), () => SelectShop(2), false, new Color(0.52f,0.48f,0.77f), true);
@@ -1728,6 +1980,7 @@ namespace RepairTown
             BuildSettingsPanel();
             BuildWorkerPanel();
             BuildRewardsPanel();
+            BuildCityPanel();
             if (UsePortraitLayout)
             {
                 ApplyPortraitLayout(titlePill, playerPill, coinPill, diamondPill, statusPill, objectiveCard);
@@ -1742,12 +1995,13 @@ namespace RepairTown
             card.transform.SetParent(workerPanel.transform, false);
             RectTransform rect = card.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(620f, 360f);
+            rect.sizeDelta = new Vector2(620f, 440f);
             card.GetComponent<Image>().color = Cream;
-            ModalLabel("workerTitle", new Vector2(-35, 112), new Vector2(480, 65), 35, Navy, card.transform);
-            MakeButton("workerClose", "×", new Vector2(260, 120), new Vector2(65, 60), CloseWorkerPanel, false, Navy, false, card.transform);
-            ModalLabel("workerHint", new Vector2(0, 20), new Vector2(540, 65), 24, Road, card.transform);
-            MakeButton("workerSkill", "", new Vector2(0, -85), new Vector2(480, 90), UpgradeWorker, false, Teal, false, card.transform);
+            ModalLabel("workerTitle", new Vector2(-35, 155), new Vector2(480, 65), 35, Navy, card.transform);
+            MakeButton("workerClose", "×", new Vector2(260, 160), new Vector2(65, 60), CloseWorkerPanel, false, Navy, false, card.transform);
+            ModalLabel("workerHint", new Vector2(0, 75), new Vector2(540, 65), 24, Road, card.transform);
+            MakeButton("workerSkill", "", new Vector2(0, -15), new Vector2(480, 76), UpgradeWorker, false, Teal, false, card.transform);
+            MakeButton("workerCoinSkill", "", new Vector2(0, -125), new Vector2(480, 76), TrainWorkerWithCoins, false, Coral, false, card.transform);
             workerPanel.SetActive(false);
         }
 
@@ -1769,6 +2023,30 @@ namespace RepairTown
             buttons["videoDiamond"].interactable = false;
             buttons["diamondShop"].interactable = false;
             rewardsPanel.SetActive(false);
+        }
+
+        private void BuildCityPanel()
+        {
+            cityPanel = Panel("City map backdrop", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.04f, 0.09f, 0.13f, 0.78f));
+            GameObject card = new GameObject("Old Quarter progress", typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(cityPanel.transform, false);
+            RectTransform rect = card.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(780f, 980f);
+            Image image = card.GetComponent<Image>();
+            image.sprite = RoundedUiSprite(); image.type = Image.Type.Sliced; image.color = Cream;
+            ModalLabel("cityTitle", new Vector2(0, 415), new Vector2(690, 60), 38, Navy, card.transform);
+            ModalLabel("cityProgress", new Vector2(0, 350), new Vector2(690, 65), 30, Navy, card.transform);
+            ModalLabel("cityRequirements", new Vector2(0, 255), new Vector2(690, 125), 22, Road, card.transform);
+            ModalLabel("cityStoreOne", new Vector2(0, 150), new Vector2(690, 50), 25, Navy, card.transform);
+            MakeButton("cityStoreOneUpgrade", "", new Vector2(0, 95), new Vector2(620, 65), () => UpgradeResaleStore(0), false, Teal, false, card.transform);
+            ModalLabel("cityStoreTwo", new Vector2(0, 15), new Vector2(690, 50), 25, Navy, card.transform);
+            MakeButton("cityStoreTwoUpgrade", "", new Vector2(0, -40), new Vector2(620, 65), () => UpgradeResaleStore(1), false, Coral, false, card.transform);
+            ModalLabel("cityFinalHint", new Vector2(0, -125), new Vector2(690, 60), 23, Navy, card.transform);
+            MakeButton("cityFinal", "", new Vector2(0, -190), new Vector2(620, 65), ClaimCityFinalContract, false, new Color(0.77f, 0.58f, 0.24f), false, card.transform);
+            ModalLabel("nextCity", new Vector2(0, -270), new Vector2(690, 58), 23, Road, card.transform);
+            MakeButton("cityClose", "", new Vector2(0, -375), new Vector2(620, 70), ToggleCityPanel, false, Navy, false, card.transform);
+            cityPanel.SetActive(false);
         }
 
         private void ApplyPortraitLayout(GameObject titlePill, GameObject playerPill, GameObject coinPill, GameObject diamondPill, GameObject statusPill, GameObject objectiveCard)
@@ -1799,6 +2077,7 @@ namespace RepairTown
             SetBottomStatus(labels["stats"].rectTransform, 30, -278, 28, 32);
             SetUiRect(buttons["upgrades"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-15, 18), new Vector2(225, 82));
             SetUiRect(buttons["rewards"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-15, 116), new Vector2(180, 60));
+            SetUiRect(buttons["cityMap"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-208, 116), new Vector2(180, 60));
             RectTransform upgradesCard = upgradesPanel.transform.GetChild(0).GetComponent<RectTransform>();
             upgradesCard.sizeDelta = new Vector2(770, 525);
             foreach (string key in new[] { "station", "speed", "queue", "phone" })
@@ -2015,11 +2294,29 @@ namespace RepairTown
             return (save.language == "tr" ? TurkishShopSigns : EnglishShopSigns)[index];
         }
 
+        private string ResaleUpgradeLabel(ResaleStoreSave store, int index)
+        {
+            int factor = index + 1;
+            if (!store.unlocked) return T("openStore") + "  " + (index == 0 ? 750 : 1400);
+            if (store.shelves < 3) return T("storeShelves") + " " + (store.shelves + 1) + "/3  " + 180 * (store.shelves + 1) * factor;
+            if (store.storage < 3) return T("storeStorage") + " " + (store.storage + 1) + "/3  " + 220 * (store.storage + 1) * factor;
+            if (store.sales < 3) return T("storeSales") + " " + (store.sales + 1) + "/3  " + 260 * (store.sales + 1) * factor;
+            return T("storeMax");
+        }
+
         private void RefreshAll()
         {
             if (labels.Count == 0) return;
+            if (CityCompletionService.TryClaimCompletion(save))
+            {
+                Save();
+                Notice(T("cityCompleted"));
+                PlaySound(rewardSound);
+            }
             for (int i = 0; i < shopSigns.Length; i++)
                 if (shopSigns[i] != null) shopSigns[i].text = ShopSignText(i);
+            for (int i = 0; i < resaleSigns.Length; i++)
+                if (resaleSigns[i] != null) resaleSigns[i].text = i == 0 ? (save.language == "tr" ? "ELEKTRONİK" : "ELECTRONICS") : (save.language == "tr" ? "EV EŞYASI" : "FURNISHINGS");
             ShopRuntime shop = shops[selectedShop];
             coinText.text = save.coins + " " + T("coins");
             diamondText.text = save.diamonds + " " + T("diamonds");
@@ -2032,6 +2329,25 @@ namespace RepairTown
             labels["cityNameLabel"].text = T("cityNameLabel");
             labels["nicknameLabel"].text = T("nicknameLabel");
             labels["rewards"].text = T("rewards");
+            CityProgressTracker cityProgress = CityCompletionService.Evaluate(save);
+            labels["cityMap"].text = T("cityShort") + " " + cityProgress.percent + "%";
+            labels["cityTitle"].text = save.city.completionRewardClaimed ? T("oldQuarterBadge") : T("oldQuarter");
+            labels["cityProgress"].text = T("cityProgress") + ": " + cityProgress.percent + "%  (" + cityProgress.completed + "/" + cityProgress.total + ")";
+            int openWorkshops = (save.appliances.unlocked ? 1 : 0) + (save.phones.unlocked ? 1 : 0) + (save.computers.unlocked ? 1 : 0) + (save.bicycles.unlocked ? 1 : 0);
+            int openResaleStores = (save.city.electronics.unlocked ? 1 : 0) + (save.city.furnishings.unlocked ? 1 : 0);
+            labels["cityRequirements"].text = T("cityWorkshopCount") + " " + openWorkshops + "/4  •  " + T("cityStoreCount") + " " + openResaleStores + "/2\n" +
+                T("cityMainGoals") + " " + Math.Min(save.mission, MissionRewards.Length) + "/7  •  " + T("cityDevelopment") + " " + CityCompletionService.DevelopmentLevel(save) + "/10\n" + T("cityUpgradeReminder");
+            labels["cityStoreOne"].text = T("electronicsStore") + "  +" + ResaleIncome(save.city.electronics, 8) + "/20s";
+            labels["cityStoreTwo"].text = T("furnishingsStore") + "  +" + ResaleIncome(save.city.furnishings, 12) + "/20s";
+            labels["cityStoreOneUpgrade"].text = ResaleUpgradeLabel(save.city.electronics, 0);
+            labels["cityStoreTwoUpgrade"].text = ResaleUpgradeLabel(save.city.furnishings, 1);
+            buttons["cityStoreOneUpgrade"].interactable = save.computers.unlocked && (!save.city.electronics.unlocked ? save.coins >= 750 : save.city.electronics.shelves < 3 ? save.coins >= 180L * (save.city.electronics.shelves + 1) : save.city.electronics.storage < 3 ? save.coins >= 220L * (save.city.electronics.storage + 1) : save.city.electronics.sales < 3 && save.coins >= 260L * (save.city.electronics.sales + 1));
+            buttons["cityStoreTwoUpgrade"].interactable = save.computers.unlocked && (!save.city.furnishings.unlocked ? save.coins >= 1400 : save.city.furnishings.shelves < 3 ? save.coins >= 360L * (save.city.furnishings.shelves + 1) : save.city.furnishings.storage < 3 ? save.coins >= 440L * (save.city.furnishings.storage + 1) : save.city.furnishings.sales < 3 && save.coins >= 520L * (save.city.furnishings.sales + 1));
+            labels["cityFinalHint"].text = T("cityFinalHint") + " " + Math.Min(120, TotalSavedJobs()) + "/120";
+            labels["cityFinal"].text = save.city.finalContractClaimed ? T("cityFinalDone") : T("cityFinalClaim");
+            buttons["cityFinal"].interactable = !save.city.finalContractClaimed && save.mission >= MissionRewards.Length && TotalSavedJobs() >= 120 && save.city.electronics.unlocked && save.city.furnishings.unlocked;
+            labels["nextCity"].text = save.city.modernCenterUnlocked ? T("modernCenterSoon") : T("modernCenterLocked");
+            labels["cityClose"].text = T("continue");
             labels["rewardsTitle"].text = T("rewardsTitle");
             labels["rewardsHint"].text = T("rewardsHint");
             labels["rewardsClose"].text = T("continue");
@@ -2043,7 +2359,7 @@ namespace RepairTown
             labels["settingsLanguage"].text = T("languageSetting") + ": " + (save.language == "tr" ? "Türkçe" : "English");
             labels["settingsSound"].text = T("soundSetting") + ": " + (save.soundEnabled ? T("on") : T("off"));
             labels["settingsClose"].text = T("continue");
-            labels["upgrades"].text = T("upgrades");
+            labels["upgrades"].text = T(selectedResaleStore >= 0 ? "storeManage" : "upgrades");
             labels["upgradesTitle"].text = T("upgradesTitle");
             labels["upgradesClose"].text = "×";
             labels["upgradeHint"].text = T("upgradeHint");
@@ -2053,12 +2369,20 @@ namespace RepairTown
             labels["workerHint"].text = T("workerHint") + "  " + skillLevel + "/5";
             labels["workerSkill"].text = skillLevel >= 5 ? T("max") : T("workerUpgrade") + "  " + (skillLevel + 1) + " " + T("diamonds");
             buttons["workerSkill"].interactable = shop.state.unlocked && selectedWorker < shop.state.stations && skillLevel < 5 && save.diamonds >= skillLevel + 1;
+            long coinTrainingCost = 150L * (skillLevel + 1) * (skillLevel + 1);
+            labels["workerCoinSkill"].text = skillLevel >= 5 ? T("max") : T("workerCoinTraining") + "  " + coinTrainingCost + " " + T("coins");
+            buttons["workerCoinSkill"].interactable = shop.state.unlocked && selectedWorker < shop.state.stations && skillLevel < 5 && save.coins >= coinTrainingCost;
             labels["applianceTab"].text = T("appliances");
             labels["phoneTab"].text = save.phones.unlocked ? T("phones") : T("phonesLocked");
             labels["computerTab"].text = save.computers.unlocked ? T("computers") : T("computersLocked");
             labels["bicycleTab"].text = save.bicycles.unlocked ? T("bicycles") : T("bicyclesLocked");
-            labels["selected"].text = T(shop.titleKey);
-            labels["stats"].text = shop.state.unlocked ? shop.state.stations + "/3 " + T("stations") + "  •  " + (shop.baseRepairSeconds / (1f + 0.2f * shop.state.speedLevel)).ToString("0.0") + "s " + T("repair") + "  •  " + T("queue") + " " + shop.queue.Count + "/" + shop.queueLimit + (shop.lostCustomers > 0 ? "  •  " + T("lost") + " " + shop.lostCustomers : "") : T("locked");
+            labels["selected"].text = selectedResaleStore >= 0 ? T(selectedResaleStore == 0 ? "electronicsStore" : "furnishingsStore") : T(shop.titleKey);
+            if (selectedResaleStore >= 0)
+            {
+                ResaleStoreSave selectedStore = selectedResaleStore == 0 ? save.city.electronics : save.city.furnishings;
+                labels["stats"].text = T("storeShelves") + " " + selectedStore.shelves + "/3  •  " + T("storeStorage") + " " + selectedStore.storage + "/3  •  " + T("storeSales") + " " + selectedStore.sales + "/3";
+            }
+            else labels["stats"].text = shop.state.unlocked ? shop.state.stations + "/3 " + T("stations") + "  •  " + (shop.baseRepairSeconds / (1f + 0.2f * shop.state.speedLevel)).ToString("0.0") + "s " + T("repair") + "  •  " + T("queue") + " " + shop.queue.Count + "/" + shop.queueLimit + (shop.lostCustomers > 0 ? "  •  " + T("lost") + " " + shop.lostCustomers : "") : T("locked");
             long stationCost = shop.state.stations >= MaxStations ? MasteryCost(shop) : shop.stationCosts[shop.state.stations - 1];
             int speedCost = shop.state.speedLevel >= 3 ? 0 : shop.speedCosts[shop.state.speedLevel];
             labels["station"].text = shop.state.stations >= MaxStations ? T("mastery") + " " + (shop.state.masteryLevel + 1) + "  " + stationCost : T("addStation") + "  " + stationCost;
@@ -2087,6 +2411,30 @@ namespace RepairTown
             switch (key)
             {
                 case "title": return tr ? "Tamirci Mahallesi" : "Repair Town";
+                case "cityShort": return tr ? "Şehir" : "City";
+                case "oldQuarter": return tr ? "ESKİ ÇARŞI" : "OLD QUARTER";
+                case "oldQuarterBadge": return tr ? "★ ESKİ ÇARŞI'NIN USTASI ★" : "★ MASTER OF OLD QUARTER ★";
+                case "cityProgress": return tr ? "Şehir tamamlama" : "City completion";
+                case "cityRequirements": return tr ? "Atölyeler, iki satış mağazası, sonlu geliştirmeler,\nana görevler ve final sözleşmesi tamamlanmalı." : "Finish workshops, both resale stores, finite upgrades,\nmain goals and the final contract.";
+                case "cityWorkshopCount": return tr ? "Atölyeler" : "Workshops";
+                case "cityStoreCount": return tr ? "Mağazalar" : "Stores";
+                case "cityMainGoals": return tr ? "Ana hedefler" : "Main goals";
+                case "cityUpgradeReminder": return tr ? "Tüm usta, atölye ve mağaza geliştirmelerini bitir" : "Finish every worker, workshop and store upgrade";
+                case "cityDevelopment": return tr ? "Şehir seviyesi" : "City level";
+                case "electronicsStore": return tr ? "İkinci el elektronik" : "Used electronics";
+                case "furnishingsStore": return tr ? "İkinci el ev eşyası" : "Used furnishings";
+                case "openStore": return tr ? "Mağazayı aç" : "Open store";
+                case "storeShelves": return tr ? "Rafları geliştir" : "Upgrade shelves";
+                case "storeStorage": return tr ? "Depoyu geliştir" : "Upgrade storage";
+                case "storeSales": return tr ? "Satış kapasitesi" : "Sales capacity";
+                case "storeMax": return tr ? "Mağaza tamamlandı" : "Store complete";
+                case "storeManage": return tr ? "Mağaza" : "Manage";
+                case "cityFinalHint": return tr ? "Final siparişi · toplam tamir" : "Final order · total repairs";
+                case "cityFinalClaim": return tr ? "Final sözleşmesini teslim et · +1200 jeton +5 elmas" : "Complete final contract · +1200 coins +5 diamonds";
+                case "cityFinalDone": return tr ? "Final sözleşmesi tamamlandı" : "Final contract complete";
+                case "modernCenterLocked": return tr ? "Modern Merkez · %100 tamamlanınca açılır" : "Modern Center · unlocks at 100%";
+                case "modernCenterSoon": return tr ? "Modern Merkez açıldı · yeni bölüm yakında" : "Modern Center unlocked · chapter coming soon";
+                case "cityCompleted": return tr ? "Eski Çarşı'nın Ustası! +2500 jeton +20 elmas" : "Master of Old Quarter! +2500 coins +20 diamonds";
                 case "defaultPlayer": return tr ? "Tamirci" : "Repairer";
                 case "cityNameLabel": return tr ? "Şehir adı" : "Town name";
                 case "nicknameLabel": return tr ? "Oyuncu adı" : "Player name";
@@ -2145,6 +2493,7 @@ namespace RepairTown
                 case "mastery": return tr ? "Ustalık" : "Mastery";
                 case "contract": return tr ? "Sözleşme" : "Contract";
                 case "chapterSoon": return tr ? "Sonraki bölüm yakında" : "Next chapter coming soon";
+                case "workerCoinTraining": return tr ? "Jetonla eğit" : "Train with coins";
                 case "missionPrefix": return tr ? "Hedef:" : "Goal:";
                 case "missionAppliances": return tr ? "3 ev aleti tamir et" : "Repair 3 appliances";
                 case "missionSecondWorker": return tr ? "2. ustayı al" : "Hire 2nd worker";

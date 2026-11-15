@@ -58,6 +58,25 @@ namespace RepairTown.EditorTools
             Debug.Log("Windows build ready: " + path);
         }
 
+        [MenuItem("Repair Town/Build Web Mobile Test")]
+        public static void BuildWebMobileTest()
+        {
+            EnsureScene();
+            EnsureCharacterController();
+            PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
+            string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/WebMobile"));
+            Directory.CreateDirectory(path);
+            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = BuildTarget.WebGL,
+                options = BuildOptions.None
+            });
+            if (report.summary.result != BuildResult.Succeeded) throw new Exception("Web mobile build failed: " + report.summary.result);
+            Debug.Log("Web mobile test ready: " + path);
+        }
+
         [MenuItem("Repair Town/Build Android Test APK")]
         public static void BuildAndroid()
         {
