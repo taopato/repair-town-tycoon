@@ -107,6 +107,7 @@ namespace RepairTown
         private Text noticeText;
         private Text objectiveText;
         private RectTransform objectiveProgressFill;
+        private Image cityProgressImage;
         private readonly Image[] renovationProgressImages = new Image[BuildingInvestment.PartCount];
         private readonly Image[] renovationBadgeImages = new Image[BuildingInvestment.PartCount];
         private readonly Image[] dailyGoalProgressImages = new Image[DailyMissions.Count];
@@ -132,6 +133,9 @@ namespace RepairTown
         private int draggedFingerId = -1;
         private float lastMouseX;
         private Font font;
+        private Font headlineFont;
+        private Font buttonFont;
+        private Font symbolFont;
         private float noticeUntil;
         private int completedJobs;
         private int repairEffectFrames;
@@ -284,7 +288,10 @@ namespace RepairTown
             investmentTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--investment-test") >= 0;
             smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || dailyTestMode || offlineTestMode || cityTestMode || investmentTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
             if (smokeMode) { Time.timeScale = 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
-            font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            symbolFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            font = Resources.Load<Font>("Fonts/RepairTownUI-Regular") ?? symbolFont;
+            buttonFont = Resources.Load<Font>("Fonts/RepairTownUI-Bold") ?? font;
+            headlineFont = Resources.Load<Font>("Fonts/RepairTownUI-ExtraBold") ?? buttonFont;
             soundSource = gameObject.AddComponent<AudioSource>();
             soundSource.playOnAwake = false;
             purchaseSound = CreateTone("purchase", 540f, 740f, 0.15f);
@@ -1613,7 +1620,7 @@ namespace RepairTown
             signNumber.transform.SetParent(shop.building.transform, false);
             signNumber.transform.position = c + new Vector3(0, 2.8f, 3.88f);
             TextMesh number = signNumber.GetComponent<TextMesh>();
-            number.font = font;
+            number.font = symbolFont;
             number.text = ShopSignText(shop.index);
             number.fontSize = 64;
             number.characterSize = 0.10f;
@@ -2702,9 +2709,10 @@ namespace RepairTown
                 RectTransform captionRect = caption.rectTransform;
                 captionRect.anchorMin = captionRect.anchorMax = captionRect.pivot = new Vector2(0.5f, 0.5f);
                 captionRect.anchoredPosition = new Vector2(0, -20);
-                captionRect.sizeDelta = new Vector2(185, 22);
-                caption.fontSize = 18;
-                caption.resizeTextMaxSize = 18;
+                captionRect.sizeDelta = new Vector2(185, 34);
+                caption.fontSize = 19;
+                caption.resizeTextMinSize = 16;
+                caption.resizeTextMaxSize = 19;
                 caption.color = Navy;
                 parent.GetComponent<Image>().color = i == 0 ? new Color(0.99f, 0.89f, 0.79f) : new Color(1f, 0.995f, 0.97f);
                 GameObject badge = new GameObject("Navigation icon badge", typeof(RectTransform), typeof(Image));
@@ -2898,18 +2906,69 @@ namespace RepairTown
             rect.sizeDelta = new Vector2(780f, 980f);
             Image image = card.GetComponent<Image>();
             image.sprite = RoundedUiSprite(); image.type = Image.Type.Sliced; image.color = Cream;
-            ModalLabel("cityTitle", new Vector2(0, 415), new Vector2(690, 60), 38, Navy, card.transform);
+            AddModalHeader(card.transform, new Vector2(0f, 415f), new Vector2(750f, 95f));
+            ModalLabel("cityTitle", new Vector2(0, 415), new Vector2(690, 60), 38, Color.white, card.transform);
             ModalLabel("cityProgress", new Vector2(0, 350), new Vector2(690, 65), 30, Navy, card.transform);
+            cityProgressImage = AddProgressTrack(card.transform, new Vector2(0f, 315f), new Vector2(640f, 10f), Teal);
             ModalLabel("cityRequirements", new Vector2(0, 255), new Vector2(690, 125), 22, Road, card.transform);
+            AddModalSection(card.transform, new Vector2(0f, 110f), new Vector2(670f, 146f));
             ModalLabel("cityStoreOne", new Vector2(0, 150), new Vector2(690, 50), 25, Navy, card.transform);
             MakeButton("cityStoreOneUpgrade", "", new Vector2(0, 95), new Vector2(620, 65), () => UpgradeResaleStore(0), false, Teal, false, card.transform);
+            StyleUpgradeRow("cityStoreOneUpgrade", 7, Teal);
+            AddModalSection(card.transform, new Vector2(0f, -25f), new Vector2(670f, 146f));
             ModalLabel("cityStoreTwo", new Vector2(0, 15), new Vector2(690, 50), 25, Navy, card.transform);
             MakeButton("cityStoreTwoUpgrade", "", new Vector2(0, -40), new Vector2(620, 65), () => UpgradeResaleStore(1), false, Coral, false, card.transform);
+            StyleUpgradeRow("cityStoreTwoUpgrade", 7, Coral);
+            AddModalSection(card.transform, new Vector2(0f, -160f), new Vector2(670f, 146f));
             ModalLabel("cityFinalHint", new Vector2(0, -125), new Vector2(690, 60), 23, Navy, card.transform);
             MakeButton("cityFinal", "", new Vector2(0, -190), new Vector2(620, 65), ClaimCityFinalContract, false, new Color(0.77f, 0.58f, 0.24f), false, card.transform);
+            StyleUpgradeRow("cityFinal", 3, new Color(0.77f, 0.58f, 0.24f));
             ModalLabel("nextCity", new Vector2(0, -270), new Vector2(690, 58), 23, Road, card.transform);
             MakeButton("cityClose", "", new Vector2(0, -375), new Vector2(620, 70), ToggleCityPanel, false, Navy, false, card.transform);
             cityPanel.SetActive(false);
+        }
+
+        private static void AddModalSection(Transform parent, Vector2 position, Vector2 size)
+        {
+            GameObject section = new GameObject("Modal section", typeof(RectTransform), typeof(Image));
+            section.transform.SetParent(parent, false);
+            RectTransform rect = section.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            Image image = section.GetComponent<Image>();
+            image.sprite = RoundedUiSprite();
+            image.type = Image.Type.Sliced;
+            image.color = new Color(1f, 0.995f, 0.97f);
+            image.raycastTarget = false;
+        }
+
+        private static Image AddProgressTrack(Transform parent, Vector2 position, Vector2 size, Color tint)
+        {
+            GameObject track = new GameObject("Progress track", typeof(RectTransform), typeof(Image));
+            track.transform.SetParent(parent, false);
+            RectTransform rect = track.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            Image background = track.GetComponent<Image>();
+            background.sprite = RoundedUiSprite();
+            background.type = Image.Type.Sliced;
+            background.color = new Color(0.78f, 0.83f, 0.80f);
+            background.raycastTarget = false;
+            GameObject fill = new GameObject("Progress fill", typeof(RectTransform), typeof(Image));
+            fill.transform.SetParent(track.transform, false);
+            RectTransform fillRect = fill.GetComponent<RectTransform>();
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = Vector2.one;
+            fillRect.offsetMin = fillRect.offsetMax = Vector2.zero;
+            Image image = fill.GetComponent<Image>();
+            image.sprite = RoundedUiSprite();
+            image.type = Image.Type.Filled;
+            image.fillMethod = Image.FillMethod.Horizontal;
+            image.color = tint;
+            image.raycastTarget = false;
+            return image;
         }
 
         private void BuildCityCelebrationPanel()
@@ -3052,11 +3111,11 @@ namespace RepairTown
             upgradeHeader.transform.SetParent(card.transform, false);
             RectTransform upgradeHeaderRect = upgradeHeader.GetComponent<RectTransform>();
             upgradeHeaderRect.anchorMin = upgradeHeaderRect.anchorMax = upgradeHeaderRect.pivot = new Vector2(0.5f, 0.5f);
-            upgradeHeaderRect.anchoredPosition = new Vector2(0f, 286f); upgradeHeaderRect.sizeDelta = new Vector2(824f, 105f);
+            upgradeHeaderRect.anchoredPosition = new Vector2(0f, 286f); upgradeHeaderRect.sizeDelta = new Vector2(740f, 105f);
             Image upgradeHeaderImage = upgradeHeader.GetComponent<Image>();
             upgradeHeaderImage.sprite = RoundedUiSprite(); upgradeHeaderImage.type = Image.Type.Sliced; upgradeHeaderImage.color = Navy;
             ModalLabel("upgradesTitle", new Vector2(-35, 289), new Vector2(640, 58), 37, Color.white, card.transform);
-            MakeButton("upgradesClose", "", new Vector2(360, 289), new Vector2(65, 57), ToggleUpgrades, false, Coral, false, card.transform);
+            MakeButton("upgradesClose", "", new Vector2(320, 289), new Vector2(65, 57), ToggleUpgrades, false, Coral, false, card.transform);
             ModalLabel("upgradeSummary", new Vector2(0, 210), new Vector2(730, 45), 24, Road, card.transform);
             MakeButton("station", "", new Vector2(0, 130), new Vector2(680, 82), AddStation, false, Coral, false, card.transform);
             MakeButton("speed", "", new Vector2(0, 30), new Vector2(680, 82), UpgradeSpeed, false, Teal, false, card.transform);
@@ -3166,19 +3225,21 @@ namespace RepairTown
             rect.sizeDelta = new Vector2(760f, 830f);
             Image background = card.GetComponent<Image>();
             background.sprite = RoundedUiSprite(); background.type = Image.Type.Sliced; background.color = Cream;
-            ModalLabel("profileTitle", new Vector2(0f, 340f), new Vector2(630f, 65f), 40, Navy, card.transform);
+            AddModalHeader(card.transform, new Vector2(0f, 340f), new Vector2(730f, 95f));
+            ModalLabel("profileTitle", new Vector2(0f, 340f), new Vector2(630f, 65f), 40, Color.white, card.transform);
             GameObject avatar = new GameObject("Profile monogram", typeof(RectTransform), typeof(Image));
             avatar.transform.SetParent(card.transform, false);
             RectTransform avatarRect = avatar.GetComponent<RectTransform>();
             avatarRect.anchorMin = avatarRect.anchorMax = avatarRect.pivot = new Vector2(0.5f, 0.5f);
             avatarRect.anchoredPosition = new Vector2(0f, 233f); avatarRect.sizeDelta = new Vector2(116f, 116f);
             Image avatarImage = avatar.GetComponent<Image>();
-            avatarImage.sprite = RoundedUiSprite(); avatarImage.type = Image.Type.Sliced; avatarImage.color = Teal;
+            avatarImage.sprite = MobileIconFactory.Circle(); avatarImage.color = Teal;
             ModalLabel("profileAvatar", new Vector2(0f, 233f), new Vector2(100f, 100f), 58, Color.white, card.transform);
             ModalLabel("profileName", new Vector2(0f, 142f), new Vector2(660f, 55f), 34, Navy, card.transform);
             ModalLabel("profileCity", new Vector2(0f, 92f), new Vector2(660f, 45f), 23, Road, card.transform);
             string[] statKeys = { "profileLevel", "profileRepairs", "profileEarnings", "profileTime" };
             Color[] tileColors = { Teal, Coral, new Color(0.50f, 0.48f, 0.72f), new Color(0.38f, 0.58f, 0.77f) };
+            int[] tileIcons = { 0, 4, 8, 5 };
             for (int i = 0; i < statKeys.Length; i++)
             {
                 GameObject tile = new GameObject("Profile stat " + statKeys[i], typeof(RectTransform), typeof(Image));
@@ -3188,12 +3249,37 @@ namespace RepairTown
                 tileRect.anchoredPosition = new Vector2(i % 2 == 0 ? -172f : 172f, i < 2 ? -16f : -160f);
                 tileRect.sizeDelta = new Vector2(314f, 124f);
                 Image tileImage = tile.GetComponent<Image>();
-                tileImage.sprite = RoundedUiSprite(); tileImage.type = Image.Type.Sliced; tileImage.color = tileColors[i];
-                ModalLabel(statKeys[i], tileRect.anchoredPosition, new Vector2(290f, 105f), 28, Color.white, card.transform);
+                tileImage.sprite = RoundedUiSprite(); tileImage.type = Image.Type.Sliced; tileImage.color = new Color(1f, 0.995f, 0.97f);
+                tileImage.raycastTarget = false;
+                ModalLabel(statKeys[i], tileRect.anchoredPosition + new Vector2(33f, 0f), new Vector2(224f, 105f), 25, Navy, card.transform);
+                AddProfileStatIcon(tile.transform, tileIcons[i], tileColors[i]);
             }
             ModalLabel("profileFootnote", new Vector2(0f, -258f), new Vector2(650f, 36f), 20, Road, card.transform);
-            MakeButton("profileClose", "", new Vector2(0f, -340f), new Vector2(570f, 72f), ToggleProfile, false, Navy, false, card.transform);
+            MakeButton("profileClose", "", new Vector2(0f, -340f), new Vector2(570f, 72f), ToggleProfile, false, Coral, false, card.transform);
             profilePanel.SetActive(false);
+        }
+
+        private static void AddProfileStatIcon(Transform parent, int kind, Color tint)
+        {
+            GameObject badge = new GameObject("Profile stat badge", typeof(RectTransform), typeof(Image));
+            badge.transform.SetParent(parent, false);
+            RectTransform rect = badge.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(-107f, 0f);
+            rect.sizeDelta = new Vector2(62f, 62f);
+            Image image = badge.GetComponent<Image>();
+            image.sprite = MobileIconFactory.Circle();
+            image.color = tint;
+            image.raycastTarget = false;
+            GameObject symbol = new GameObject("Profile stat icon", typeof(RectTransform), typeof(Image));
+            symbol.transform.SetParent(badge.transform, false);
+            RectTransform symbolRect = symbol.GetComponent<RectTransform>();
+            symbolRect.anchorMin = symbolRect.anchorMax = symbolRect.pivot = new Vector2(0.5f, 0.5f);
+            symbolRect.sizeDelta = new Vector2(39f, 39f);
+            Image symbolImage = symbol.GetComponent<Image>();
+            symbolImage.sprite = MobileIconFactory.Icon(kind);
+            symbolImage.color = Color.white;
+            symbolImage.raycastTarget = false;
         }
 
         private void BuildGoalsPanel()
@@ -3318,7 +3404,8 @@ namespace RepairTown
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
             rect.anchoredPosition = position; rect.sizeDelta = size;
             Text label = obj.GetComponent<Text>();
-            label.font = font; label.fontSize = fontSize; label.alignment = TextAnchor.MiddleCenter; label.color = color;
+            label.font = key == "celebrationStar" ? symbolFont : fontSize >= 32 ? headlineFont : font;
+            label.fontSize = fontSize; label.alignment = TextAnchor.MiddleCenter; label.color = color;
             label.resizeTextForBestFit = true; label.resizeTextMinSize = 18; label.resizeTextMaxSize = fontSize;
             labels[key] = label;
         }
@@ -3371,7 +3458,8 @@ namespace RepairTown
             rect.pivot = rightAnchor ? new Vector2(0, 1) : new Vector2(0, position.y < 0 ? 1 : 0);
             rect.anchoredPosition = position; rect.sizeDelta = size;
             Text label = obj.GetComponent<Text>();
-            label.font = font; label.fontSize = fontSize; label.alignment = alignment; label.color = color; label.text = value;
+            label.font = key == "coins" || key == "diamonds" || key == "selected" || key == "title" ? buttonFont : font;
+            label.fontSize = fontSize; label.alignment = alignment; label.color = color; label.text = value;
             label.resizeTextForBestFit = true; label.resizeTextMinSize = 18; label.resizeTextMaxSize = fontSize;
             labels[key] = label;
             return label;
@@ -3401,7 +3489,7 @@ namespace RepairTown
             textRect.anchorMin = Vector2.zero; textRect.anchorMax = Vector2.one;
             textRect.offsetMin = new Vector2(8, 3); textRect.offsetMax = new Vector2(-8, -3);
             Text text = textObj.GetComponent<Text>();
-            text.font = font; text.fontSize = 28; text.alignment = TextAnchor.MiddleCenter; text.color = Color.white; text.text = title;
+            text.font = buttonFont; text.fontSize = 28; text.alignment = TextAnchor.MiddleCenter; text.color = Color.white; text.text = title;
             text.resizeTextForBestFit = true; text.resizeTextMinSize = 19; text.resizeTextMaxSize = 28;
             labels[key] = text; buttons[key] = button;
             return button;
@@ -3451,6 +3539,7 @@ namespace RepairTown
             labels["title"].text = string.IsNullOrEmpty(save.cityName) ? T("title") : save.cityName;
             playerText.text = string.IsNullOrEmpty(save.nickname) ? T("defaultPlayer") : save.nickname;
             labels["settings"].text = UsePortraitLayout ? "☰" : T("settingsShort");
+            labels["settings"].font = UsePortraitLayout ? symbolFont : buttonFont;
             labels["language"].text = save.language == "tr" ? "TR / EN" : "EN / TR";
             labels["settingsTitle"].text = T("settingsTitle");
             labels["settingsHint"].text = T("settingsHint");
@@ -3461,6 +3550,7 @@ namespace RepairTown
             labels["cityMap"].text = T("cityShort") + " " + cityProgress.percent + "%";
             labels["cityTitle"].text = save.city.completionRewardClaimed ? T("oldQuarterBadge") : T("oldQuarter");
             labels["cityProgress"].text = T("cityProgress") + ": " + cityProgress.percent + "%  (" + cityProgress.completed + "/" + cityProgress.total + ")";
+            if (cityProgressImage != null) cityProgressImage.fillAmount = cityProgress.percent / 100f;
             int openWorkshops = (save.appliances.unlocked ? 1 : 0) + (save.phones.unlocked ? 1 : 0) + (save.computers.unlocked ? 1 : 0) + (save.bicycles.unlocked ? 1 : 0);
             int openResaleStores = (save.city.electronics.unlocked ? 1 : 0) + (save.city.furnishings.unlocked ? 1 : 0);
             labels["cityRequirements"].text = T("cityWorkshopCount") + " " + openWorkshops + "/4  •  " + T("cityStoreCount") + " " + openResaleStores + "/2\n" +
