@@ -1,4 +1,10 @@
-# Repair Town Tycoon — İlk geliştirme paketi
+# Repair Town Tycoon / Tamirci Mahallesi
+
+## Güncel oynanabilir Android testi (0.10.5)
+
+Android Studio SDK'sındaki ayrı Android 11 x86_64 AVD'de ARMv7 geliştirme APK'sı etkileşimli çalışıyor. Müşteriler geliyor, ustalar tamir ediyor, jeton kazanılıyor; ikinci istasyon, günlük hedefler, usta becerisi, altı bölümlü atölye yenilemesi ve Telefon Servisi dokunarak açıldı. Türkçe/İngilizce ve yerel kayıt emülatörde sınandı. Android sistem çubuğunun kapattığı alt menü ile yenileme düğmeleri düzeltildi. Test akışı ve sınırları [Android QA raporunda](docs/ANDROID-QA-REPORT.md), güncel görev durumu [STATUS.md](STATUS.md) içinde.
+
+Gerçek emülatör görüntüleri: [başlangıç](docs/screenshots/android-home-0.10.5.png), [kayıtlı yenileme](docs/screenshots/android-renovation-0.10.5.png), [açılmış Telefon Servisi](docs/screenshots/android-phone-0.10.5.png). Yerel test APK'sı `Artifacts/Android/RepairTown-0.10.5-armv7-emulator-dev.apk`; fiziksel ARM64 cihaz için ayrı `Artifacts/Android/RepairTown-0.10.5-arm64-preview.apk` üretildi. APK'lar büyük ikili dosya oldukları için Git'e eklenmez. Fiziksel cihaz ve iOS/TestFlight testi, gerçek ödüllü reklam ve satın alma entegrasyonu sürmektedir; mağaza yayınına hazır değildir.
 
 ## 0.8.0 görsel revizyonu
 
