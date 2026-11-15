@@ -8,6 +8,8 @@ namespace RepairTown
         public int level = 1;
         public int rewardedLevel = 1;
         public long[] invested = new long[6];
+        public long constructionStartedUtcTicks;
+        public long constructionEndsUtcTicks;
     }
 
     public enum RenovationPart { Floor, Lighting, Shelves, Workbenches, Equipment, Exterior }
@@ -20,6 +22,7 @@ namespace RepairTown
         public static readonly long[] Costs = { 80, 120, 160, 200, 220, 260 };
         public const long SmallContribution = 50;
         public const long LargeContribution = 500;
+        public const int BaseConstructionSeconds = 180;
 
         public static void Normalize(BuildingRenovationSave state)
         {
@@ -31,6 +34,9 @@ namespace RepairTown
             }
             state.level = Math.Max(1, Math.Min(MaxLevel, state.level));
             state.rewardedLevel = Math.Max(1, Math.Min(state.level, state.rewardedLevel));
+            state.constructionStartedUtcTicks = Math.Max(0, state.constructionStartedUtcTicks);
+            state.constructionEndsUtcTicks = Math.Max(0, state.constructionEndsUtcTicks);
+            if (state.level >= MaxLevel) state.constructionEndsUtcTicks = 0;
             for (int i = 0; i < PartCount; i++) state.invested[i] = Math.Max(0, Math.Min(Costs[i], state.invested[i]));
             if (state.level == MaxLevel)
                 for (int i = 0; i < PartCount; i++) state.invested[i] = Costs[i];
@@ -73,15 +79,53 @@ namespace RepairTown
             if (charged <= 0) return false;
             save.coins -= charged;
             state.invested[index] += charged;
-            if (TotalInvested(state) == TotalCost)
+            if (TotalInvested(state) == TotalCost && state.constructionEndsUtcTicks == 0)
+                StartConstruction(state, save.appliances.workers, DateTime.UtcNow);
+            return true;
+        }
+
+        public static int ConstructionSeconds(int workers)
+        {
+            return (int)Math.Ceiling(BaseConstructionSeconds / (1d + 0.35d * (Math.Max(1, Math.Min(5, workers)) - 1)));
+        }
+
+        public static void StartConstruction(BuildingRenovationSave state, int workers, DateTime now)
+        {
+            if (state.level >= MaxLevel || TotalInvested(state) != TotalCost || state.constructionEndsUtcTicks > 0) return;
+            state.constructionStartedUtcTicks = now.Ticks;
+            state.constructionEndsUtcTicks = now.AddSeconds(ConstructionSeconds(workers)).Ticks;
+        }
+
+        public static bool IsBuilding(BuildingRenovationSave state)
+        {
+            return state.level < MaxLevel && state.constructionEndsUtcTicks > 0;
+        }
+
+        public static int RemainingSeconds(BuildingRenovationSave state, DateTime now)
+        {
+            if (!IsBuilding(state)) return 0;
+            return Math.Max(0, (int)Math.Ceiling((state.constructionEndsUtcTicks - now.Ticks) / (double)TimeSpan.TicksPerSecond));
+        }
+
+        public static void AccelerateForHire(BuildingRenovationSave state, int oldWorkers, int newWorkers, DateTime now)
+        {
+            if (!IsBuilding(state) || newWorkers <= oldWorkers) return;
+            double remaining = Math.Max(0d, (state.constructionEndsUtcTicks - now.Ticks) / (double)TimeSpan.TicksPerSecond);
+            double oldRate = 1d + 0.35d * (Math.Max(1, oldWorkers) - 1);
+            double newRate = 1d + 0.35d * (Math.Min(5, newWorkers) - 1);
+            state.constructionEndsUtcTicks = now.AddSeconds(remaining * oldRate / newRate).Ticks;
+        }
+
+        public static bool TryFinish(GameSave save, DateTime now)
+        {
+            BuildingRenovationSave state = save.applianceRenovation;
+            if (!IsBuilding(state) || now.Ticks < state.constructionEndsUtcTicks) return false;
+            state.constructionEndsUtcTicks = 0;
+            state.level = MaxLevel;
+            if (state.rewardedLevel < state.level)
             {
-                state.level = MaxLevel;
-                if (state.rewardedLevel < state.level)
-                {
-                    state.rewardedLevel = state.level;
-                    save.diamonds = Math.Min(1000000, save.diamonds + 2);
-                }
-                levelCompleted = true;
+                state.rewardedLevel = state.level;
+                save.diamonds = Math.Min(1000000, save.diamonds + 2);
             }
             return true;
         }
