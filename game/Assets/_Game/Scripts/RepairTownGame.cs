@@ -72,6 +72,7 @@ namespace RepairTown
         private static readonly Color Navy = new Color(0.10f, 0.18f, 0.25f);
         private static Material prototypeMaterial;
         private static Sprite roundedUiSprite;
+        private static int lastCustomerCharacterIndex = -1;
         private static readonly Dictionary<Color32, Material> materialCache = new Dictionary<Color32, Material>();
 
         private GameSave save;
@@ -1215,7 +1216,9 @@ namespace RepairTown
                 lightObject.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
             }
             RenderSettings.ambientLight = new Color(0.77f, 0.81f, 0.84f);
-            Cube("Ground", new Vector3(16.5f, -0.22f, 0), new Vector3(88, 0.4f, 24), new Color(0.84f, 0.85f, 0.74f));
+            Cube("Ground", new Vector3(16.5f, -0.22f, 23f), new Vector3(88, 0.4f, 70f), new Color(0.84f, 0.85f, 0.74f));
+            Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 17f), new Vector3(88f, 0.03f, 16f), new Color(0.68f, 0.79f, 0.58f));
+            Cube("Park walking path", new Vector3(16.5f, 0.027f, 15.3f), new Vector3(88f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f));
             Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(88, 0.07f, 3.3f), Road);
             for (int i = -3; i <= 15; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream);
             Cube("Walkway", new Vector3(16.5f, 0.02f, -4.7f), new Vector3(87, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f));
@@ -1515,7 +1518,8 @@ namespace RepairTown
             Cylinder("Paint tin lid", c + new Vector3(2.1f, 0.74f, 2.6f), new Vector3(0.4f, 0.025f, 0.4f), Cream, lot);
             shop.lockedCover.SetActive(!shop.state.unlocked);
             shop.building.SetActive(shop.state.unlocked);
-            for (int i = 0; i < shop.baseQueueLimit + MaxQueueLevel * 2; i++) shop.queuePoints.Add(c + new Vector3(-3.65f + i * 0.92f, 0.15f, -3.15f));
+            for (int i = 0; i < shop.baseQueueLimit + MaxQueueLevel * 2; i++)
+                shop.queuePoints.Add(c + new Vector3(-3.65f + (i % 5) * 1.35f, 0.15f, -3.15f - (i / 5) * 1.15f));
             for (int i = 0; i < MaxStations; i++)
             {
                 Station station = new Station { position = c + new Vector3(-2.7f + i * 2.7f, 0f, 1.45f) };
@@ -3176,7 +3180,14 @@ namespace RepairTown
             if (parent != null) root.transform.SetParent(parent);
             root.transform.position = position;
             string[] characters = name == "Repair worker" ? MiniWorkerNames : MiniCharacterNames;
-            string modelName = characters[UnityEngine.Random.Range(0, characters.Length)];
+            int characterIndex = UnityEngine.Random.Range(0, characters.Length);
+            if (name == "Customer")
+            {
+                if (lastCustomerCharacterIndex >= 0)
+                    characterIndex = (lastCustomerCharacterIndex < 6 ? 6 : 0) + UnityEngine.Random.Range(0, 6);
+                lastCustomerCharacterIndex = characterIndex;
+            }
+            string modelName = characters[characterIndex];
             GameObject prefab = Resources.Load<GameObject>("MiniCharacters/" + modelName);
             RuntimeAnimatorController controller = Resources.Load<RuntimeAnimatorController>("MiniCharacters/Worker");
             if (prefab != null && controller != null)

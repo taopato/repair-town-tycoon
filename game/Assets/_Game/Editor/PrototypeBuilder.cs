@@ -80,19 +80,19 @@ namespace RepairTown.EditorTools
         [MenuItem("Repair Town/Build Android Test APK")]
         public static void BuildAndroid()
         {
-            BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-0.10.1-arm64-dev.apk");
+            BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-0.10.2-arm64-dev.apk");
         }
 
         [MenuItem("Repair Town/Build Android Shareable Preview APK")]
         public static void BuildAndroidPreview()
         {
-            BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-0.10.1-arm64-preview.apk", false);
+            BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-0.10.2-arm64-preview.apk", false);
         }
 
         [MenuItem("Repair Town/Build Android ARMv7 Emulator APK")]
         public static void BuildAndroidArmv7Emulator()
         {
-            BuildAndroidForArchitecture(AndroidArchitecture.ARMv7, "RepairTown-0.10.1-armv7-emulator-dev.apk");
+            BuildAndroidForArchitecture(AndroidArchitecture.ARMv7, "RepairTown-0.10.2-armv7-emulator-dev.apk");
         }
 
         private static void BuildAndroidForArchitecture(AndroidArchitecture architecture, string fileName, bool development = true)
@@ -106,8 +106,8 @@ namespace RepairTown.EditorTools
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.taopato.repairtown.prototype");
-            PlayerSettings.bundleVersion = "0.10.1";
-            PlayerSettings.Android.bundleVersionCode = 18;
+            PlayerSettings.bundleVersion = "0.10.2";
+            PlayerSettings.Android.bundleVersionCode = 19;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = architecture;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, true);
