@@ -2561,9 +2561,14 @@ namespace RepairTown
             SetUiRect(objectiveText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(23, -72), new Vector2(463, 42));
             objectiveText.alignment = TextAnchor.MiddleLeft;
             SetUiRect(noticeText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(15, -125), new Vector2(580, 48));
-            SetBottomStatus(statusPill.GetComponent<RectTransform>(), 12, -24, 88, 100);
-            SetBottomStatus(labels["selected"].rectTransform, 27, -365, 145, 32);
-            SetBottomStatus(labels["stats"].rectTransform, 27, -365, 110, 31);
+            // Some Android system navigation bars overlay the Unity surface without
+            // appearing in Screen.safeArea. Keep every bottom action above that bar.
+            float bottomInset = Application.platform == RuntimePlatform.Android
+                ? Mathf.Max(Screen.safeArea.yMin / scaler.scaleFactor, 120f)
+                : Screen.safeArea.yMin / scaler.scaleFactor;
+            SetBottomStatus(statusPill.GetComponent<RectTransform>(), 12, -24, 88 + bottomInset, 100);
+            SetBottomStatus(labels["selected"].rectTransform, 27, -365, 145 + bottomInset, 32);
+            SetBottomStatus(labels["stats"].rectTransform, 27, -365, 110 + bottomInset, 31);
             for (int i = 0; i < 4; i++)
             {
                 string key = new[] { "mobileMap", "mobileGoals", "mobileWorkers", "mobileRewards" }[i];
@@ -2571,11 +2576,12 @@ namespace RepairTown
                 nav.anchorMin = new Vector2(i * 0.25f, 0f);
                 nav.anchorMax = new Vector2((i + 1) * 0.25f, 0f);
                 nav.pivot = Vector2.zero;
-                nav.anchoredPosition = new Vector2(8f, 12f);
+                nav.anchoredPosition = new Vector2(8f, 12f + bottomInset);
                 nav.sizeDelta = new Vector2(-16f, 64f);
             }
-            SetUiRect(buttons["mobileInvest"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-157, 100), new Vector2(145, 58));
-            SetUiRect(buttons["mobileManage"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-12, 100), new Vector2(137, 58));
+            SetUiRect(buttons["mobileInvest"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-157, 100 + bottomInset), new Vector2(145, 58));
+            SetUiRect(buttons["mobileManage"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-12, 100 + bottomInset), new Vector2(137, 58));
+            investmentPanel.transform.GetChild(0).GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 12f + bottomInset);
             RectTransform upgradesCard = upgradesPanel.transform.GetChild(0).GetComponent<RectTransform>();
             upgradesCard.sizeDelta = new Vector2(770, 525);
             foreach (string key in new[] { "station", "speed", "queue", "phone" })
