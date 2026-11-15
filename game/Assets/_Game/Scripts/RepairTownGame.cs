@@ -880,7 +880,7 @@ namespace RepairTown
                 pixels.Apply();
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots"));
                 Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, renderSettingsMode ? "unity-settings-0.10.6.png" : renderUpgradesMode ? "unity-upgrades-0.10.6.png" : renderRenovationMode ? "unity-renovation-0.10.6.png" : renderPortraitMode ? "unity-portrait-0.10.8.png" : renderGoalsMode ? "unity-goals-0.10.4.png" : renderProfileMode ? "unity-profile-0.10.3.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
+                string path = Path.Combine(folder, renderSettingsMode ? "unity-settings-0.10.6.png" : renderUpgradesMode ? "unity-upgrades-0.10.9.png" : renderRenovationMode ? "unity-renovation-0.10.6.png" : renderPortraitMode ? "unity-portrait-0.10.8.png" : renderGoalsMode ? "unity-goals-0.10.4.png" : renderProfileMode ? "unity-profile-0.10.3.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
                 Debug.Log("PASS Unity render test: " + path);
                 passed = true;
@@ -2897,8 +2897,47 @@ namespace RepairTown
             MakeButton("speed", "", new Vector2(0, 30), new Vector2(680, 82), UpgradeSpeed, false, Teal, false, card.transform);
             MakeButton("queue", "", new Vector2(0, -70), new Vector2(680, 82), UpgradeQueue, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
             MakeButton("phone", "", new Vector2(0, -170), new Vector2(680, 82), UnlockNextShop, false, new Color(0.77f, 0.59f, 0.27f), false, card.transform);
+            StyleUpgradeRow("station", 4, Coral);
+            StyleUpgradeRow("speed", 5, Teal);
+            StyleUpgradeRow("queue", 6, new Color(0.38f, 0.58f, 0.77f));
+            StyleUpgradeRow("phone", 7, new Color(0.77f, 0.59f, 0.27f));
             ModalLabel("upgradeHint", new Vector2(0, -270), new Vector2(760, 58), 22, Road, card.transform);
             upgradesPanel.SetActive(false);
+        }
+
+        private void StyleUpgradeRow(string key, int iconKind, Color accent)
+        {
+            Button row = buttons[key];
+            row.GetComponent<Image>().color = new Color(0.995f, 0.99f, 0.955f);
+            Text caption = labels[key];
+            caption.color = Navy;
+            caption.alignment = TextAnchor.MiddleLeft;
+            caption.fontSize = 26;
+            caption.resizeTextMaxSize = 26;
+            RectTransform captionRect = caption.rectTransform;
+            captionRect.offsetMin = new Vector2(105f, 5f);
+            captionRect.offsetMax = new Vector2(-18f, -5f);
+
+            GameObject badge = new GameObject("Upgrade icon badge", typeof(RectTransform), typeof(Image));
+            badge.transform.SetParent(row.transform, false);
+            RectTransform badgeRect = badge.GetComponent<RectTransform>();
+            badgeRect.anchorMin = badgeRect.anchorMax = badgeRect.pivot = new Vector2(0f, 0.5f);
+            badgeRect.anchoredPosition = new Vector2(20f, 0f);
+            badgeRect.sizeDelta = new Vector2(62f, 62f);
+            Image badgeImage = badge.GetComponent<Image>();
+            badgeImage.sprite = MobileIconFactory.Circle();
+            badgeImage.color = accent;
+            badgeImage.raycastTarget = false;
+
+            GameObject symbol = new GameObject("Upgrade icon", typeof(RectTransform), typeof(Image));
+            symbol.transform.SetParent(badge.transform, false);
+            RectTransform symbolRect = symbol.GetComponent<RectTransform>();
+            symbolRect.anchorMin = symbolRect.anchorMax = symbolRect.pivot = new Vector2(0.5f, 0.5f);
+            symbolRect.sizeDelta = new Vector2(39f, 39f);
+            Image symbolImage = symbol.GetComponent<Image>();
+            symbolImage.sprite = MobileIconFactory.Icon(iconKind);
+            symbolImage.color = Color.white;
+            symbolImage.raycastTarget = false;
         }
 
         private void BuildSettingsPanel()
