@@ -203,6 +203,7 @@ namespace RepairTown
             public int lostCustomers;
             public float lastQueueNotice;
             public GameObject waitingShelter;
+            public GameObject[] helperWorkers;
             public GameObject[] masteryDetails;
         }
 
@@ -609,9 +610,9 @@ namespace RepairTown
                 bool ui = save.applianceRenovation.invested[2] == 50 && save.coins == 200 && shops[0].building.GetComponent<RenovationVisualController>() != null;
                 save.diamonds = 20;
                 buttons["workerHire"].onClick.Invoke();
-                bool hire = save.appliances.workers == 2 && save.diamonds == 18;
+                bool hire = save.appliances.workers == 2 && save.diamonds == 18 && shops[0].helperWorkers[0].activeSelf;
                 for (int worker = 0; worker < 4; worker++) buttons["workerHire"].onClick.Invoke();
-                hire &= save.appliances.workers == MaxWorkers && save.diamonds == 6 && !buttons["workerHire"].interactable;
+                hire &= save.appliances.workers == MaxWorkers && save.diamonds == 6 && !buttons["workerHire"].interactable && shops[0].helperWorkers[1].activeSelf;
                 bool worldTap = true;
                 if (UsePortraitLayout)
                 {
@@ -753,8 +754,15 @@ namespace RepairTown
             long repeated = CalculateOfflineReward(sample, now);
             sample.lastSavedUtcTicks = now.AddMinutes(10).Ticks;
             long clockBackwards = CalculateOfflineReward(sample, now);
-            bool passed = firstHour == 135 && capped == 270 && repeated == 0 && clockBackwards == 0;
-            Debug.Log((passed ? "PASS" : "FAIL") + " Unity offline test: hour=" + firstHour + ", capped=" + capped + ", replay=" + repeated + ", clockBackwards=" + clockBackwards);
+            sample.lastSavedUtcTicks = now.AddHours(-1).Ticks;
+            sample.appliances.stations = 3;
+            sample.appliances.workers = 1;
+            long oneWorker = CalculateOfflineReward(sample, now);
+            sample.appliances.workers = 3;
+            long threeWorkers = CalculateOfflineReward(sample, now);
+            bool staffBound = oneWorker == firstHour && threeWorkers > oneWorker;
+            bool passed = firstHour == 135 && capped == 270 && repeated == 0 && clockBackwards == 0 && staffBound;
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity offline test: hour=" + firstHour + ", capped=" + capped + ", replay=" + repeated + ", clockBackwards=" + clockBackwards + ", staffBound=" + staffBound);
             Application.Quit(passed ? 0 : 1);
         }
 
@@ -771,7 +779,9 @@ namespace RepairTown
             {
                 ShopSave state = states[i];
                 if (state == null || !state.unlocked) continue;
-                double workPerSecond = Math.Min(1d / arrival[i], state.stations * (1d + state.speedLevel * 0.2d) / repair[i]);
+                int staffedStations = Math.Min(state.stations, state.workers);
+                int helpers = Math.Max(0, state.workers - state.stations);
+                double workPerSecond = Math.Min(1d / arrival[i], staffedStations * (1d + state.speedLevel * 0.2d + helpers * 0.08d) / repair[i]);
                 perSecond += workPerSecond * (rewards[i] + (long)state.masteryLevel * (i + 1) * 3);
             }
             return (long)Math.Floor(seconds * perSecond * 0.03d);
@@ -1323,7 +1333,7 @@ namespace RepairTown
                 gameCamera.orthographicSize = UsePortraitLayout ? 9.6f : 8.7f;
                 gameCamera.backgroundColor = new Color(0.73f, 0.85f, 0.85f);
                 cameraObject.transform.position = UsePortraitLayout ? new Vector3(-9f, 17f, -17f) : new Vector3(-16.5f, 22f, -19f);
-                cameraObject.transform.LookAt(new Vector3(-5.5f, 0f, 1.7f));
+                cameraObject.transform.LookAt(new Vector3(-5.5f, 0f, UsePortraitLayout ? 0f : 1.7f));
             }
             else gameCamera = Camera.main;
             if (FindAnyObjectByType<Light>() == null)
@@ -1661,7 +1671,24 @@ namespace RepairTown
                 shop.stations.Add(station);
                 CreateStation(shop, station, i);
             }
+            shop.helperWorkers = new GameObject[MaxWorkers - MaxStations];
+            for (int helper = 0; helper < shop.helperWorkers.Length; helper++)
+            {
+                Vector3 spot = c + new Vector3(helper == 0 ? 3.5f : -3.5f, 0.08f, -0.9f);
+                GameObject assistant = CreatePerson("Workshop assistant", spot, shop.color, shop.building.transform, out _, out _, out _, out _);
+                assistant.transform.rotation = Quaternion.Euler(0f, helper == 0 ? 225f : 135f, 0f);
+                shop.helperWorkers[helper] = assistant;
+            }
+            RefreshHelperWorkers(shop);
             BuildMasteryDetails(shop);
+        }
+
+        private static void RefreshHelperWorkers(ShopRuntime shop)
+        {
+            if (shop.helperWorkers == null) return;
+            int unassigned = Mathf.Max(0, shop.state.workers - shop.state.stations);
+            for (int helper = 0; helper < shop.helperWorkers.Length; helper++)
+                shop.helperWorkers[helper].SetActive(helper < unassigned);
         }
 
         private void BuildMasteryDetails(ShopRuntime shop)
@@ -2033,6 +2060,7 @@ namespace RepairTown
             PlaySound(purchaseSound);
             shop.building.transform.Find(shop.titleKey + " station " + shop.state.stations).gameObject.SetActive(true);
             shop.stations[shop.state.stations - 1].workerBody.SetActive(shop.state.workers >= shop.state.stations);
+            RefreshHelperWorkers(shop);
             CheckMissions();
             Save(); RefreshAll();
         }
@@ -2078,6 +2106,7 @@ namespace RepairTown
             shop.state.workers++;
             if (shop.state.workers <= shop.state.stations)
                 shop.stations[shop.state.workers - 1].workerBody.SetActive(true);
+            RefreshHelperWorkers(shop);
             if (shop.index == 0)
                 BuildingInvestment.AccelerateForHire(save.applianceRenovation, previous, shop.state.workers, DateTime.UtcNow);
             PlaySound(purchaseSound);
