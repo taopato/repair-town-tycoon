@@ -4,7 +4,7 @@ namespace RepairTown
 {
     internal static class MobileIconFactory
     {
-        private static readonly Sprite[] Icons = new Sprite[8];
+        private static readonly Sprite[] Icons = new Sprite[10];
         private static Sprite circle;
 
         public static Sprite Icon(int kind)
@@ -69,11 +69,28 @@ namespace RepairTown
                         ink = Mathf.Max(ink, Ellipse(p, 32, 25, 8, 8));
                         ink = Mathf.Max(ink, Ellipse(p, 46, 23, 8, 8));
                     }
-                    else // next workshop
+                    else if (kind == 7) // next workshop
                     {
                         ink = Mathf.Max(ink, Rect(p, 23, 13, 41, 51, 2.7f));
                         ink = Mathf.Max(ink, Stroke(p, new Vector2(28, 42), new Vector2(36, 42), 1.8f));
                         ink = Mathf.Max(ink, Disc(p, 32, 19, 2.4f));
+                    }
+                    else if (kind == 8) // coin
+                    {
+                        ink = Mathf.Max(ink, Ring(p, 32, 32, 20, 3.5f));
+                        ink = Mathf.Max(ink, Ring(p, 32, 32, 14, 1.6f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(32, 17), new Vector2(32, 47), 2.3f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(23, 39), new Vector2(40, 39), 2.3f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(24, 25), new Vector2(39, 25), 2.3f));
+                    }
+                    else // diamond
+                    {
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(12, 39), new Vector2(22, 49), 2.5f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(22, 49), new Vector2(42, 49), 2.5f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(42, 49), new Vector2(52, 39), 2.5f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(12, 39), new Vector2(32, 14), 2.5f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(32, 14), new Vector2(52, 39), 2.5f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(12, 39), new Vector2(52, 39), 2.1f));
                     }
                     texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(ink)));
                 }

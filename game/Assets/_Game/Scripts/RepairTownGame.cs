@@ -106,6 +106,7 @@ namespace RepairTown
         private InputField nicknameInput;
         private Text noticeText;
         private Text objectiveText;
+        private RectTransform objectiveProgressFill;
         private GameObject settingsPanel;
         private GameObject profilePanel;
         private GameObject goalsPanel;
@@ -205,6 +206,7 @@ namespace RepairTown
             public GameObject waitingShelter;
             public GameObject[] helperWorkers;
             public GameObject[] masteryDetails;
+            public GameObject[] futureStationMarkers;
         }
 
         private sealed class Station
@@ -858,6 +860,22 @@ namespace RepairTown
             return T("missionPrefix") + " " + goal + "  " + progress + "  +" + MissionRewards[save.mission];
         }
 
+        private float MissionProgressFraction()
+        {
+            switch (save.mission)
+            {
+                case 0: return Mathf.Clamp01(save.applianceJobs / 3f);
+                case 1: return Mathf.Clamp01(save.appliances.stations / 2f);
+                case 2: return save.phones.unlocked ? 1f : 0f;
+                case 3: return Mathf.Clamp01(save.phoneJobs / 5f);
+                case 4: return Mathf.Clamp01(save.phones.stations / 2f);
+                case 5: return save.computers.unlocked ? 1f : 0f;
+                case 6: return Mathf.Clamp01(save.computerJobs / 5f);
+                default:
+                    return Mathf.Clamp01((TotalSavedJobs() - save.contractStartJobs) / (float)ContractGoal(save.contractTier));
+            }
+        }
+
         private IEnumerator RenderTest()
         {
             yield return new WaitForSecondsRealtime(30f);
@@ -880,7 +898,7 @@ namespace RepairTown
                 pixels.Apply();
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots"));
                 Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, renderSettingsMode ? "unity-settings-0.10.6.png" : renderUpgradesMode ? "unity-upgrades-0.10.9.png" : renderRenovationMode ? "unity-renovation-0.10.6.png" : renderPortraitMode ? "unity-portrait-0.10.8.png" : renderGoalsMode ? "unity-goals-0.10.4.png" : renderProfileMode ? "unity-profile-0.10.3.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
+                string path = Path.Combine(folder, renderSettingsMode ? "unity-settings-0.10.6.png" : renderUpgradesMode ? "unity-upgrades-0.10.9.png" : renderRenovationMode ? "unity-renovation-0.10.6.png" : renderPortraitMode ? "unity-portrait-0.11.0.png" : renderGoalsMode ? "unity-goals-0.10.4.png" : renderProfileMode ? "unity-profile-0.10.3.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
                 Debug.Log("PASS Unity render test: " + path);
                 passed = true;
@@ -1348,7 +1366,7 @@ namespace RepairTown
             }
             RenderSettings.ambientLight = new Color(0.68f, 0.73f, 0.78f);
             Cube("Ground", new Vector3(16.5f, -0.22f, 23f), new Vector3(88, 0.4f, 70f), new Color(0.84f, 0.85f, 0.74f));
-            Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 17f), new Vector3(88f, 0.03f, 16f), new Color(0.68f, 0.79f, 0.58f));
+            Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 17f), new Vector3(88f, 0.03f, 16f), new Color(0.52f, 0.68f, 0.49f));
             Cube("Park walking path", new Vector3(16.5f, 0.027f, 15.3f), new Vector3(88f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f));
             Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(88, 0.07f, 3.3f), Road);
             for (int i = -3; i <= 15; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream);
@@ -1375,8 +1393,10 @@ namespace RepairTown
                 Vector3 p = new Vector3(i * 5.5f, 0.1f, 9f);
                 Cylinder("Clay planter", p, new Vector3(0.55f, 0.25f, 0.55f), new Color(0.70f, 0.41f, 0.29f));
                 Cylinder("Tree trunk", p + new Vector3(0, 0.86f, 0), new Vector3(0.12f, 0.55f, 0.12f), new Color(0.43f, 0.30f, 0.22f));
-                Sphere("Tree crown", p + new Vector3(0, 1.55f, 0), new Vector3(1.15f, 0.85f, 1.1f), new Color(0.30f, 0.63f, 0.43f));
-                Sphere("Tree crown left", p + new Vector3(-0.28f, 1.43f, -0.13f), new Vector3(0.75f, 0.72f, 0.75f), new Color(0.37f, 0.71f, 0.47f));
+                Sphere("Tree crown", p + new Vector3(0, 1.73f, 0), new Vector3(1.06f, 0.70f, 0.96f), new Color(0.23f, 0.53f, 0.36f));
+                Sphere("Tree canopy left", p + new Vector3(-0.58f, 1.45f, -0.11f), new Vector3(0.65f, 0.59f, 0.69f), new Color(0.33f, 0.66f, 0.43f));
+                Sphere("Tree canopy right", p + new Vector3(0.52f, 1.54f, -0.16f), new Vector3(0.64f, 0.59f, 0.68f), new Color(0.27f, 0.60f, 0.38f));
+                Sphere("Tree canopy top", p + new Vector3(-0.06f, 2.16f, -0.04f), new Vector3(0.72f, 0.49f, 0.68f), new Color(0.36f, 0.70f, 0.47f));
                 Vector3 garden = p + new Vector3(2.45f, 0f, 2.2f);
                 Sphere("Flower bed foliage", garden + new Vector3(0, 0.20f, 0), new Vector3(0.78f, 0.35f, 0.60f), new Color(0.24f, 0.55f, 0.39f));
                 for (int flower = 0; flower < 5; flower++)
@@ -1502,7 +1522,7 @@ namespace RepairTown
             Color wall = Color.Lerp(shop.color, Cream, 0.48f);
             Color trim = Color.Lerp(shop.color, Color.white, 0.22f);
             SoftCube("Raised foundation", c + new Vector3(0, 0.01f, 0.9f), new Vector3(9.5f, 0.26f, 7.3f), new Color(0.72f, 0.67f, 0.59f), shop.building.transform);
-            Cube("Floor", c + new Vector3(0, 0.15f, 0.9f), new Vector3(9.2f, 0.08f, 7f), new Color(0.94f, 0.89f, 0.78f), shop.building.transform);
+            Cube("Floor", c + new Vector3(0, 0.15f, 0.9f), new Vector3(9.2f, 0.08f, 7f), new Color(0.69f, 0.76f, 0.72f), shop.building.transform);
             bool modularBackWall = shop.index == 0 && Resources.Load<GameObject>("KenneyBuilding/wall-window-wide-square-detailed") != null;
             if (modularBackWall)
             {
@@ -1552,8 +1572,11 @@ namespace RepairTown
             {
                 float x = -4.4f + panel * 0.8f;
                 Color canopyColor = panel % 2 == 0 ? Color.Lerp(shop.color, Cream, 0.15f) : Cream;
-                SoftCube("Striped awning panel", c + new Vector3(x, 3.46f, 4.24f), new Vector3(0.79f, 0.10f, 0.76f), canopyColor, shop.building.transform);
-                Sphere("Awning scallop", c + new Vector3(x, 3.29f, 3.84f), new Vector3(0.39f, 0.13f, 0.17f), canopyColor, shop.building.transform);
+                GameObject awning = new GameObject("Curved striped awning panel", typeof(MeshFilter), typeof(MeshRenderer));
+                awning.transform.SetParent(shop.building.transform);
+                awning.transform.position = c + new Vector3(x, 3.43f, 4.24f);
+                awning.GetComponent<MeshFilter>().sharedMesh = StylizedGeometry.CurvedAwningPanel();
+                awning.GetComponent<MeshRenderer>().sharedMaterial = MaterialFor(canopyColor);
             }
             if (shop.index == 3)
             {
@@ -1563,10 +1586,8 @@ namespace RepairTown
             }
             Cube("Back plinth", c + new Vector3(0, 0.34f, 4.15f), new Vector3(8.9f, 0.35f, 0.1f), trim, shop.building.transform);
             Cube("Back wall accent", c + new Vector3(0, 2.55f, 4.17f), new Vector3(9.2f, 0.12f, 0.08f), Cream, shop.building.transform);
-            for (int tile = 0; tile < 10; tile++)
-                Cube("Floor plank", c + new Vector3(-4.05f + tile * 0.9f, 0.205f, 0.85f), new Vector3(0.015f, 0.01f, 6.7f), new Color(0.77f, 0.72f, 0.64f), shop.building.transform);
-            for (int tile = 0; tile < 7; tile++)
-                Cube("Floor cross joint", c + new Vector3(0, 0.206f, -2.1f + tile * 0.95f), new Vector3(8.8f, 0.009f, 0.014f), new Color(0.82f, 0.77f, 0.68f), shop.building.transform);
+            Cylinder("Warm service area inset", c + new Vector3(0, 0.199f, 1.12f), new Vector3(3.90f, 0.006f, 2.22f), new Color(0.84f, 0.81f, 0.70f), shop.building.transform);
+            SoftCube("Entrance welcome mat", c + new Vector3(0, 0.206f, -2.02f), new Vector3(2.35f, 0.022f, 0.68f), Color.Lerp(shop.color, Navy, 0.54f), shop.building.transform);
             for (int window = 0; window < (modularBackWall || shop.index == 3 ? 0 : 2); window++)
             {
                 float x = window == 0 ? -2.8f : 2.8f;
@@ -1688,6 +1709,18 @@ namespace RepairTown
                 Station station = new Station { position = c + new Vector3(-2.7f + i * 2.7f, 0f, 1.45f) };
                 shop.stations.Add(station);
                 CreateStation(shop, station, i);
+            }
+            shop.futureStationMarkers = new GameObject[MaxStations - 1];
+            for (int i = 1; i < MaxStations; i++)
+            {
+                Vector3 p = shop.stations[i].position;
+                GameObject marker = new GameObject("Future repair station " + (i + 1));
+                marker.transform.SetParent(shop.building.transform);
+                Cylinder("Station marker rim", p + new Vector3(0, 0.223f, 0), new Vector3(0.89f, 0.012f, 0.64f), Color.Lerp(shop.color, Cream, 0.35f), marker.transform);
+                Cylinder("Station marker center", p + new Vector3(0, 0.238f, 0), new Vector3(0.77f, 0.012f, 0.52f), new Color(0.96f, 0.91f, 0.79f), marker.transform);
+                PlaceSizedModel("KenneyFurniture/cardboardBoxClosed", "Future station parts", p + new Vector3(0.32f, 0.42f, 0.16f), new Vector3(0.42f, 0.34f, 0.38f), 18f, marker.transform);
+                shop.futureStationMarkers[i - 1] = marker;
+                marker.SetActive(i >= shop.state.stations);
             }
             shop.helperWorkers = new GameObject[MaxWorkers - MaxStations];
             for (int helper = 0; helper < shop.helperWorkers.Length; helper++)
@@ -2081,6 +2114,7 @@ namespace RepairTown
             shop.state.stations++;
             PlaySound(purchaseSound);
             shop.building.transform.Find(shop.titleKey + " station " + shop.state.stations).gameObject.SetActive(true);
+            if (shop.futureStationMarkers != null) shop.futureStationMarkers[shop.state.stations - 2].SetActive(false);
             shop.stations[shop.state.stations - 1].workerBody.SetActive(shop.state.workers >= shop.state.stations);
             RefreshHelperWorkers(shop);
             CheckMissions();
@@ -2548,6 +2582,32 @@ namespace RepairTown
             objectiveImage.color = new Color(0.98f, 0.96f, 0.88f, 0.9f);
             objectiveImage.raycastTarget = false;
             objectiveText = Label("objective", "", new Vector2(-742, -83), new Vector2(720, 54), 22, TextAnchor.MiddleRight, Navy, true);
+            if (UsePortraitLayout)
+            {
+                AddHudCurrencyIcon(coinPill.transform, 8, new Color(1f, 0.82f, 0.30f));
+                AddHudCurrencyIcon(diamondPill.transform, 9, new Color(0.40f, 0.87f, 0.98f));
+                GameObject goalIcon = new GameObject("Goal icon", typeof(RectTransform), typeof(Image));
+                goalIcon.transform.SetParent(objectiveCard.transform, false);
+                RectTransform goalIconRect = goalIcon.GetComponent<RectTransform>();
+                goalIconRect.anchorMin = goalIconRect.anchorMax = goalIconRect.pivot = new Vector2(0f, 0.5f);
+                goalIconRect.anchoredPosition = new Vector2(13f, 0f);
+                goalIconRect.sizeDelta = new Vector2(26f, 26f);
+                Image goalImage = goalIcon.GetComponent<Image>();
+                goalImage.sprite = MobileIconFactory.Icon(1);
+                goalImage.color = Teal;
+                goalImage.raycastTarget = false;
+                GameObject progress = new GameObject("Goal progress", typeof(RectTransform), typeof(Image));
+                progress.transform.SetParent(objectiveCard.transform, false);
+                objectiveProgressFill = progress.GetComponent<RectTransform>();
+                objectiveProgressFill.anchorMin = objectiveProgressFill.anchorMax = objectiveProgressFill.pivot = new Vector2(0f, 0f);
+                objectiveProgressFill.anchoredPosition = new Vector2(7f, 3f);
+                objectiveProgressFill.sizeDelta = new Vector2(0f, 4f);
+                Image progressImage = progress.GetComponent<Image>();
+                progressImage.sprite = RoundedUiSprite();
+                progressImage.type = Image.Type.Sliced;
+                progressImage.color = Teal;
+                progressImage.raycastTarget = false;
+            }
             noticeText = Label("notice", "", new Vector2(-1030, -179), new Vector2(610, 68), 28, TextAnchor.MiddleCenter, Navy, true);
             if (UsePortraitLayout) BuildMobileNavigation();
             BuildUpgradesPanel();
@@ -2611,6 +2671,19 @@ namespace RepairTown
 
         private void BuildMobileNavigation()
         {
+            GameObject tray = new GameObject("Mobile navigation tray", typeof(RectTransform), typeof(Image));
+            tray.transform.SetParent(safeRoot, false);
+            RectTransform trayRect = tray.GetComponent<RectTransform>();
+            trayRect.anchorMin = new Vector2(0f, 0f);
+            trayRect.anchorMax = new Vector2(1f, 0f);
+            trayRect.pivot = new Vector2(0.5f, 0f);
+            trayRect.anchoredPosition = new Vector2(0f, 0f);
+            trayRect.sizeDelta = new Vector2(0f, 88f);
+            Image trayImage = tray.GetComponent<Image>();
+            trayImage.sprite = RoundedUiSprite();
+            trayImage.type = Image.Type.Sliced;
+            trayImage.color = new Color(0.98f, 0.97f, 0.92f, 0.96f);
+            trayImage.raycastTarget = false;
             MakeButton("mobileMap", "", new Vector2(12, 12), new Vector2(204, 64), ToggleCityPanel, false, Navy);
             MakeButton("mobileGoals", "", new Vector2(236, 12), new Vector2(204, 64), ToggleGoalsPanel, false, Navy);
             MakeButton("mobileWorkers", "", new Vector2(460, 12), new Vector2(204, 64), OpenWorkers, false, Navy);
@@ -2627,6 +2700,8 @@ namespace RepairTown
                 captionRect.sizeDelta = new Vector2(185, 22);
                 caption.fontSize = 18;
                 caption.resizeTextMaxSize = 18;
+                caption.color = Navy;
+                parent.GetComponent<Image>().color = i == 0 ? new Color(0.99f, 0.89f, 0.79f) : new Color(1f, 0.995f, 0.97f);
                 GameObject badge = new GameObject("Navigation icon badge", typeof(RectTransform), typeof(Image));
                 badge.transform.SetParent(parent, false);
                 RectTransform badgeRect = badge.GetComponent<RectTransform>();
@@ -2650,6 +2725,20 @@ namespace RepairTown
             }
             MakeButton("mobileInvest", "", new Vector2(570, 100), new Vector2(148, 58), OpenInvestmentPanel, false, Teal);
             MakeButton("mobileManage", "", new Vector2(727, 100), new Vector2(158, 58), ToggleUpgrades, false, Coral);
+        }
+
+        private static void AddHudCurrencyIcon(Transform parent, int kind, Color tint)
+        {
+            GameObject icon = new GameObject("Currency icon", typeof(RectTransform), typeof(Image));
+            icon.transform.SetParent(parent, false);
+            RectTransform rect = icon.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 0.5f);
+            rect.anchoredPosition = new Vector2(14f, 0f);
+            rect.sizeDelta = new Vector2(28f, 28f);
+            Image image = icon.GetComponent<Image>();
+            image.sprite = MobileIconFactory.Icon(kind);
+            image.color = tint;
+            image.raycastTarget = false;
         }
 
         private void BuildInvestmentPanel()
@@ -2797,13 +2886,17 @@ namespace RepairTown
             playerText.gameObject.SetActive(false);
             SetUiRect(coinPill.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-194, -10), new Vector2(184, 50));
             SetUiRect(coinText.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-197, -11), new Vector2(178, 48));
+            coinText.alignment = TextAnchor.MiddleRight;
+            coinText.rectTransform.sizeDelta = new Vector2(142, 48);
             SetUiRect(diamondPill.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-10, -10), new Vector2(174, 50));
             SetUiRect(diamondText.rectTransform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-13, -11), new Vector2(168, 48));
+            diamondText.alignment = TextAnchor.MiddleRight;
+            diamondText.rectTransform.sizeDelta = new Vector2(130, 48);
             SetUiRect(buttons["settings"].GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -10), new Vector2(54, 50));
             buttons["language"].gameObject.SetActive(false);
             foreach (string tab in new[] { "applianceTab", "phoneTab", "computerTab", "bicycleTab", "upgrades", "rewards", "cityMap" }) buttons[tab].gameObject.SetActive(false);
             SetUiRect(objectiveCard.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -70), new Vector2(485, 46));
-            SetUiRect(objectiveText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(23, -72), new Vector2(463, 42));
+            SetUiRect(objectiveText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(53, -72), new Vector2(433, 42));
             objectiveText.alignment = TextAnchor.MiddleLeft;
             SetUiRect(noticeText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(15, -125), new Vector2(580, 48));
             // Some Android system navigation bars overlay the Unity surface without
@@ -2811,6 +2904,8 @@ namespace RepairTown
             float bottomInset = Application.platform == RuntimePlatform.Android
                 ? Mathf.Max(Screen.safeArea.yMin / scaler.scaleFactor, 120f)
                 : Screen.safeArea.yMin / scaler.scaleFactor;
+            RectTransform navigationTray = safeRoot.Find("Mobile navigation tray").GetComponent<RectTransform>();
+            navigationTray.anchoredPosition = new Vector2(0f, bottomInset);
             SetBottomStatus(statusPill.GetComponent<RectTransform>(), 12, -24, 88 + bottomInset, 100);
             SetBottomStatus(labels["selected"].rectTransform, 27, -365, 145 + bottomInset, 32);
             SetBottomStatus(labels["stats"].rectTransform, 27, -365, 110 + bottomInset, 31);
@@ -3209,8 +3304,8 @@ namespace RepairTown
             for (int i = 0; i < resaleSigns.Length; i++)
                 if (resaleSigns[i] != null) resaleSigns[i].text = i == 0 ? (save.language == "tr" ? "ELEKTRONİK" : "ELECTRONICS") : (save.language == "tr" ? "EV EŞYASI" : "FURNISHINGS");
             ShopRuntime shop = shops[selectedShop];
-            coinText.text = save.coins + " " + T("coins");
-            diamondText.text = save.diamonds + " " + T("diamonds");
+            coinText.text = UsePortraitLayout ? save.coins.ToString("N0") : save.coins + " " + T("coins");
+            diamondText.text = UsePortraitLayout ? save.diamonds.ToString("N0") : save.diamonds + " " + T("diamonds");
             if (workerCountText != null) workerCountText.text = T("workersShort") + " " + shop.state.workers + "/" + MaxWorkers;
             labels["splashTitle"].text = T("title");
             labels["splashHint"].text = T("splashHint");
@@ -3325,6 +3420,7 @@ namespace RepairTown
             buttons["queue"].interactable = shop.state.unlocked && shop.state.queueLevel < MaxQueueLevel && save.coins >= queueCost;
             buttons["phone"].interactable = save.bicycles.unlocked || (shops[next - 1].state.stations >= 2 && save.coins >= shops[next].unlockCost);
             objectiveText.text = MissionText();
+            if (objectiveProgressFill != null) objectiveProgressFill.sizeDelta = new Vector2(471f * MissionProgressFraction(), 4f);
             labels["investmentTitle"].text = T("renovationTitle") + "  " + save.applianceRenovation.level + "/" + BuildingInvestment.MaxLevel;
             labels["constructionStatus"].text = BuildingInvestment.IsBuilding(save.applianceRenovation)
                 ? T("constructionInProgress") + "  " + TimeSpan.FromSeconds(BuildingInvestment.RemainingSeconds(save.applianceRenovation, DateTime.UtcNow)).ToString(@"mm\:ss") + "  •  " + save.appliances.workers + " " + T("workersShort")

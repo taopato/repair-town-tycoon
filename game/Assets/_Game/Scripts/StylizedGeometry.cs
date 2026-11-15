@@ -8,6 +8,56 @@ namespace RepairTown
     internal static class StylizedGeometry
     {
         private static readonly Dictionary<Vector3, Mesh> Meshes = new Dictionary<Vector3, Mesh>();
+        private static Mesh awningPanel;
+
+        public static Mesh CurvedAwningPanel()
+        {
+            if (awningPanel != null) return awningPanel;
+            const int columns = 4;
+            const int rows = 5;
+            var vertices = new List<Vector3>(columns * rows * 2);
+            var triangles = new List<int>(columns * rows * 12);
+            for (int layer = 0; layer < 2; layer++)
+            {
+                for (int row = 0; row < rows; row++)
+                {
+                    float t = row / (float)(rows - 1);
+                    for (int column = 0; column < columns; column++)
+                    {
+                        float across = column / (float)(columns - 1);
+                        float scallop = row == rows - 1 ? 0.075f * Mathf.Sin(across * Mathf.PI) : 0f;
+                        float height = 0.13f - 0.29f * t + 0.045f * Mathf.Sin(t * Mathf.PI) - scallop;
+                        vertices.Add(new Vector3((across - 0.5f) * 0.8f, height - layer * 0.055f, 0.48f - t * 0.96f));
+                    }
+                }
+            }
+            int layerCount = columns * rows;
+            for (int row = 0; row < rows - 1; row++)
+            for (int column = 0; column < columns - 1; column++)
+            {
+                int a = row * columns + column;
+                int b = a + 1;
+                int c = a + columns;
+                int d = c + 1;
+                triangles.Add(a); triangles.Add(b); triangles.Add(c);
+                triangles.Add(b); triangles.Add(d); triangles.Add(c);
+                triangles.Add(layerCount + a); triangles.Add(layerCount + c); triangles.Add(layerCount + b);
+                triangles.Add(layerCount + b); triangles.Add(layerCount + c); triangles.Add(layerCount + d);
+            }
+            for (int column = 0; column < columns - 1; column++)
+            {
+                int a = (rows - 1) * columns + column;
+                int b = a + 1;
+                triangles.Add(a); triangles.Add(layerCount + a); triangles.Add(b);
+                triangles.Add(b); triangles.Add(layerCount + a); triangles.Add(layerCount + b);
+            }
+            awningPanel = new Mesh { name = "Curved striped workshop awning" };
+            awningPanel.SetVertices(vertices);
+            awningPanel.SetTriangles(triangles, 0);
+            awningPanel.RecalculateNormals();
+            awningPanel.RecalculateBounds();
+            return awningPanel;
+        }
 
         public static Mesh RoundedBox(Vector3 size)
         {
