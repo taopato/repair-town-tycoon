@@ -880,7 +880,7 @@ namespace RepairTown
                 pixels.Apply();
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots"));
                 Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, renderSettingsMode ? "unity-settings-0.10.6.png" : renderUpgradesMode ? "unity-upgrades-0.10.6.png" : renderRenovationMode ? "unity-renovation-0.10.6.png" : renderPortraitMode ? "unity-portrait-0.10.6.png" : renderGoalsMode ? "unity-goals-0.10.4.png" : renderProfileMode ? "unity-profile-0.10.3.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
+                string path = Path.Combine(folder, renderSettingsMode ? "unity-settings-0.10.6.png" : renderUpgradesMode ? "unity-upgrades-0.10.6.png" : renderRenovationMode ? "unity-renovation-0.10.6.png" : renderPortraitMode ? "unity-portrait-0.10.8.png" : renderGoalsMode ? "unity-goals-0.10.4.png" : renderProfileMode ? "unity-profile-0.10.3.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
                 Debug.Log("PASS Unity render test: " + path);
                 passed = true;
@@ -1341,12 +1341,12 @@ namespace RepairTown
                 GameObject lightObject = new GameObject("Sun");
                 Light light = lightObject.AddComponent<Light>();
                 light.type = LightType.Directional;
-                light.intensity = 1.25f;
+                light.intensity = 1.35f;
                 light.shadows = LightShadows.Soft;
-                light.shadowStrength = 0.35f;
+                light.shadowStrength = 0.48f;
                 lightObject.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
             }
-            RenderSettings.ambientLight = new Color(0.77f, 0.81f, 0.84f);
+            RenderSettings.ambientLight = new Color(0.68f, 0.73f, 0.78f);
             Cube("Ground", new Vector3(16.5f, -0.22f, 23f), new Vector3(88, 0.4f, 70f), new Color(0.84f, 0.85f, 0.74f));
             Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 17f), new Vector3(88f, 0.03f, 16f), new Color(0.68f, 0.79f, 0.58f));
             Cube("Park walking path", new Vector3(16.5f, 0.027f, 15.3f), new Vector3(88f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f));
@@ -1377,6 +1377,15 @@ namespace RepairTown
                 Cylinder("Tree trunk", p + new Vector3(0, 0.86f, 0), new Vector3(0.12f, 0.55f, 0.12f), new Color(0.43f, 0.30f, 0.22f));
                 Sphere("Tree crown", p + new Vector3(0, 1.55f, 0), new Vector3(1.15f, 0.85f, 1.1f), new Color(0.30f, 0.63f, 0.43f));
                 Sphere("Tree crown left", p + new Vector3(-0.28f, 1.43f, -0.13f), new Vector3(0.75f, 0.72f, 0.75f), new Color(0.37f, 0.71f, 0.47f));
+                Vector3 garden = p + new Vector3(2.45f, 0f, 2.2f);
+                Sphere("Flower bed foliage", garden + new Vector3(0, 0.20f, 0), new Vector3(0.78f, 0.35f, 0.60f), new Color(0.24f, 0.55f, 0.39f));
+                for (int flower = 0; flower < 5; flower++)
+                {
+                    float angle = flower * 2.4f;
+                    Vector3 bloom = garden + new Vector3(Mathf.Cos(angle) * 0.43f, 0.48f, Mathf.Sin(angle) * 0.30f);
+                    Sphere("Flower", bloom, new Vector3(0.15f, 0.09f, 0.15f), flower % 2 == 0 ? new Color(1f, 0.73f, 0.42f) : new Color(0.98f, 0.55f, 0.59f));
+                    Sphere("Flower center", bloom + new Vector3(0, 0.055f, 0), new Vector3(0.055f, 0.025f, 0.055f), Cream);
+                }
             }
             for (int i = -1; i <= 3; i++)
             {
@@ -1492,7 +1501,7 @@ namespace RepairTown
             shop.building = new GameObject(shop.titleKey + " workshop");
             Color wall = Color.Lerp(shop.color, Cream, 0.48f);
             Color trim = Color.Lerp(shop.color, Color.white, 0.22f);
-            Cube("Raised foundation", c + new Vector3(0, 0.01f, 0.9f), new Vector3(9.5f, 0.26f, 7.3f), new Color(0.72f, 0.67f, 0.59f), shop.building.transform);
+            SoftCube("Raised foundation", c + new Vector3(0, 0.01f, 0.9f), new Vector3(9.5f, 0.26f, 7.3f), new Color(0.72f, 0.67f, 0.59f), shop.building.transform);
             Cube("Floor", c + new Vector3(0, 0.15f, 0.9f), new Vector3(9.2f, 0.08f, 7f), new Color(0.94f, 0.89f, 0.78f), shop.building.transform);
             bool modularBackWall = shop.index == 0 && Resources.Load<GameObject>("KenneyBuilding/wall-window-wide-square-detailed") != null;
             if (modularBackWall)
@@ -1538,7 +1547,14 @@ namespace RepairTown
             }
             Cube("Left wall cap", c + new Vector3(-4.45f, 1.54f, 1.6f), new Vector3(0.43f, 0.12f, 5.8f), trim, shop.building.transform);
             Cube("Right wall cap", c + new Vector3(4.45f, 1.54f, 1.6f), new Vector3(0.43f, 0.12f, 5.8f), trim, shop.building.transform);
-            Cube("Roof rim", c + new Vector3(0, 3.28f, 4.25f), new Vector3(9.6f, 0.34f, 0.72f), trim, shop.building.transform);
+            SoftCube("Roof rim", c + new Vector3(0, 3.28f, 4.25f), new Vector3(9.6f, 0.34f, 0.72f), trim, shop.building.transform);
+            for (int panel = 0; panel < 12; panel++)
+            {
+                float x = -4.4f + panel * 0.8f;
+                Color canopyColor = panel % 2 == 0 ? Color.Lerp(shop.color, Cream, 0.15f) : Cream;
+                SoftCube("Striped awning panel", c + new Vector3(x, 3.46f, 4.24f), new Vector3(0.79f, 0.10f, 0.76f), canopyColor, shop.building.transform);
+                Sphere("Awning scallop", c + new Vector3(x, 3.29f, 3.84f), new Vector3(0.39f, 0.13f, 0.17f), canopyColor, shop.building.transform);
+            }
             if (shop.index == 3)
             {
                 for (int support = 0; support < 4; support++)
@@ -1559,8 +1575,10 @@ namespace RepairTown
                 Cube("Window reflection", c + new Vector3(x - 0.34f, 1.9f, 4.045f), new Vector3(0.08f, 0.95f, 0.025f), new Color(0.79f, 0.91f, 0.9f), shop.building.transform);
             }
             Color[] signColors = { new Color(1f, 0.87f, 0.42f), Coral, Teal, new Color(0.38f, 0.62f, 0.42f) };
-            Cube("Shop sign", c + new Vector3(0, 2.8f, 4.02f), new Vector3(3.4f, 0.65f, 0.18f), signColors[shop.index], shop.building.transform);
-            Cube("Exterior step", c + new Vector3(0, 0.08f, -2.73f), new Vector3(4.2f, 0.12f, 0.55f), new Color(0.74f, 0.68f, 0.59f), shop.building.transform);
+            SoftCube("Shop sign", c + new Vector3(0, 2.8f, 4.02f), new Vector3(3.4f, 0.65f, 0.18f), signColors[shop.index], shop.building.transform);
+            Sphere("Left sign fastener", c + new Vector3(-1.49f, 2.8f, 3.91f), new Vector3(0.08f, 0.08f, 0.05f), Cream, shop.building.transform);
+            Sphere("Right sign fastener", c + new Vector3(1.49f, 2.8f, 3.91f), new Vector3(0.08f, 0.08f, 0.05f), Cream, shop.building.transform);
+            SoftCube("Exterior step", c + new Vector3(0, 0.08f, -2.73f), new Vector3(4.2f, 0.12f, 0.55f), new Color(0.74f, 0.68f, 0.59f), shop.building.transform);
             for (int lamp = 0; lamp < 2; lamp++)
             {
                 float x = lamp == 0 ? -2.8f : 2.8f;
@@ -1579,10 +1597,10 @@ namespace RepairTown
             number.alignment = TextAlignment.Center;
             number.color = shop.index == 0 ? Navy : Color.white;
             shopSigns[shop.index] = number;
-            Cube("Tool shelf", c + new Vector3(2.9f, 1.55f, 3.85f), new Vector3(2.15f, 0.10f, 0.62f), Navy, shop.building.transform);
+            SoftCube("Tool shelf", c + new Vector3(2.9f, 1.55f, 3.85f), new Vector3(2.15f, 0.10f, 0.62f), Navy, shop.building.transform);
             for (int i = 0; i < 3; i++)
                 Cube("Spare parts box", c + new Vector3(2.25f + i * 0.62f, 1.82f, 3.85f), new Vector3(0.44f, 0.45f, 0.43f), i == 1 ? Teal : Cream, shop.building.transform);
-            Cube("Product display shelf", c + new Vector3(0, 1.5f, 3.65f), new Vector3(4.6f, 0.13f, 0.75f), new Color(0.44f, 0.29f, 0.20f), shop.building.transform);
+            SoftCube("Product display shelf", c + new Vector3(0, 1.5f, 3.65f), new Vector3(4.6f, 0.13f, 0.75f), new Color(0.44f, 0.29f, 0.20f), shop.building.transform);
             if (shop.index == 0)
             {
                 DisplayModel(shop, "televisionModern", -1.5f);
@@ -1613,7 +1631,7 @@ namespace RepairTown
                 float x = -3.55f + tool * 0.47f;
                 Cylinder("Pegboard tool", c + new Vector3(x, 1.92f, 4.05f), new Vector3(0.055f, 0.26f + tool % 2 * 0.08f, 0.055f), tool % 2 == 0 ? Navy : new Color(0.82f, 0.62f, 0.36f), shop.building.transform);
             }
-            Cube("Counter", c + new Vector3(-3.7f, 0.64f, -1.1f), new Vector3(0.72f, 1.28f, 1.1f), new Color(0.60f, 0.41f, 0.31f), shop.building.transform);
+            SoftCube("Counter", c + new Vector3(-3.7f, 0.64f, -1.1f), new Vector3(0.72f, 1.28f, 1.1f), new Color(0.60f, 0.41f, 0.31f), shop.building.transform);
             PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Service drawer unit", c + new Vector3(3.45f, 0.63f, 0.35f), new Vector3(1.05f, 0.85f, 0.75f), 0f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/radio", "Radio awaiting repair", c + new Vector3(3.45f, 1.18f, 0.35f), new Vector3(0.55f, 0.35f, 0.35f), 15f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/computerKeyboard", "Diagnostic keyboard", c + new Vector3(3.45f, 1.11f, -0.05f), new Vector3(0.48f, 0.08f, 0.20f), 0f, shop.building.transform);
@@ -1820,21 +1838,25 @@ namespace RepairTown
             stationRoot.transform.SetParent(shop.building.transform);
             Vector3 p = station.position;
             bool detailedDesk = shop.index == 0 && Resources.Load<GameObject>("KenneyFurniture/desk") != null;
-            if (detailedDesk) PlaceSizedModel("KenneyFurniture/desk", "Modular repair desk", p + new Vector3(0, 0.43f, 0), new Vector3(2.15f, 0.86f, 1.16f), 0f, stationRoot.transform);
+            if (detailedDesk)
+            {
+                PlaceSizedModel("KenneyFurniture/desk", "Modular repair desk", p + new Vector3(0, 0.43f, 0), new Vector3(2.15f, 0.86f, 1.16f), 0f, stationRoot.transform);
+                SoftCube("Rounded work surface", p + new Vector3(0, 0.87f, 0), new Vector3(2.12f, 0.13f, 1.17f), new Color(0.91f, 0.63f, 0.42f), stationRoot.transform);
+            }
             else if (shop.index == 3)
             {
-                Cube("Bicycle service platform", p + new Vector3(0, 0.25f, 0), new Vector3(2.35f, 0.18f, 1.25f), new Color(0.30f, 0.42f, 0.42f), stationRoot.transform);
+                SoftCube("Bicycle service platform", p + new Vector3(0, 0.25f, 0), new Vector3(2.35f, 0.18f, 1.25f), new Color(0.30f, 0.42f, 0.42f), stationRoot.transform);
                 Cylinder("Repair lift post", p + new Vector3(0, 0.60f, 0.44f), new Vector3(0.11f, 0.42f, 0.11f), Navy, stationRoot.transform);
                 Cube("Repair lift clamp", p + new Vector3(0, 1.02f, 0.44f), new Vector3(0.75f, 0.12f, 0.16f), shop.color, stationRoot.transform);
                 Cube("Parts trolley", p + new Vector3(0.85f, 0.48f, 0.30f), new Vector3(0.42f, 0.68f, 0.40f), new Color(0.69f, 0.45f, 0.26f), stationRoot.transform);
             }
             else
             {
-                Cube("Bench top", p + new Vector3(0, 0.76f, 0), new Vector3(2.15f, 0.16f, 1.16f), new Color(0.64f, 0.44f, 0.29f), stationRoot.transform);
+                SoftCube("Bench top", p + new Vector3(0, 0.76f, 0), new Vector3(2.15f, 0.16f, 1.16f), new Color(0.64f, 0.44f, 0.29f), stationRoot.transform);
                 Cube("Bench front trim", p + new Vector3(0, 0.66f, -0.55f), new Vector3(2.1f, 0.10f, 0.09f), new Color(0.83f, 0.64f, 0.39f), stationRoot.transform);
                 for (int leg = 0; leg < 4; leg++)
                     Cylinder("Workbench leg", p + new Vector3(leg % 2 == 0 ? -0.83f : 0.83f, 0.38f, leg < 2 ? -0.4f : 0.4f), new Vector3(0.08f, 0.36f, 0.08f), Navy, stationRoot.transform);
-                Cube("Bench tool drawer", p + new Vector3(0.5f, 0.52f, -0.12f), new Vector3(0.76f, 0.24f, 0.7f), new Color(0.38f, 0.46f, 0.50f), stationRoot.transform);
+                SoftCube("Bench tool drawer", p + new Vector3(0.5f, 0.52f, -0.12f), new Vector3(0.76f, 0.24f, 0.7f), new Color(0.38f, 0.46f, 0.50f), stationRoot.transform);
                 Sphere("Drawer knob", p + new Vector3(0.5f, 0.52f, -0.49f), new Vector3(0.07f, 0.07f, 0.07f), Cream, stationRoot.transform);
             }
             Cylinder("Desk lamp base", p + new Vector3(-0.73f, 0.90f, 0.23f), new Vector3(0.15f, 0.035f, 0.15f), Navy, stationRoot.transform);
@@ -2593,6 +2615,39 @@ namespace RepairTown
             MakeButton("mobileGoals", "", new Vector2(236, 12), new Vector2(204, 64), ToggleGoalsPanel, false, Navy);
             MakeButton("mobileWorkers", "", new Vector2(460, 12), new Vector2(204, 64), OpenWorkers, false, Navy);
             MakeButton("mobileRewards", "", new Vector2(684, 12), new Vector2(204, 64), ToggleRewards, false, Navy);
+            string[] navKeys = { "mobileMap", "mobileGoals", "mobileWorkers", "mobileRewards" };
+            Color[] navColors = { Coral, Teal, new Color(0.38f, 0.58f, 0.77f), new Color(0.77f, 0.59f, 0.27f) };
+            for (int i = 0; i < navKeys.Length; i++)
+            {
+                Transform parent = buttons[navKeys[i]].transform;
+                Text caption = labels[navKeys[i]];
+                RectTransform captionRect = caption.rectTransform;
+                captionRect.anchorMin = captionRect.anchorMax = captionRect.pivot = new Vector2(0.5f, 0.5f);
+                captionRect.anchoredPosition = new Vector2(0, -20);
+                captionRect.sizeDelta = new Vector2(185, 22);
+                caption.fontSize = 18;
+                caption.resizeTextMaxSize = 18;
+                GameObject badge = new GameObject("Navigation icon badge", typeof(RectTransform), typeof(Image));
+                badge.transform.SetParent(parent, false);
+                RectTransform badgeRect = badge.GetComponent<RectTransform>();
+                badgeRect.anchorMin = badgeRect.anchorMax = badgeRect.pivot = new Vector2(0.5f, 0.5f);
+                badgeRect.anchoredPosition = new Vector2(0, 8);
+                badgeRect.sizeDelta = new Vector2(39, 39);
+                Image badgeImage = badge.GetComponent<Image>();
+                badgeImage.sprite = MobileIconFactory.Circle();
+                badgeImage.color = navColors[i];
+                badgeImage.raycastTarget = false;
+                GameObject symbol = new GameObject("Navigation icon", typeof(RectTransform), typeof(Image));
+                symbol.transform.SetParent(badge.transform, false);
+                RectTransform symbolRect = symbol.GetComponent<RectTransform>();
+                symbolRect.anchorMin = symbolRect.anchorMax = symbolRect.pivot = new Vector2(0.5f, 0.5f);
+                symbolRect.anchoredPosition = Vector2.zero;
+                symbolRect.sizeDelta = new Vector2(29, 29);
+                Image symbolImage = symbol.GetComponent<Image>();
+                symbolImage.sprite = MobileIconFactory.Icon(i);
+                symbolImage.color = Color.white;
+                symbolImage.raycastTarget = false;
+            }
             MakeButton("mobileInvest", "", new Vector2(570, 100), new Vector2(148, 58), OpenInvestmentPanel, false, Teal);
             MakeButton("mobileManage", "", new Vector2(727, 100), new Vector2(158, 58), ToggleUpgrades, false, Coral);
         }
@@ -3599,6 +3654,16 @@ namespace RepairTown
             obj.transform.position = position; obj.transform.localScale = scale;
             ApplyMaterial(obj, color);
             Destroy(obj.GetComponent<Collider>());
+            return obj;
+        }
+
+        private static GameObject SoftCube(string name, Vector3 position, Vector3 size, Color color, Transform parent = null)
+        {
+            GameObject obj = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+            if (parent != null) obj.transform.SetParent(parent);
+            obj.transform.position = position;
+            obj.GetComponent<MeshFilter>().sharedMesh = StylizedGeometry.RoundedBox(size);
+            obj.GetComponent<MeshRenderer>().sharedMaterial = MaterialFor(color);
             return obj;
         }
 
