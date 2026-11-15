@@ -22,11 +22,12 @@ namespace RepairTown
     [Serializable]
     public sealed class GameSave
     {
-        public int version = 11;
+        public int version = 12;
         public long coins = 80;
         public int diamonds = 5;
         public long totalEarned;
         public long playSeconds;
+        public DailyMissionSave dailyMissions = new DailyMissionSave();
         public string cityName = "";
         public string nickname = "";
         public long lastDailyDiamondUtcTicks;
@@ -103,6 +104,7 @@ namespace RepairTown
         private Text objectiveText;
         private GameObject settingsPanel;
         private GameObject profilePanel;
+        private GameObject goalsPanel;
         private GameObject upgradesPanel;
         private GameObject workerPanel;
         private GameObject rewardsPanel;
@@ -136,6 +138,7 @@ namespace RepairTown
         private long offlineEarned;
         private float timeScaleBeforeSettings = 1f;
         private float activeSecondRemainder;
+        private float nextDailyCheck;
         private bool smokeMode;
         private bool smokeChecked;
         private bool economyMode;
@@ -148,6 +151,7 @@ namespace RepairTown
         private bool renderSafeAreaMode;
         private bool renderSettingsMode;
         private bool renderProfileMode;
+        private bool renderGoalsMode;
         private bool renderUpgradesMode;
         private bool renderEndgameMode;
         private bool renderPortraitMode;
@@ -156,6 +160,7 @@ namespace RepairTown
         private bool missionTestMode;
         private bool progressionTestMode;
         private bool settingsTestMode;
+        private bool dailyTestMode;
         private bool offlineTestMode;
         private float smokeStartedAt;
         private float nextMobileDiagnostic;
@@ -246,6 +251,7 @@ namespace RepairTown
             renderSafeAreaMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-safe-area-test") >= 0;
             renderSettingsMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-settings-test") >= 0;
             renderProfileMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-profile-test") >= 0;
+            renderGoalsMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-goals-test") >= 0;
             renderUpgradesMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-upgrades-test") >= 0;
             renderEndgameMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-endgame-test") >= 0;
             renderPortraitMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-portrait-test") >= 0;
@@ -254,14 +260,15 @@ namespace RepairTown
             renderCelebrationMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-celebration-test") >= 0;
             renderRenovationMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-test") >= 0;
             renderRenovationCompleteMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-complete-test") >= 0;
-            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
+            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
             settingsTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--settings-test") >= 0;
+            dailyTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--daily-test") >= 0;
             offlineTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--offline-test") >= 0;
             cityTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--city-test") >= 0;
             investmentTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--investment-test") >= 0;
-            smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || offlineTestMode || cityTestMode || investmentTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
+            smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || dailyTestMode || offlineTestMode || cityTestMode || investmentTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
             if (smokeMode) { Time.timeScale = 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
             font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             soundSource = gameObject.AddComponent<AudioSource>();
@@ -269,6 +276,7 @@ namespace RepairTown
             purchaseSound = CreateTone("purchase", 540f, 740f, 0.15f);
             rewardSound = CreateTone("reward", 620f, 940f, 0.18f);
             Load();
+            if (smokeMode || renderMode) DailyMissions.EnsureCurrent(save, DateTime.UtcNow);
             if (renderEndgameMode)
             {
                 save.language = "tr";
@@ -291,6 +299,7 @@ namespace RepairTown
             if (renderComputerMode) { save.phones.unlocked = true; save.computers.unlocked = true; }
             if (renderResaleMode) { save.city.electronics.unlocked = true; save.city.electronics.shelves = 3; save.city.electronics.storage = 2; save.city.electronics.sales = 1; }
             if (renderProfileMode) { save.language = "tr"; save.nickname = "Usta Tarık"; save.cityName = "Tamirci Mahallesi"; save.applianceJobs = 48; save.phoneJobs = 19; save.totalEarned = 18350; save.playSeconds = 9870; }
+            if (renderGoalsMode) { save.language = "tr"; save.applianceJobs = 6; save.totalEarned = 320; }
             if (renderRenovationMode) { save.coins = 820; for (int i = 0; i < BuildingInvestment.PartCount; i++) save.applianceRenovation.invested[i] = BuildingInvestment.Costs[i] / 2; }
             if (renderCelebrationMode || renderRenovationCompleteMode)
             {
@@ -320,6 +329,7 @@ namespace RepairTown
             if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
             if (renderSettingsMode) ToggleSettings();
             if (renderProfileMode) { ToggleSettings(); ToggleProfile(); }
+            if (renderGoalsMode) ToggleGoalsPanel();
             if (renderUpgradesMode) ToggleUpgrades();
             if (renderCityMode) ToggleCityPanel();
             if (renderRenovationMode || renderRenovationCompleteMode) OpenInvestmentPanel();
@@ -329,7 +339,7 @@ namespace RepairTown
         {
             if (renderMode)
             {
-                if ((renderPortraitMode || renderProfileMode) && Screen.height <= Screen.width)
+                if ((renderPortraitMode || renderProfileMode || renderGoalsMode) && Screen.height <= Screen.width)
                 {
                     Debug.LogError("FAIL portrait render test: launch with -screen-width 900 -screen-height 1600 -screen-fullscreen 0");
                     Application.Quit(1);
@@ -343,6 +353,7 @@ namespace RepairTown
             if (missionTestMode) { RunMissionTest(); return; }
             if (progressionTestMode) { RunProgressionTest(); return; }
             if (settingsTestMode) { RunSettingsTest(); return; }
+            if (dailyTestMode) { RunDailyTest(); return; }
             if (offlineTestMode) { RunOfflineTest(); return; }
             if (cityTestMode) { RunCityTest(); return; }
             if (investmentTestMode) { RunInvestmentTest(); return; }
@@ -414,6 +425,10 @@ namespace RepairTown
                     save.nickname = "Usta 42";
                     save.totalEarned = 1200;
                     save.playSeconds = 3660;
+                    save.dailyMissions.utcDayTicks = new DateTime(2026, 10, 9, 0, 0, 0, DateTimeKind.Utc).Ticks;
+                    save.dailyMissions.repairsAtStart = 8;
+                    save.dailyMissions.earningsAtStart = 900;
+                    save.dailyMissions.claimedMask = 3;
                     save.lastDailyDiamondUtcTicks = new DateTime(2026, 10, 9, 10, 0, 0, DateTimeKind.Utc).Ticks;
                     save.mission = 4;
                     save.applianceJobs = 9;
@@ -429,24 +444,28 @@ namespace RepairTown
                 else
                 {
                     GameSave current = ReadValidSave(path);
-                    bool currentPassed = current != null && current.version == 11 && current.city != null && current.applianceRenovation != null && current.coins == 456 && current.appliances.stations == 2 && current.appliances.speedLevel == 1 && current.appliances.queueLevel == 2 && current.phones.unlocked && current.computers.unlocked && current.bicycles.unlocked && current.bicycles.stations == 2 && current.bicycleJobs == 4 && current.cityName == "Tamir Vadisi" && current.nickname == "Usta 42" && current.totalEarned == 1200 && current.playSeconds == 3660 && current.lastDailyDiamondUtcTicks > 0 && current.mission == 4 && current.applianceJobs == 9 && current.phoneJobs == 5 && current.language == "tr" && !current.soundEnabled && current.lastSavedUtcTicks > 0;
+                    bool currentPassed = current != null && current.version == 12 && current.city != null && current.applianceRenovation != null && current.coins == 456 && current.appliances.stations == 2 && current.appliances.speedLevel == 1 && current.appliances.queueLevel == 2 && current.phones.unlocked && current.computers.unlocked && current.bicycles.unlocked && current.bicycles.stations == 2 && current.bicycleJobs == 4 && current.cityName == "Tamir Vadisi" && current.nickname == "Usta 42" && current.totalEarned == 1200 && current.playSeconds == 3660 && current.dailyMissions != null && current.dailyMissions.claimedMask == 3 && current.dailyMissions.repairsAtStart == 8 && current.lastDailyDiamondUtcTicks > 0 && current.mission == 4 && current.applianceJobs == 9 && current.phoneJobs == 5 && current.language == "tr" && !current.soundEnabled && current.lastSavedUtcTicks > 0;
                     File.WriteAllText(path, "{broken-json");
                     GameSave backup = ReadValidSave(path);
                     bool backupPassed = backup != null && backup.coins == 123;
                     string legacyPath = path + ".legacy";
                     File.WriteAllText(legacyPath, "{\"version\":1,\"coins\":321,\"language\":\"en\",\"appliances\":{\"unlocked\":true,\"stations\":2,\"speedLevel\":1},\"phones\":{\"unlocked\":true,\"stations\":1,\"speedLevel\":0}}");
                     GameSave legacy = ReadValidSave(legacyPath);
-                    bool migrationPassed = legacy != null && legacy.version == 11 && legacy.city != null && legacy.applianceRenovation != null && legacy.coins == 321 && legacy.totalEarned == 0 && legacy.playSeconds == 0 && legacy.appliances.stations == 2 && legacy.phones.unlocked && legacy.computers != null && !legacy.computers.unlocked && legacy.mission == 0 && legacy.soundEnabled && legacy.appliances.queueLevel == 0 && legacy.lastSavedUtcTicks == 0;
+                    bool migrationPassed = legacy != null && legacy.version == 12 && legacy.city != null && legacy.applianceRenovation != null && legacy.coins == 321 && legacy.totalEarned == 0 && legacy.playSeconds == 0 && legacy.appliances.stations == 2 && legacy.phones.unlocked && legacy.computers != null && !legacy.computers.unlocked && legacy.mission == 0 && legacy.soundEnabled && legacy.appliances.queueLevel == 0 && legacy.lastSavedUtcTicks == 0;
                     string v5Path = path + ".v5";
                     File.WriteAllText(v5Path, "{\"version\":5,\"coins\":999,\"mission\":7,\"applianceJobs\":20,\"phoneJobs\":10,\"computerJobs\":5,\"appliances\":{\"unlocked\":true,\"stations\":3},\"phones\":{\"unlocked\":true,\"stations\":3},\"computers\":{\"unlocked\":true,\"stations\":3}}");
                     GameSave v5 = ReadValidSave(v5Path);
-                    bool v5MigrationPassed = v5 != null && v5.version == 11 && v5.contractStartJobs == 35 && v5.contractTier == 0;
+                    bool v5MigrationPassed = v5 != null && v5.version == 12 && v5.contractStartJobs == 35 && v5.contractTier == 0;
                     string v7Path = path + ".v7";
                     File.WriteAllText(v7Path, "{\"version\":7,\"coins\":200,\"diamonds\":7,\"appliances\":{\"unlocked\":true,\"stations\":2,\"workerSkills\":[2,1,0]},\"phones\":{\"unlocked\":true},\"computers\":{\"unlocked\":true}}");
                     GameSave v7 = ReadValidSave(v7Path);
-                    bool v7MigrationPassed = v7 != null && v7.version == 11 && v7.diamonds == 7 && v7.appliances.workerSkills[0] == 2 && v7.bicycles != null && !v7.bicycles.unlocked && v7.city != null;
-                    bool passed = currentPassed && backupPassed && migrationPassed && v5MigrationPassed && v7MigrationPassed;
-                    Debug.Log((passed ? "PASS" : "FAIL") + " Unity save read test: roundtrip=" + currentPassed + ", backup=" + backupPassed + ", v1Migration=" + migrationPassed + ", v5Migration=" + v5MigrationPassed + ", v7Migration=" + v7MigrationPassed);
+                    bool v7MigrationPassed = v7 != null && v7.version == 12 && v7.diamonds == 7 && v7.appliances.workerSkills[0] == 2 && v7.bicycles != null && !v7.bicycles.unlocked && v7.city != null;
+                    string v10Path = path + ".v10";
+                    File.WriteAllText(v10Path, "{\"version\":10,\"coins\":200,\"appliances\":{\"unlocked\":true},\"phones\":{\"unlocked\":false}}");
+                    GameSave v10 = ReadValidSave(v10Path);
+                    bool v10MigrationPassed = v10 != null && v10.version == 12 && v10.coins == 200 && v10.totalEarned == 0 && v10.playSeconds == 0 && v10.dailyMissions != null && v10.dailyMissions.claimedMask == 0;
+                    bool passed = currentPassed && backupPassed && migrationPassed && v5MigrationPassed && v7MigrationPassed && v10MigrationPassed;
+                    Debug.Log((passed ? "PASS" : "FAIL") + " Unity save read test: roundtrip=" + currentPassed + ", backup=" + backupPassed + ", v1Migration=" + migrationPassed + ", v5Migration=" + v5MigrationPassed + ", v7Migration=" + v7MigrationPassed + ", v10Migration=" + v10MigrationPassed);
                     Application.Quit(passed ? 0 : 1);
                     return;
                 }
@@ -570,7 +589,7 @@ namespace RepairTown
                 string legacyPath = path + ".old";
                 File.WriteAllText(legacyPath, JsonUtility.ToJson(oldSave));
                 GameSave migrated = ReadValidSave(legacyPath);
-                bool migration = migrated != null && migrated.version == 11 && migrated.applianceRenovation != null && migrated.applianceRenovation.level == 1;
+                bool migration = migrated != null && migrated.version == 12 && migrated.applianceRenovation != null && migrated.applianceRenovation.level == 1;
                 save.coins = 250;
                 selectedRenovationPart = RenovationPart.Shelves;
                 buttons["investSmall"].onClick.Invoke();
@@ -677,6 +696,31 @@ namespace RepairTown
             bool names = save.cityName == "Yeni Mahalle" && save.nickname == "Usta 42" && labels["title"].text == "Yeni Mahalle";
             bool passed = closedInitially && opened && language && sound && names && profile && counters && closed;
             Debug.Log((passed ? "PASS" : "FAIL") + " Unity settings and profile test: open=" + opened + ", language=" + language + ", sound=" + sound + ", names=" + names + ", profile=" + profile + ", counters=" + counters + ", close=" + closed);
+            Application.Quit(passed ? 0 : 1);
+        }
+
+        private void RunDailyTest()
+        {
+            buttons["mobileGoals"].onClick.Invoke();
+            bool opened = goalsPanel.activeSelf;
+            save.applianceJobs = 5;
+            RefreshAll();
+            bool firstReady = buttons["dailyClaim0"].interactable && !buttons["dailyClaim1"].interactable;
+            buttons["dailyClaim0"].onClick.Invoke();
+            bool first = save.dailyMissions.claimedMask == 1 && save.coins == 120 && !buttons["dailyClaim0"].interactable;
+            buttons["dailyClaim0"].onClick.Invoke();
+            bool noRepeat = save.coins == 120;
+            save.applianceJobs = 15;
+            save.totalEarned = 300;
+            RefreshAll();
+            buttons["dailyClaim1"].onClick.Invoke();
+            buttons["dailyClaim2"].onClick.Invoke();
+            bool all = save.dailyMissions.claimedMask == 7 && save.diamonds == 6 && save.coins == 320;
+            bool nextDay = DailyMissions.EnsureCurrent(save, DateTime.UtcNow.AddDays(1)) && save.dailyMissions.claimedMask == 0 && DailyMissions.Progress(save, 0) == 0 && DailyMissions.Progress(save, 2) == 0;
+            buttons["goalsClose"].onClick.Invoke();
+            bool closed = !goalsPanel.activeSelf;
+            bool passed = opened && firstReady && first && noRepeat && all && nextDay && closed;
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity daily goals test: open=" + opened + ", first=" + first + ", once=" + noRepeat + ", all=" + all + ", reset=" + nextDay + ", close=" + closed);
             Application.Quit(passed ? 0 : 1);
         }
 
@@ -790,8 +834,8 @@ namespace RepairTown
         {
             yield return new WaitForSecondsRealtime(30f);
             Camera camera = Camera.main;
-            int width = renderPortraitMode || renderProfileMode ? Screen.width : 1280;
-            int height = renderPortraitMode || renderProfileMode ? Screen.height : 720;
+            int width = renderPortraitMode || renderProfileMode || renderGoalsMode ? Screen.width : 1280;
+            int height = renderPortraitMode || renderProfileMode || renderGoalsMode ? Screen.height : 720;
             RenderTexture target = new RenderTexture(width, height, 24);
             Texture2D pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
             bool passed = false;
@@ -808,7 +852,7 @@ namespace RepairTown
                 pixels.Apply();
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots"));
                 Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, renderProfileMode ? "unity-profile-0.10.3.png" : renderPortraitMode ? "unity-portrait-0.9.6.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSettingsMode ? "unity-settings-0.9.5.png" : renderUpgradesMode ? "unity-upgrades-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
+                string path = Path.Combine(folder, renderGoalsMode ? "unity-goals-0.10.4.png" : renderProfileMode ? "unity-profile-0.10.3.png" : renderPortraitMode ? "unity-portrait-0.9.6.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSettingsMode ? "unity-settings-0.9.5.png" : renderUpgradesMode ? "unity-upgrades-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
                 Debug.Log("PASS Unity render test: " + path);
                 passed = true;
@@ -833,6 +877,11 @@ namespace RepairTown
                 Debug.Log("MOBILE_HEARTBEAT frame=" + Time.frameCount + " timeScale=" + Time.timeScale + " jobs=" + completedJobs + " customers=" + customers.Count);
             }
             UpdateSafeArea();
+            if (!smokeMode && !renderMode && Time.realtimeSinceStartup >= nextDailyCheck)
+            {
+                nextDailyCheck = Time.realtimeSinceStartup + 30f;
+                if (DailyMissions.EnsureCurrent(save, DateTime.UtcNow)) { Save(); RefreshAll(); }
+            }
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             if (!smokeMode && !renderMode && dt > 0f)
             {
@@ -911,7 +960,7 @@ namespace RepairTown
 
         private void OnWorldTap(Vector2 screenPosition)
         {
-            if (settingsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf) return;
+            if (settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf) return;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
             if (!ground.Raycast(ray, out float distance)) return;
@@ -1059,6 +1108,7 @@ namespace RepairTown
         {
             if (!paused) return;
             if (settingsPanel != null && settingsPanel.activeSelf && cityInput != null && nicknameInput != null) CommitNames();
+            DailyMissions.EnsureCurrent(save, DateTime.UtcNow);
             Save();
         }
         private void OnApplicationQuit()
@@ -1130,6 +1180,7 @@ namespace RepairTown
                 offlineEarned = CalculateOfflineReward(save, DateTime.UtcNow);
                 if (offlineEarned > 0) PlayerProfileStats.CreditCoins(save, offlineEarned);
             }
+            DailyMissions.EnsureCurrent(save, DateTime.UtcNow);
             Save();
         }
 
@@ -1157,7 +1208,7 @@ namespace RepairTown
             try
             {
                 GameSave loaded = JsonUtility.FromJson<GameSave>(File.ReadAllText(path));
-                if (loaded == null || loaded.version < 1 || loaded.version > 11 || loaded.appliances == null || loaded.phones == null || loaded.coins < 0) return null;
+                if (loaded == null || loaded.version < 1 || loaded.version > 12 || loaded.appliances == null || loaded.phones == null || loaded.coins < 0) return null;
                 if (loaded.computers == null) loaded.computers = new ShopSave();
                 if (loaded.bicycles == null) loaded.bicycles = new ShopSave();
                 if (loaded.city == null) loaded.city = new CitySave();
@@ -1179,7 +1230,9 @@ namespace RepairTown
                 EnsureWorkerSkills(loaded.bicycles);
                 loaded.totalEarned = Math.Max(0, loaded.totalEarned);
                 loaded.playSeconds = Math.Max(0, loaded.playSeconds);
-                loaded.version = 11;
+                if (loaded.dailyMissions == null) loaded.dailyMissions = new DailyMissionSave();
+                loaded.dailyMissions.claimedMask &= 7;
+                loaded.version = 12;
                 return loaded;
             }
             catch (Exception error)
@@ -1916,6 +1969,7 @@ namespace RepairTown
         private void OpenInvestmentPanel()
         {
             if (selectedShop != 0 || selectedResaleStore >= 0) return;
+            goalsPanel.SetActive(false);
             upgradesPanel.SetActive(false);
             workerPanel.SetActive(false);
             investmentPanel.SetActive(true);
@@ -2068,6 +2122,7 @@ namespace RepairTown
         private void ToggleSettings()
         {
             bool opening = !settingsPanel.activeSelf;
+            if (goalsPanel != null) goalsPanel.SetActive(false);
             if (profilePanel != null) profilePanel.SetActive(false);
             settingsPanel.transform.GetChild(0).gameObject.SetActive(true);
             if (opening && upgradesPanel != null) upgradesPanel.SetActive(false);
@@ -2100,11 +2155,36 @@ namespace RepairTown
         private void ToggleRewards()
         {
             bool opening = !rewardsPanel.activeSelf;
+            if (goalsPanel != null) goalsPanel.SetActive(false);
             if (opening && upgradesPanel != null) upgradesPanel.SetActive(false);
             if (opening && workerPanel != null) workerPanel.SetActive(false);
             if (opening && cityPanel != null) cityPanel.SetActive(false);
             rewardsPanel.SetActive(opening);
             RefreshAll();
+        }
+
+        private void ToggleGoalsPanel()
+        {
+            bool opening = !goalsPanel.activeSelf;
+            if (opening)
+            {
+                upgradesPanel.SetActive(false);
+                workerPanel.SetActive(false);
+                rewardsPanel.SetActive(false);
+                cityPanel.SetActive(false);
+                investmentPanel.SetActive(false);
+            }
+            goalsPanel.SetActive(opening);
+            RefreshAll();
+        }
+
+        private void ClaimDailyMission(int index)
+        {
+            DailyMissions.EnsureCurrent(save, DateTime.UtcNow);
+            if (!DailyMissions.TryClaim(save, index, out bool allClaimed)) return;
+            PlaySound(rewardSound);
+            Notice(allClaimed ? T("dailyAllClaimed") : T("dailyClaimedNotice"));
+            Save(); RefreshAll();
         }
 
         private static long ResaleIncome(ResaleStoreSave store, int baseIncome)
@@ -2159,6 +2239,7 @@ namespace RepairTown
         private void ToggleCityPanel()
         {
             bool opening = !cityPanel.activeSelf;
+            if (goalsPanel != null) goalsPanel.SetActive(false);
             if (opening)
             {
                 upgradesPanel.SetActive(false);
@@ -2307,6 +2388,7 @@ namespace RepairTown
             BuildUpgradesPanel();
             BuildSettingsPanel();
             BuildProfilePanel();
+            BuildGoalsPanel();
             BuildWorkerPanel();
             BuildRewardsPanel();
             BuildCityPanel();
@@ -2322,7 +2404,7 @@ namespace RepairTown
         private void BuildMobileNavigation()
         {
             MakeButton("mobileMap", "", new Vector2(12, 12), new Vector2(204, 64), ToggleCityPanel, false, Navy);
-            MakeButton("mobileGoals", "", new Vector2(236, 12), new Vector2(204, 64), ToggleCityPanel, false, Navy);
+            MakeButton("mobileGoals", "", new Vector2(236, 12), new Vector2(204, 64), ToggleGoalsPanel, false, Navy);
             MakeButton("mobileWorkers", "", new Vector2(460, 12), new Vector2(204, 64), () => { selectedWorker = 0; workerPanel.SetActive(true); RefreshAll(); }, false, Navy);
             MakeButton("mobileRewards", "", new Vector2(684, 12), new Vector2(204, 64), ToggleRewards, false, Navy);
             MakeButton("mobileInvest", "", new Vector2(570, 100), new Vector2(148, 58), OpenInvestmentPanel, false, Teal);
@@ -2623,6 +2705,39 @@ namespace RepairTown
             profilePanel.SetActive(false);
         }
 
+        private void BuildGoalsPanel()
+        {
+            goalsPanel = Panel("Goals backdrop", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.04f, 0.09f, 0.13f, 0.82f));
+            GameObject card = new GameObject("Daily and town goals card", typeof(RectTransform), typeof(Image));
+            card.transform.SetParent(goalsPanel.transform, false);
+            RectTransform rect = card.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = new Vector2(760f, 830f);
+            Image background = card.GetComponent<Image>();
+            background.sprite = RoundedUiSprite(); background.type = Image.Type.Sliced; background.color = Cream;
+            ModalLabel("goalsTitle", new Vector2(0f, 342f), new Vector2(650f, 65f), 39, Navy, card.transform);
+            ModalLabel("goalsMain", new Vector2(0f, 272f), new Vector2(670f, 54f), 24, Road, card.transform);
+            ModalLabel("goalsCity", new Vector2(0f, 218f), new Vector2(670f, 46f), 22, Road, card.transform);
+            for (int i = 0; i < DailyMissions.Count; i++)
+            {
+                int index = i;
+                float y = 110f - i * 137f;
+                GameObject row = new GameObject("Daily goal row " + i, typeof(RectTransform), typeof(Image));
+                row.transform.SetParent(card.transform, false);
+                RectTransform rowRect = row.GetComponent<RectTransform>();
+                rowRect.anchorMin = rowRect.anchorMax = rowRect.pivot = new Vector2(0.5f, 0.5f);
+                rowRect.anchoredPosition = new Vector2(0f, y); rowRect.sizeDelta = new Vector2(690f, 119f);
+                Image rowImage = row.GetComponent<Image>();
+                rowImage.sprite = RoundedUiSprite(); rowImage.type = Image.Type.Sliced;
+                rowImage.color = new Color(1f, 0.99f, 0.94f, 1f);
+                ModalLabel("dailyGoal" + i, new Vector2(-100f, y), new Vector2(440f, 99f), 24, Navy, card.transform);
+                MakeButton("dailyClaim" + i, "", new Vector2(245f, y), new Vector2(160f, 68f), () => ClaimDailyMission(index), false, i == 2 ? new Color(0.50f, 0.48f, 0.72f) : Teal, false, card.transform);
+            }
+            ModalLabel("goalsReset", new Vector2(0f, -302f), new Vector2(680f, 35f), 20, Road, card.transform);
+            MakeButton("goalsClose", "", new Vector2(0f, -361f), new Vector2(570f, 65f), ToggleGoalsPanel, false, Navy, false, card.transform);
+            goalsPanel.SetActive(false);
+        }
+
         private InputField MakeNameInput(string objectName, Vector2 position, Transform parent)
         {
             GameObject fieldObject = new GameObject(objectName, typeof(RectTransform), typeof(Image), typeof(InputField));
@@ -2842,6 +2957,19 @@ namespace RepairTown
             labels["profileTime"].text = T("profileTime") + "\n" + PlayerProfileStats.PlayTime(save.playSeconds, save.language == "tr");
             labels["profileFootnote"].text = T("profileFootnote");
             labels["profileClose"].text = T("continue");
+            labels["goalsTitle"].text = T("goalsTitle");
+            labels["goalsMain"].text = MissionText();
+            labels["goalsCity"].text = T("cityProgress") + ": " + cityProgress.percent + "%";
+            for (int i = 0; i < DailyMissions.Count; i++)
+            {
+                long progress = DailyMissions.Progress(save, i);
+                bool claimed = DailyMissions.IsClaimed(save, i);
+                labels["dailyGoal" + i].text = T("dailyGoal" + i) + "\n" + progress + "/" + DailyMissions.Goal(i) + "  ·  +" + DailyMissions.CoinRewards[i] + " " + T("coins");
+                labels["dailyClaim" + i].text = claimed ? T("dailyTaken") : progress >= DailyMissions.Goal(i) ? T("dailyClaim") : T("dailyWait");
+                buttons["dailyClaim" + i].interactable = !claimed && progress >= DailyMissions.Goal(i);
+            }
+            labels["goalsReset"].text = T("goalsReset");
+            labels["goalsClose"].text = T("continue");
             labels["upgrades"].text = T(selectedResaleStore >= 0 ? "storeManage" : "upgrades");
             labels["upgradesTitle"].text = T("upgradesTitle");
             labels["upgradesClose"].text = "×";
@@ -3017,6 +3145,16 @@ namespace RepairTown
                 case "profileEarnings": return tr ? "KAZANÇ*" : "EARNINGS*";
                 case "profileTime": return tr ? "OYUN SÜRESİ*" : "PLAY TIME*";
                 case "profileFootnote": return tr ? "* Kazanç ve süre bu sürümden itibaren kaydedilir." : "* Earnings and time are tracked from this version.";
+                case "goalsTitle": return tr ? "GÜNLÜK HEDEFLER" : "DAILY GOALS";
+                case "dailyGoal0": return tr ? "5 eşya tamir et" : "Repair 5 items";
+                case "dailyGoal1": return tr ? "15 eşya tamir et" : "Repair 15 items";
+                case "dailyGoal2": return tr ? "300 jeton kazan" : "Earn 300 coins";
+                case "dailyClaim": return tr ? "AL" : "CLAIM";
+                case "dailyTaken": return tr ? "ALINDI" : "CLAIMED";
+                case "dailyWait": return tr ? "BEKLE" : "WAIT";
+                case "dailyClaimedNotice": return tr ? "Günlük ödül alındı" : "Daily reward claimed";
+                case "dailyAllClaimed": return tr ? "Günlük hedefler tamam! +1 elmas" : "Daily goals complete! +1 diamond";
+                case "goalsReset": return tr ? "Her gün UTC 00:00'da yenilenir. Üçünü bitir: +1 elmas." : "Resets daily at 00:00 UTC. Complete all three: +1 diamond.";
                 case "languageSetting": return tr ? "Dil" : "Language";
                 case "soundSetting": return tr ? "Ses efektleri" : "Sound effects";
                 case "on": return tr ? "Açık" : "On";
