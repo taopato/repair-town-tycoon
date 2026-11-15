@@ -15,7 +15,7 @@ namespace RepairTown
     [Serializable]
     public sealed class CitySave
     {
-        public int requirementVersion = 1;
+        public int requirementVersion = 2;
         public bool finalContractClaimed;
         public bool completionRewardClaimed;
         public bool modernCenterUnlocked;
@@ -30,6 +30,7 @@ namespace RepairTown
         WorkshopSpeed,
         WorkshopQueue,
         WorkshopWorkers,
+        WorkshopRenovation,
         StoreOpen,
         StoreShelves,
         StoreStorage,
@@ -84,7 +85,7 @@ namespace RepairTown
     public static class CityCompletionService
     {
         // Fixed goals count equally. Repeatable mastery, daily rewards, ads and purchases are excluded.
-        public static readonly CityDefinition OldQuarter = new CityDefinition("old-quarter", 1, BuildRequirements());
+        public static readonly CityDefinition OldQuarter = new CityDefinition("old-quarter", 2, BuildRequirements());
 
         private static CityCompletionRequirement[] BuildRequirements()
         {
@@ -104,6 +105,7 @@ namespace RepairTown
                 goals.Add(new CityCompletionRequirement(CityRequirementKind.StoreStorage, store, 3));
                 goals.Add(new CityCompletionRequirement(CityRequirementKind.StoreSales, store, 3));
             }
+            goals.Add(new CityCompletionRequirement(CityRequirementKind.WorkshopRenovation, 0, BuildingInvestment.MaxLevel));
             goals.Add(new CityCompletionRequirement(CityRequirementKind.MainMissions, 0, 7));
             goals.Add(new CityCompletionRequirement(CityRequirementKind.CityDevelopment, 0, 10));
             goals.Add(new CityCompletionRequirement(CityRequirementKind.FinalContract, 0, 1));
@@ -129,6 +131,7 @@ namespace RepairTown
                     case CityRequirementKind.WorkshopSpeed: met = shop.unlocked && shop.speedLevel >= goal.target; break;
                     case CityRequirementKind.WorkshopQueue: met = shop.unlocked && shop.queueLevel >= goal.target; break;
                     case CityRequirementKind.WorkshopWorkers: met = shop.unlocked && shop.stations >= 3 && AllWorkersTrained(shop); break;
+                    case CityRequirementKind.WorkshopRenovation: met = save.applianceRenovation != null && save.applianceRenovation.level >= goal.target; break;
                     case CityRequirementKind.StoreOpen: met = store.unlocked; break;
                     case CityRequirementKind.StoreShelves: met = store.unlocked && store.shelves >= goal.target; break;
                     case CityRequirementKind.StoreStorage: met = store.unlocked && store.storage >= goal.target; break;
