@@ -763,7 +763,7 @@ namespace RepairTown
                     gameCamera.orthographicSize = Mathf.Clamp(gameCamera.orthographicSize - Input.mouseScrollDelta.y * 0.65f, 7.8f, 14f);
             }
             Vector3 position = gameCamera.transform.position;
-            position.x = Mathf.Lerp(position.x, targetCameraX - 16.5f, Mathf.Min(1f, dt * 4f));
+            position.x = Mathf.Lerp(position.x, targetCameraX - (UsePortraitLayout ? 9f : 16.5f), Mathf.Min(1f, dt * 4f));
             gameCamera.transform.position = position;
         }
 
@@ -949,9 +949,9 @@ namespace RepairTown
                 cameraObject.tag = "MainCamera";
                 gameCamera = cameraObject.AddComponent<Camera>();
                 gameCamera.orthographic = true;
-                gameCamera.orthographicSize = UsePortraitLayout ? 11f : 8.7f;
+                gameCamera.orthographicSize = UsePortraitLayout ? 9.6f : 8.7f;
                 gameCamera.backgroundColor = new Color(0.73f, 0.85f, 0.85f);
-                cameraObject.transform.position = new Vector3(-16.5f, 22f, -19f);
+                cameraObject.transform.position = UsePortraitLayout ? new Vector3(-9f, 17f, -17f) : new Vector3(-16.5f, 22f, -19f);
                 cameraObject.transform.LookAt(new Vector3(-5.5f, 0f, 1.7f));
             }
             else gameCamera = Camera.main;
@@ -1124,6 +1124,16 @@ namespace RepairTown
                 Cylinder("Pegboard tool", c + new Vector3(x, 1.92f, 4.05f), new Vector3(0.055f, 0.26f + tool % 2 * 0.08f, 0.055f), tool % 2 == 0 ? Navy : new Color(0.82f, 0.62f, 0.36f), shop.building.transform);
             }
             Cube("Counter", c + new Vector3(-3.7f, 0.64f, -1.1f), new Vector3(0.72f, 1.28f, 1.1f), new Color(0.60f, 0.41f, 0.31f), shop.building.transform);
+            Cube("Rolling tool cabinet", c + new Vector3(3.55f, 0.62f, 0.15f), new Vector3(0.86f, 0.82f, 0.68f), shop.color, shop.building.transform);
+            Cube("Cabinet worktop", c + new Vector3(3.55f, 1.06f, 0.15f), new Vector3(0.95f, 0.09f, 0.75f), Navy, shop.building.transform);
+            for (int drawer = 0; drawer < 3; drawer++)
+            {
+                float y = 0.41f + drawer * 0.22f;
+                Cube("Tool drawer", c + new Vector3(3.55f, y, -0.205f), new Vector3(0.66f, 0.15f, 0.025f), Color.Lerp(shop.color, Cream, 0.45f), shop.building.transform);
+                Cube("Drawer handle", c + new Vector3(3.55f, y, -0.23f), new Vector3(0.25f, 0.025f, 0.025f), Navy, shop.building.transform);
+            }
+            for (int wheel = 0; wheel < 2; wheel++)
+                Cylinder("Cabinet wheel", c + new Vector3(3.25f + wheel * 0.6f, 0.16f, -0.13f), new Vector3(0.12f, 0.10f, 0.12f), Navy, shop.building.transform);
             for (int pot = 0; pot < 2; pot++)
             {
                 float x = pot == 0 ? -4.05f : 4.05f;
@@ -1721,7 +1731,7 @@ namespace RepairTown
             if (UsePortraitLayout)
             {
                 ApplyPortraitLayout(titlePill, playerPill, coinPill, diamondPill, statusPill, objectiveCard);
-                Label("tapHint", "", new Vector2(28, 163), new Vector2(460, 48), 23, TextAnchor.MiddleLeft, Navy);
+                // World taps and the upgrade button are the primary actions; the tutorial stays in the settings help.
             }
         }
 
@@ -1766,29 +1776,29 @@ namespace RepairTown
             CanvasScaler scaler = canvas.GetComponent<CanvasScaler>();
             scaler.referenceResolution = new Vector2(900, 1600);
             scaler.matchWidthOrHeight = 0f;
-            SetUiRect(titlePill.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -12), new Vector2(320, 64));
-            SetUiRect(labels["title"].rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(25, -18), new Vector2(295, 52));
-            SetUiRect(playerPill.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(151, -96), new Vector2(245, 62));
-            SetUiRect(playerText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(161, -101), new Vector2(225, 52));
-            SetUiRect(coinPill.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-215, -12), new Vector2(200, 64));
-            SetUiRect(coinText.rectTransform, new Vector2(1, 1), new Vector2(0, 1), new Vector2(-205, -18), new Vector2(180, 52));
-            SetUiRect(diamondPill.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-215, -96), new Vector2(200, 62));
-            SetUiRect(diamondText.rectTransform, new Vector2(1, 1), new Vector2(0, 1), new Vector2(-205, -101), new Vector2(180, 52));
-            SetUiRect(buttons["settings"].GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -96), new Vector2(128, 62));
+            SetUiRect(titlePill.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -10), new Vector2(330, 58));
+            SetUiRect(labels["title"].rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(25, -13), new Vector2(305, 52));
+            playerPill.SetActive(false);
+            playerText.gameObject.SetActive(false);
+            SetUiRect(coinPill.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-210, -10), new Vector2(198, 58));
+            SetUiRect(coinText.rectTransform, new Vector2(1, 1), new Vector2(0, 1), new Vector2(-200, -13), new Vector2(178, 52));
+            SetUiRect(diamondPill.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(0, 1), new Vector2(-210, -76), new Vector2(198, 52));
+            SetUiRect(diamondText.rectTransform, new Vector2(1, 1), new Vector2(0, 1), new Vector2(-200, -79), new Vector2(178, 46));
+            SetUiRect(buttons["settings"].GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -76), new Vector2(120, 52));
             buttons["language"].gameObject.SetActive(false);
             SetPortraitTab("applianceTab", 0);
             SetPortraitTab("phoneTab", 1);
             SetPortraitTab("computerTab", 2);
             SetPortraitTab("bicycleTab", 3);
-            SetStretchWidth(objectiveCard.GetComponent<RectTransform>(), 12, 12, -277, 83);
-            SetStretchWidth(objectiveText.rectTransform, 25, 25, -282, 73);
+            SetStretchWidth(objectiveCard.GetComponent<RectTransform>(), 12, 12, -207, 62);
+            SetStretchWidth(objectiveText.rectTransform, 25, 25, -211, 54);
             objectiveText.alignment = TextAnchor.MiddleCenter;
-            SetStretchWidth(noticeText.rectTransform, 25, 25, -370, 65);
-            SetBottomStatus(statusPill.GetComponent<RectTransform>(), 12, -254, 20, 100);
-            SetBottomStatus(labels["selected"].rectTransform, 30, -278, 72, 34);
-            SetBottomStatus(labels["stats"].rectTransform, 30, -278, 34, 36);
-            SetUiRect(buttons["upgrades"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-15, 22), new Vector2(225, 96));
-            SetUiRect(buttons["rewards"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-15, 135), new Vector2(225, 68));
+            SetStretchWidth(noticeText.rectTransform, 25, 25, -278, 55);
+            SetBottomStatus(statusPill.GetComponent<RectTransform>(), 12, -254, 16, 86);
+            SetBottomStatus(labels["selected"].rectTransform, 30, -278, 61, 30);
+            SetBottomStatus(labels["stats"].rectTransform, 30, -278, 28, 32);
+            SetUiRect(buttons["upgrades"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-15, 18), new Vector2(225, 82));
+            SetUiRect(buttons["rewards"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-15, 116), new Vector2(180, 60));
             RectTransform upgradesCard = upgradesPanel.transform.GetChild(0).GetComponent<RectTransform>();
             upgradesCard.sizeDelta = new Vector2(770, 525);
             foreach (string key in new[] { "station", "speed", "queue", "phone" })
@@ -1829,8 +1839,8 @@ namespace RepairTown
             rect.anchorMin = new Vector2(index * 0.25f, 1f);
             rect.anchorMax = new Vector2((index + 1) * 0.25f, 1f);
             rect.pivot = new Vector2(0f, 1f);
-            rect.anchoredPosition = new Vector2(8f, -188f);
-            rect.sizeDelta = new Vector2(-16f, 72f);
+            rect.anchoredPosition = new Vector2(8f, -143f);
+            rect.sizeDelta = new Vector2(-16f, 55f);
         }
 
         private void BuildUpgradesPanel()
