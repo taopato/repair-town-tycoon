@@ -107,6 +107,8 @@ namespace RepairTown
         private Text noticeText;
         private Text objectiveText;
         private RectTransform objectiveProgressFill;
+        private readonly Image[] renovationProgressImages = new Image[BuildingInvestment.PartCount];
+        private readonly Image[] renovationBadgeImages = new Image[BuildingInvestment.PartCount];
         private GameObject settingsPanel;
         private GameObject profilePanel;
         private GameObject goalsPanel;
@@ -2756,9 +2758,10 @@ namespace RepairTown
             rect.sizeDelta = new Vector2(-24f, 570f);
             Image image = card.GetComponent<Image>();
             image.sprite = RoundedUiSprite(); image.type = Image.Type.Sliced; image.color = Cream;
-            ModalLabel("investmentTitle", new Vector2(-30, 225), new Vector2(650, 55), 32, Navy, card.transform);
-            ModalLabel("constructionStatus", new Vector2(0, 180), new Vector2(710, 38), 22, Road, card.transform);
-            Button investmentClose = MakeButton("investmentClose", "×", Vector2.zero, new Vector2(64, 58), () => { investmentPanel.SetActive(false); RefreshAll(); }, false, Navy, false, card.transform);
+            AddModalHeader(card.transform, new Vector2(0f, 224f), new Vector2(840f, 88f));
+            ModalLabel("investmentTitle", new Vector2(-30, 224), new Vector2(650, 55), 32, Color.white, card.transform);
+            ModalLabel("constructionStatus", new Vector2(0, 158), new Vector2(710, 38), 22, Road, card.transform);
+            Button investmentClose = MakeButton("investmentClose", "×", Vector2.zero, new Vector2(64, 58), () => { investmentPanel.SetActive(false); RefreshAll(); }, false, Coral, false, card.transform);
             SetUiRect(investmentClose.GetComponent<RectTransform>(), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-12, -12), new Vector2(64, 58));
             for (int i = 0; i < BuildingInvestment.PartCount; i++)
             {
@@ -2769,8 +2772,9 @@ namespace RepairTown
                 categoryRect.anchorMin = new Vector2(left ? 0f : 0.5f, 0.5f);
                 categoryRect.anchorMax = new Vector2(left ? 0.5f : 1f, 0.5f);
                 categoryRect.pivot = new Vector2(0f, 0.5f);
-                categoryRect.anchoredPosition = new Vector2(left ? 18f : 9f, 128 - i / 2 * 86);
+                categoryRect.anchoredPosition = new Vector2(left ? 18f : 9f, 105 - i / 2 * 86);
                 categoryRect.sizeDelta = new Vector2(-27f, 76f);
+                StyleRenovationCard(categoryButton, i);
             }
             ModalLabel("investmentProgress", new Vector2(0, -142), new Vector2(730, 48), 25, Navy, card.transform);
             ModalLabel("investmentBenefit", new Vector2(0, -188), new Vector2(730, 42), 21, Road, card.transform);
@@ -2778,6 +2782,62 @@ namespace RepairTown
             MakeButton("investLarge", "", new Vector2(0, -245), new Vector2(205, 58), () => ContributeRenovation(BuildingInvestment.LargeContribution), false, Coral, false, card.transform);
             MakeButton("investMax", "", new Vector2(250, -245), new Vector2(205, 58), () => ContributeRenovation(long.MaxValue), false, Coral, false, card.transform);
             investmentPanel.SetActive(false);
+        }
+
+        private void StyleRenovationCard(Button button, int index)
+        {
+            button.GetComponent<Image>().color = new Color(1f, 0.995f, 0.97f);
+            Text caption = labels["renovationPart" + index];
+            caption.color = Navy;
+            caption.alignment = TextAnchor.MiddleLeft;
+            caption.fontSize = 22;
+            caption.resizeTextMaxSize = 22;
+            caption.rectTransform.offsetMin = new Vector2(59f, 15f);
+            caption.rectTransform.offsetMax = new Vector2(-9f, -2f);
+
+            GameObject badge = new GameObject("Part number badge", typeof(RectTransform), typeof(Image));
+            badge.transform.SetParent(button.transform, false);
+            RectTransform badgeRect = badge.GetComponent<RectTransform>();
+            badgeRect.anchorMin = badgeRect.anchorMax = badgeRect.pivot = new Vector2(0f, 0.5f);
+            badgeRect.anchoredPosition = new Vector2(12f, 0f);
+            badgeRect.sizeDelta = new Vector2(39f, 39f);
+            Image badgeImage = badge.GetComponent<Image>();
+            badgeImage.sprite = MobileIconFactory.Circle();
+            badgeImage.color = Teal;
+            badgeImage.raycastTarget = false;
+            renovationBadgeImages[index] = badgeImage;
+            ModalLabel("renovationNumber" + index, Vector2.zero, new Vector2(38f, 38f), 21, Color.white, badge.transform);
+            Text number = labels["renovationNumber" + index];
+            number.text = (index + 1).ToString();
+            number.raycastTarget = false;
+
+            GameObject track = new GameObject("Part progress track", typeof(RectTransform), typeof(Image));
+            track.transform.SetParent(button.transform, false);
+            RectTransform trackRect = track.GetComponent<RectTransform>();
+            trackRect.anchorMin = new Vector2(0f, 0f);
+            trackRect.anchorMax = new Vector2(1f, 0f);
+            trackRect.pivot = new Vector2(0f, 0f);
+            trackRect.offsetMin = new Vector2(60f, 7f);
+            trackRect.offsetMax = new Vector2(-14f, 14f);
+            Image trackImage = track.GetComponent<Image>();
+            trackImage.sprite = RoundedUiSprite();
+            trackImage.type = Image.Type.Sliced;
+            trackImage.color = new Color(0.80f, 0.84f, 0.82f);
+            trackImage.raycastTarget = false;
+
+            GameObject progress = new GameObject("Part progress fill", typeof(RectTransform), typeof(Image));
+            progress.transform.SetParent(track.transform, false);
+            RectTransform progressRect = progress.GetComponent<RectTransform>();
+            progressRect.anchorMin = Vector2.zero;
+            progressRect.anchorMax = Vector2.one;
+            progressRect.offsetMin = progressRect.offsetMax = Vector2.zero;
+            Image progressImage = progress.GetComponent<Image>();
+            progressImage.sprite = RoundedUiSprite();
+            progressImage.type = Image.Type.Filled;
+            progressImage.fillMethod = Image.FillMethod.Horizontal;
+            progressImage.color = Teal;
+            progressImage.raycastTarget = false;
+            renovationProgressImages[index] = progressImage;
         }
 
         private void BuildWorkerPanel()
@@ -2818,14 +2878,12 @@ namespace RepairTown
             ModalLabel("rewardsTitle", new Vector2(0, 250), new Vector2(630, 65), 37, Color.white, card.transform);
             ModalLabel("rewardsHint", new Vector2(0, 175), new Vector2(630, 70), 23, Road, card.transform);
             MakeButton("dailyDiamond", "", new Vector2(0, 75), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
-            MakeButton("videoDiamond", "", new Vector2(0, -30), new Vector2(570, 80), () => { }, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
-            MakeButton("diamondShop", "", new Vector2(0, -135), new Vector2(570, 80), () => { }, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
+            MakeButton("dailyRewardsLink", "", new Vector2(0, -30), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
+            MakeButton("cityRewardsLink", "", new Vector2(0, -135), new Vector2(570, 80), ToggleCityPanel, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
             StyleUpgradeRow("dailyDiamond", 9, Teal);
-            StyleUpgradeRow("videoDiamond", 3, new Color(0.38f, 0.58f, 0.77f));
-            StyleUpgradeRow("diamondShop", 9, new Color(0.50f, 0.48f, 0.72f));
+            StyleUpgradeRow("dailyRewardsLink", 1, new Color(0.38f, 0.58f, 0.77f));
+            StyleUpgradeRow("cityRewardsLink", 0, new Color(0.50f, 0.48f, 0.72f));
             MakeButton("rewardsClose", "", new Vector2(0, -245), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
-            buttons["videoDiamond"].interactable = false;
-            buttons["diamondShop"].interactable = false;
             rewardsPanel.SetActive(false);
         }
 
@@ -3375,8 +3433,8 @@ namespace RepairTown
             labels["rewardsClose"].text = T("continue");
             labels["dailyDiamond"].text = save.applianceRenovation.level < BuildingInvestment.MaxLevel ? T("renovationRewardLink") : T("renovationRewardClaimed");
             buttons["dailyDiamond"].interactable = save.applianceRenovation.level < BuildingInvestment.MaxLevel;
-            labels["videoDiamond"].text = T("videoUnavailable");
-            labels["diamondShop"].text = T("shopUnavailable");
+            labels["dailyRewardsLink"].text = T("dailyRewardsLink");
+            labels["cityRewardsLink"].text = T("cityRewardsLink");
             labels["settingsLanguageLabel"].text = T("languageSetting");
             buttons["settingsTurkish"].GetComponent<Image>().color = save.language == "tr" ? Teal : Road;
             buttons["settingsEnglish"].GetComponent<Image>().color = save.language == "en" ? Teal : Road;
@@ -3457,7 +3515,10 @@ namespace RepairTown
             for (int i = 0; i < BuildingInvestment.PartCount; i++)
             {
                 labels["renovationPart" + i].text = T(partKeys[i]) + "  " + save.applianceRenovation.invested[i] + "/" + BuildingInvestment.Costs[i];
-                buttons["renovationPart" + i].GetComponent<Image>().color = i == (int)selectedRenovationPart ? Coral : Teal;
+                bool selected = i == (int)selectedRenovationPart;
+                buttons["renovationPart" + i].GetComponent<Image>().color = selected ? new Color(1f, 0.90f, 0.79f) : new Color(1f, 0.995f, 0.97f);
+                renovationBadgeImages[i].color = selected ? Coral : Teal;
+                renovationProgressImages[i].fillAmount = BuildingInvestment.Progress(save.applianceRenovation, (RenovationPart)i);
             }
             int selectedPartIndex = (int)selectedRenovationPart;
             labels["investmentProgress"].text = T(partKeys[selectedPartIndex]) + "  " + save.applianceRenovation.invested[selectedPartIndex] + "/" + BuildingInvestment.Costs[selectedPartIndex] + "  (" + (int)(BuildingInvestment.Progress(save.applianceRenovation, selectedRenovationPart) * 100f) + "%)";
@@ -3568,8 +3629,8 @@ namespace RepairTown
                 case "renovationRewardClaimed": return tr ? "Seviye 2 ödülü alındı" : "Level 2 reward claimed";
                 case "dailyDiamond": return tr ? "Günlük +1 elmas al" : "Claim daily +1 diamond";
                 case "dailyClaimed": return tr ? "Günlük elmas alındı" : "Daily diamond claimed";
-                case "videoUnavailable": return tr ? "Video ödülü: yakında" : "Video reward: coming soon";
-                case "shopUnavailable": return tr ? "Elmas mağazası: yakında" : "Diamond shop: coming soon";
+                case "dailyRewardsLink": return tr ? "Günlük görev ödülleri" : "Daily task rewards";
+                case "cityRewardsLink": return tr ? "Şehir sözleşmesi ödülleri" : "Town contract rewards";
                 case "coins": return tr ? "altın" : "gold";
                 case "diamonds": return tr ? "elmas" : "diamonds";
                 case "worker": return tr ? "Usta" : "Worker";
