@@ -303,6 +303,7 @@ namespace RepairTown
                 save.city.finalContractClaimed = true;
             }
             BuildWorld();
+            if (!smokeMode && !renderMode) SeedOpeningQueue();
             if (renderComputerMode) { selectedShop = 2; targetCameraX = 22f; gameCamera.transform.position += new Vector3(22f, 0f, 0f); }
             if (renderEndgameMode) { selectedShop = 1; targetCameraX = 11f; gameCamera.transform.position += new Vector3(11f, 0f, 0f); }
             if (renderResaleMode) { selectedResaleStore = 0; targetCameraX = 44f; gameCamera.transform.position += new Vector3(44f, 0f, 0f); }
@@ -1215,11 +1216,13 @@ namespace RepairTown
             }
             RenderSettings.ambientLight = new Color(0.77f, 0.81f, 0.84f);
             Cube("Ground", new Vector3(16.5f, -0.22f, 0), new Vector3(88, 0.4f, 24), new Color(0.84f, 0.85f, 0.74f));
-            Cube("Street", new Vector3(16.5f, 0.01f, -5.6f), new Vector3(88, 0.07f, 3.3f), Road);
-            for (int i = -3; i <= 15; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -5.6f), new Vector3(1.8f, 0.03f, 0.07f), Cream);
-            Cube("Walkway", new Vector3(16.5f, 0.02f, -3.2f), new Vector3(87, 0.08f, 1.4f), new Color(0.86f, 0.79f, 0.67f));
+            Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(88, 0.07f, 3.3f), Road);
+            for (int i = -3; i <= 15; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream);
+            Cube("Walkway", new Vector3(16.5f, 0.02f, -4.7f), new Vector3(87, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f));
             for (int i = -10; i < 53; i++)
-                Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, -3.2f), new Vector3(0.025f, 0.008f, 1.38f), new Color(0.74f, 0.69f, 0.59f));
+                Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, -4.7f), new Vector3(0.025f, 0.008f, 3.2f), new Color(0.76f, 0.67f, 0.54f));
+            for (int stripe = 0; stripe < 6; stripe++)
+                Cube("Workshop pedestrian crossing", new Vector3(-8.7f + stripe * 1.15f, 0.065f, -7.95f), new Vector3(0.58f, 0.012f, 2.8f), Cream);
             shops = new[]
             {
                 new ShopRuntime { index=0, titleKey="appliances", center=new Vector3(-5.5f,0,1.4f), color=Coral, arrivalInterval=9.5f, baseRepairSeconds=12f, reward=15, baseQueueLimit=5, queueCosts=new[]{90,220}, stationCosts=new[]{60,140}, speedCosts=new[]{50,100,180}, state=save.appliances },
@@ -1229,6 +1232,7 @@ namespace RepairTown
             };
             foreach (ShopRuntime shop in shops) { shop.queueLimit = shop.baseQueueLimit + shop.state.queueLevel * 2; BuildShop(shop); }
             BuildRenovationMarkers();
+            BuildWorkshopForecourt();
             BuildResaleStore(0);
             BuildResaleStore(1);
             for (int i = -2; i <= 6; i++)
@@ -1241,9 +1245,39 @@ namespace RepairTown
             }
             for (int i = -1; i <= 3; i++)
             {
-                Vector3 lamp = new Vector3(i * 10f, 0, -2.7f);
+                Vector3 lamp = new Vector3(i * 10f, 0, -5.8f);
                 Cylinder("Streetlamp post", lamp + new Vector3(0, 1.25f, 0), new Vector3(0.08f, 1.25f, 0.08f), Navy);
                 Sphere("Streetlamp globe", lamp + new Vector3(0, 2.55f, 0), new Vector3(0.48f, 0.48f, 0.48f), new Color(1f, 0.91f, 0.62f));
+            }
+        }
+
+        private void BuildWorkshopForecourt()
+        {
+            // The arrival area reads as a working neighbourhood even before the first upgrade.
+            Vector3 drop = new Vector3(-9.6f, 0f, -4.65f);
+            Cube("Delivery bay painted pad", drop + new Vector3(0, 0.085f, 0), new Vector3(1.8f, 0.012f, 1.45f), new Color(0.34f, 0.68f, 0.66f));
+            PlaceSizedModel("KenneyFurniture/cardboardBoxOpen", "Arriving repair parcel", drop + new Vector3(-0.36f, 0.35f, 0.15f), new Vector3(0.65f, 0.55f, 0.55f), -12f, null);
+            PlaceSizedModel("KenneyFurniture/cardboardBoxClosed", "Parcel ready for collection", drop + new Vector3(0.42f, 0.26f, -0.22f), new Vector3(0.48f, 0.42f, 0.48f), 15f, null);
+            Cylinder("Delivery bay bollard", drop + new Vector3(-1.1f, 0.35f, -0.85f), new Vector3(0.11f, 0.35f, 0.11f), Coral);
+            Cylinder("Delivery bay bollard", drop + new Vector3(1.1f, 0.35f, -0.85f), new Vector3(0.11f, 0.35f, 0.11f), Coral);
+            Vector3 garden = new Vector3(-1.3f, 0f, -4.55f);
+            PlaceSizedModel("KenneyFurniture/pottedPlant", "Forecourt greenery", garden + new Vector3(0, 0.59f, 0), new Vector3(1.0f, 1.15f, 1.0f), 0f, null);
+            for (int side = 0; side < 2; side++)
+            {
+                float x = side == 0 ? -3.1f : 0.1f;
+                PlaceSizedModel("KenneyFurniture/bench", "Neighbourhood waiting bench", new Vector3(x, 0.44f, -4.55f), new Vector3(1.35f, 0.83f, 0.62f), 0f, null);
+            }
+        }
+
+        private void SeedOpeningQueue()
+        {
+            ShopRuntime first = shops[0];
+            for (int i = 0; i < 2; i++)
+            {
+                Spawn(first);
+                Customer customer = customers[customers.Count - 1];
+                customer.body.transform.position = customer.target;
+                customer.phase = CustomerPhase.Queued;
             }
         }
 
@@ -1271,10 +1305,12 @@ namespace RepairTown
             PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "Display shelving", c + new Vector3(-2.7f, 0.98f, 3.75f), new Vector3(2.1f, 1.5f, 0.72f), 0f, root);
             PlaceSizedModel(index == 0 ? "KenneyFurniture/televisionModern" : "KenneyFurniture/lampRoundFloor", "Featured secondhand item", c + new Vector3(1.2f, 0.76f, 2.5f), index == 0 ? new Vector3(1.8f, 1.15f, 0.65f) : new Vector3(0.7f, 1.6f, 0.7f), 0f, root);
             PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Store checkout", c + new Vector3(3.2f, 0.64f, 0.35f), new Vector3(1.25f, 0.9f, 0.85f), 0f, root);
-            PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "Second display shelving", c + new Vector3(2.8f, 0.98f, 3.75f), new Vector3(2.1f, 1.5f, 0.72f), 0f, root);
+            PlaceSizedModel(index == 0 ? "KenneyFurniture/bookcaseOpenLow" : "KenneyFurniture/bookcaseClosed", "Second display shelving", c + new Vector3(2.8f, 0.98f, 3.75f), new Vector3(2.1f, 1.5f, 0.72f), 0f, root);
             PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Center display table", c + new Vector3(-0.65f, 0.62f, 1.95f), new Vector3(1.45f, 0.85f, 0.9f), 0f, root);
             PlaceSizedModel(index == 0 ? "KenneyFurniture/radio" : "KenneyFurniture/lampRoundFloor", "Center featured item", c + new Vector3(-0.65f, 1.26f, 1.95f), index == 0 ? new Vector3(0.95f, 0.5f, 0.48f) : new Vector3(0.55f, 1.25f, 0.55f), 18f, root);
             PlaceSizedModel(index == 0 ? "KenneyFurniture/televisionVintage" : "KenneyFurniture/sideTableDrawers", "Side featured item", c + new Vector3(2.6f, 0.62f, 1.95f), index == 0 ? new Vector3(1.3f, 0.95f, 0.65f) : new Vector3(1.05f, 0.85f, 0.8f), -10f, root);
+            PlaceSizedModel(index == 0 ? "KenneyFurniture/computerKeyboard" : "KenneyFurniture/books", "Small resale item", c + new Vector3(-0.65f, 1.43f, 1.76f), new Vector3(0.68f, 0.18f, 0.38f), 8f, root);
+            PlaceSizedModel("KenneyFurniture/pottedPlant", "Resale shop greenery", c + new Vector3(-4.0f, 0.63f, -1.68f), new Vector3(0.65f, 1.2f, 0.65f), 0f, root);
             for (int paving = 0; paving < 4; paving++)
                 Cube("Interior floor seam", c + new Vector3(-3.3f + paving * 2.2f, 0.228f, 0.9f), new Vector3(0.018f, 0.006f, 6.8f), new Color(0.72f, 0.68f, 0.57f), root);
             for (int paving = 0; paving < 3; paving++)
@@ -1432,14 +1468,22 @@ namespace RepairTown
             Cube("Counter", c + new Vector3(-3.7f, 0.64f, -1.1f), new Vector3(0.72f, 1.28f, 1.1f), new Color(0.60f, 0.41f, 0.31f), shop.building.transform);
             PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Service drawer unit", c + new Vector3(3.45f, 0.63f, 0.35f), new Vector3(1.05f, 0.85f, 0.75f), 0f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/radio", "Radio awaiting repair", c + new Vector3(3.45f, 1.18f, 0.35f), new Vector3(0.55f, 0.35f, 0.35f), 15f, shop.building.transform);
+            PlaceSizedModel("KenneyFurniture/computerKeyboard", "Diagnostic keyboard", c + new Vector3(3.45f, 1.11f, -0.05f), new Vector3(0.48f, 0.08f, 0.20f), 0f, shop.building.transform);
+            PlaceSizedModel("KenneyFurniture/computerMouse", "Diagnostic mouse", c + new Vector3(3.82f, 1.11f, -0.02f), new Vector3(0.12f, 0.06f, 0.19f), 0f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "Parts shelves", c + new Vector3(3.42f, 0.95f, 2.65f), new Vector3(1.55f, 1.45f, 0.7f), 0f, shop.building.transform);
+            PlaceSizedModel("KenneyFurniture/books", "Repair manuals", c + new Vector3(3.42f, 1.44f, 2.58f), new Vector3(0.54f, 0.30f, 0.32f), 0f, shop.building.transform);
+            if (shop.index == 0)
+            {
+                PlaceSizedModel("KenneyFurniture/lampWall", "Left service wall lamp", c + new Vector3(-3.87f, 2.45f, 4.06f), new Vector3(0.42f, 0.57f, 0.30f), 0f, shop.building.transform);
+                PlaceSizedModel("KenneyFurniture/lampWall", "Right service wall lamp", c + new Vector3(3.87f, 2.45f, 4.06f), new Vector3(0.42f, 0.57f, 0.30f), 0f, shop.building.transform);
+                PlaceSizedModel("KenneyFurniture/lampRoundTable", "Customer counter light", c + new Vector3(-3.68f, 1.33f, -1.10f), new Vector3(0.36f, 0.56f, 0.36f), 0f, shop.building.transform);
+            }
             PlaceSizedModel("KenneyFurniture/cardboardBoxClosed", "Stored repair parts", c + new Vector3(2.25f, 0.43f, 3.0f), new Vector3(0.7f, 0.53f, 0.6f), 15f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/trashcan", "Recycling bin", c + new Vector3(-3.65f, 0.49f, 2.75f), new Vector3(0.52f, 0.62f, 0.52f), 0f, shop.building.transform);
             for (int pot = 0; pot < 2; pot++)
             {
                 float x = pot == 0 ? -4.05f : 4.05f;
-                Cylinder("Entry planter", c + new Vector3(x, 0.34f, -2.55f), new Vector3(0.33f, 0.34f, 0.33f), new Color(0.70f, 0.42f, 0.29f), shop.building.transform);
-                Sphere("Entry foliage", c + new Vector3(x, 0.93f, -2.55f), new Vector3(0.72f, 0.9f, 0.72f), new Color(0.23f, 0.56f, 0.37f), shop.building.transform);
+                PlaceSizedModel(pot == 0 ? "KenneyFurniture/plantSmall1" : "KenneyFurniture/plantSmall2", "Entry foliage", c + new Vector3(x, 0.60f, -2.55f), new Vector3(0.62f, 1.13f, 0.62f), 0f, shop.building.transform);
             }
             shop.waitingShelter = new GameObject("Expanded waiting area");
             shop.waitingShelter.transform.SetParent(shop.building.transform, false);
@@ -1518,25 +1562,41 @@ namespace RepairTown
                 switch ((RenovationPart)part)
                 {
                     case RenovationPart.Floor:
-                        for (int tile = 0; tile < 3; tile++)
-                            Cube("Renovated floor inlay", c + new Vector3(-3.4f + tile * 1.2f + (stage - 1) * 0.7f, 0.218f, -1.8f + stage * 0.55f), new Vector3(0.78f, 0.012f, 0.78f), stage % 2 == 0 ? Teal : new Color(0.75f, 0.53f, 0.34f), parent);
+                        if (stage == 1 || stage == 3)
+                            Cube("Polished floor border", c + new Vector3(stage == 1 ? -3.75f : 3.75f, 0.218f, 0.75f), new Vector3(0.16f, 0.012f, 5.9f), Teal, parent);
+                        else
+                            Cube("Polished floor border", c + new Vector3(0f, 0.218f, stage == 2 ? 3.74f : -2.18f), new Vector3(7.7f, 0.012f, 0.16f), Teal, parent);
                         break;
                     case RenovationPart.Lighting:
-                        PlaceSizedModel("KenneyFurniture/lampRoundFloor", "Installed floor light", c + new Vector3(stage % 2 == 0 ? 3.7f : -3.7f, 0.98f, -1.45f + stage * 0.9f), new Vector3(0.42f, 1.75f, 0.42f), 0f, parent);
+                        if (stage <= 2)
+                            PlaceSizedModel("KenneyFurniture/lampRoundFloor", "Installed corner light", c + new Vector3(stage == 1 ? -3.75f : 3.75f, 0.98f, -0.55f), new Vector3(0.42f, 1.75f, 0.42f), 0f, parent);
+                        else
+                        {
+                            float x = stage == 3 ? -1.9f : 1.9f;
+                            Cylinder("Pendant light cord", c + new Vector3(x, 2.94f, 1.15f), new Vector3(0.025f, 0.32f, 0.025f), Navy, parent);
+                            Sphere("Pendant light shade", c + new Vector3(x, 2.60f, 1.15f), new Vector3(0.42f, 0.19f, 0.42f), new Color(1f, 0.85f, 0.47f), parent);
+                        }
                         break;
                     case RenovationPart.Shelves:
-                        PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "New stock shelving", c + new Vector3(-3.8f + (stage - 1) * 0.82f, 1.0f, 3.55f), new Vector3(0.72f, 1.48f, 0.55f), 0f, parent);
-                        PlaceSizedModel(stage % 2 == 0 ? "KenneyFurniture/radio" : "KenneyFurniture/toaster", "Shelf product", c + new Vector3(-3.8f + (stage - 1) * 0.82f, 1.8f, 3.45f), new Vector3(0.45f, 0.34f, 0.38f), 0f, parent);
+                        float shelfX = stage <= 2 ? -3.45f : 3.45f;
+                        if (stage % 2 == 1)
+                            PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "New stock shelving", c + new Vector3(shelfX, 0.98f, 3.45f), new Vector3(0.74f, 1.42f, 0.55f), 0f, parent);
+                        else
+                            PlaceSizedModel(stage == 2 ? "KenneyFurniture/radio" : "KenneyFurniture/toaster", "Restored shelf product", c + new Vector3(shelfX, 1.72f, 3.38f), new Vector3(0.43f, 0.33f, 0.35f), 0f, parent);
                         break;
                     case RenovationPart.Workbenches:
-                        PlaceSizedModel(stage < 3 ? "KenneyFurniture/chairDesk" : "KenneyFurniture/sideTableDrawers", "Workbench addition", c + new Vector3(-3.25f + (stage - 1) * 1.65f, 0.55f, 1.65f), new Vector3(0.75f, 0.86f, 0.75f), stage % 2 == 0 ? 18f : -18f, parent);
+                        float benchX = stage <= 2 ? -3.45f : 3.45f;
+                        if (stage % 2 == 1)
+                            PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Workbench side cabinet", c + new Vector3(benchX, 0.58f, 0.55f), new Vector3(0.75f, 0.78f, 0.62f), 0f, parent);
+                        else
+                            PlaceSizedModel("KenneyFurniture/radio", "Workbench diagnostic tool", c + new Vector3(benchX, 1.14f, 0.55f), new Vector3(0.44f, 0.29f, 0.34f), 0f, parent);
                         break;
                     case RenovationPart.Equipment:
-                        PlaceSizedModel(stage % 2 == 0 ? "KenneyFurniture/televisionVintage" : "KenneyFurniture/kitchenBlender", "New repair equipment", c + new Vector3(-2.5f + (stage - 1) * 1.52f, 0.58f, 2.45f), new Vector3(0.75f, 0.82f, 0.62f), 0f, parent);
+                        PlaceSizedModel(stage % 2 == 0 ? "KenneyFurniture/televisionVintage" : "KenneyFurniture/kitchenBlender", "New repair equipment", c + new Vector3(-2.1f + (stage - 1) * 1.38f, 1.97f, 3.56f), new Vector3(0.52f, 0.43f, 0.38f), 0f, parent);
                         break;
                     case RenovationPart.Exterior:
                         PlaceSizedModel("KenneyBuilding/column", "Restored entrance column", c + new Vector3(stage % 2 == 0 ? 3.9f : -3.9f, 1.25f, -1.45f + (stage - 1) * 0.15f), new Vector3(0.35f, 2.5f, 0.35f), 0f, parent);
-                        if (stage >= 3) Cube("New shop awning", c + new Vector3(0, 3.05f, -1.55f + (stage - 3) * 0.5f), new Vector3(3.2f, 0.12f, 0.65f), Coral, parent);
+                        if (stage >= 3) Cube("Restored facade trim", c + new Vector3(0, 3.44f, 4.05f + (stage - 3) * 0.22f), new Vector3(5.2f, 0.11f, 0.16f), Coral, parent);
                         break;
                 }
             }
@@ -1557,14 +1617,11 @@ namespace RepairTown
                 renovationMarkerPoints[i] = c + offsets[i];
                 GameObject marker = new GameObject("Renovation hotspot " + (RenovationPart)i);
                 marker.transform.SetParent(shops[0].building.transform, false);
-                Sphere("Upgrade marker", renovationMarkerPoints[i], new Vector3(0.45f, 0.45f, 0.45f), new Color(0.18f, 0.73f, 0.72f), marker.transform);
-                GameObject plus = new GameObject("Plus", typeof(TextMesh));
-                plus.transform.SetParent(marker.transform, false);
-                plus.transform.position = renovationMarkerPoints[i] + new Vector3(0, 0.30f, 0);
-                plus.transform.rotation = Quaternion.Euler(45f, 0f, 0f);
-                TextMesh text = plus.GetComponent<TextMesh>();
-                text.text = "+"; text.font = font; text.fontSize = 70; text.characterSize = 0.10f;
-                text.anchor = TextAnchor.MiddleCenter; text.color = Color.white;
+                Vector3 badge = renovationMarkerPoints[i];
+                Cylinder("Upgrade badge gold rim", badge, new Vector3(0.29f, 0.045f, 0.29f), new Color(1f, 0.78f, 0.29f), marker.transform);
+                Cylinder("Upgrade badge teal face", badge + new Vector3(0f, 0.055f, 0f), new Vector3(0.24f, 0.035f, 0.24f), Teal, marker.transform);
+                Cube("Upgrade plus horizontal", badge + new Vector3(0f, 0.10f, 0f), new Vector3(0.27f, 0.022f, 0.065f), Color.white, marker.transform);
+                Cube("Upgrade plus vertical", badge + new Vector3(0f, 0.10f, 0f), new Vector3(0.065f, 0.023f, 0.27f), Color.white, marker.transform);
                 renovationMarkers[i] = marker;
             }
             RefreshRenovationMarkers();
@@ -2589,6 +2646,9 @@ namespace RepairTown
             image.type = Image.Type.Sliced;
             image.color = color;
             Button button = obj.GetComponent<Button>();
+            Shadow shadow = obj.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.04f, 0.10f, 0.15f, 0.26f);
+            shadow.effectDistance = new Vector2(0f, -3f);
             button.onClick.AddListener(action);
             GameObject textObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
             textObj.transform.SetParent(obj.transform, false);
