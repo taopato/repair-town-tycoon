@@ -1375,7 +1375,10 @@ namespace RepairTown
                 lightObject.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
             }
             RenderSettings.ambientLight = new Color(0.68f, 0.73f, 0.78f);
-            Cube("Ground", new Vector3(16.5f, -0.22f, 23f), new Vector3(88, 0.4f, 70f), new Color(0.84f, 0.85f, 0.74f));
+            // Keep the portrait camera over terrain even at its minimum zoom.
+            Cube("Ground", new Vector3(16.5f, -0.22f, 0f), new Vector3(88, 0.4f, 116f), new Color(0.84f, 0.85f, 0.74f));
+            Cube("Foreground green", new Vector3(16.5f, 0.005f, -20f), new Vector3(88f, 0.03f, 21f), new Color(0.52f, 0.68f, 0.49f));
+            Cube("Roadside verge", new Vector3(16.5f, 0.025f, -10.25f), new Vector3(88f, 0.025f, 1.4f), new Color(0.68f, 0.76f, 0.55f));
             Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 17f), new Vector3(88f, 0.03f, 16f), new Color(0.52f, 0.68f, 0.49f));
             Cube("Park walking path", new Vector3(16.5f, 0.027f, 15.3f), new Vector3(88f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f));
             Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(88, 0.07f, 3.3f), Road);
@@ -1609,6 +1612,16 @@ namespace RepairTown
             SoftCube("Shop sign", c + new Vector3(0, 2.8f, 4.02f), new Vector3(3.4f, 0.65f, 0.18f), signColors[shop.index], shop.building.transform);
             Sphere("Left sign fastener", c + new Vector3(-1.49f, 2.8f, 3.91f), new Vector3(0.08f, 0.08f, 0.05f), Cream, shop.building.transform);
             Sphere("Right sign fastener", c + new Vector3(1.49f, 2.8f, 3.91f), new Vector3(0.08f, 0.08f, 0.05f), Cream, shop.building.transform);
+            Sphere("Workshop emblem rim", c + new Vector3(-2.13f, 2.8f, 3.95f), new Vector3(0.68f, 0.68f, 0.12f), Navy, shop.building.transform);
+            Sphere("Workshop emblem enamel", c + new Vector3(-2.13f, 2.8f, 3.85f), new Vector3(0.53f, 0.53f, 0.08f), shop.color, shop.building.transform);
+            Sphere("Workshop emblem gear", c + new Vector3(-2.13f, 2.8f, 3.77f), new Vector3(0.28f, 0.28f, 0.05f), Cream, shop.building.transform);
+            for (int tooth = 0; tooth < 8; tooth++)
+            {
+                float angle = tooth * Mathf.PI / 4f;
+                GameObject gearTooth = SoftCube("Workshop emblem tooth", c + new Vector3(-2.13f + Mathf.Sin(angle) * 0.16f, 2.8f + Mathf.Cos(angle) * 0.16f, 3.74f), new Vector3(0.09f, 0.16f, 0.04f), Cream, shop.building.transform);
+                gearTooth.transform.rotation = Quaternion.Euler(0f, 0f, -tooth * 45f);
+            }
+            Sphere("Workshop emblem hub", c + new Vector3(-2.13f, 2.8f, 3.71f), new Vector3(0.11f, 0.11f, 0.035f), shop.color, shop.building.transform);
             SoftCube("Exterior step", c + new Vector3(0, 0.08f, -2.73f), new Vector3(4.2f, 0.12f, 0.55f), new Color(0.74f, 0.68f, 0.59f), shop.building.transform);
             for (int lamp = 0; lamp < 2; lamp++)
             {
@@ -1929,7 +1942,7 @@ namespace RepairTown
                 station.coinBurst[coin] = Sphere("Earned gold " + coin, p + new Vector3(0, 1.3f, 0), new Vector3(0.18f, 0.045f, 0.18f), new Color(1f, 0.75f, 0.16f), stationRoot.transform);
                 station.coinBurst[coin].SetActive(false);
             }
-            GameObject worker = CreatePerson("Repair worker", p + new Vector3(0, 0.08f, 1.35f), shop.color, stationRoot.transform, out Transform leftArm, out _, out _, out _);
+            GameObject worker = CreatePerson("Repair worker", p + new Vector3(0, 0.08f, 1.35f), shop.color, stationRoot.transform, out Transform leftArm, out _, out _, out _, shop.index * MaxStations + index);
             worker.transform.localRotation = Quaternion.Euler(0, 180f, 0);
             station.workerArm = leftArm;
             station.workerAnimator = worker.GetComponentInChildren<Animator>();
@@ -4086,13 +4099,13 @@ namespace RepairTown
             return instance;
         }
 
-        private static GameObject CreatePerson(string name, Vector3 position, Color shirt, Transform parent, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg)
+        private static GameObject CreatePerson(string name, Vector3 position, Color shirt, Transform parent, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg, int appearanceIndex = -1)
         {
             GameObject root = new GameObject(name);
             if (parent != null) root.transform.SetParent(parent);
             root.transform.position = position;
             string[] characters = name == "Repair worker" ? MiniWorkerNames : MiniCharacterNames;
-            int characterIndex = UnityEngine.Random.Range(0, characters.Length);
+            int characterIndex = appearanceIndex < 0 ? UnityEngine.Random.Range(0, characters.Length) : appearanceIndex % characters.Length;
             if (name == "Customer")
             {
                 if (lastCustomerCharacterIndex >= 0)
