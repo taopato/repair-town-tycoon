@@ -169,7 +169,7 @@ namespace RepairTown
             if (save.city.completionRewardClaimed || !Evaluate(save).complete) return false;
             save.city.completionRewardClaimed = true;
             save.city.modernCenterUnlocked = true;
-            save.coins += 2500;
+            PlayerProfileStats.CreditCoins(save, 2500);
             save.diamonds += 20;
             return true;
         }
