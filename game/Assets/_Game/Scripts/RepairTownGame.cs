@@ -77,6 +77,9 @@ namespace RepairTown
         private readonly List<Customer> customers = new List<Customer>();
         private readonly Dictionary<string, Text> labels = new Dictionary<string, Text>();
         private readonly Dictionary<string, Button> buttons = new Dictionary<string, Button>();
+        private readonly TextMesh[] shopSigns = new TextMesh[4];
+        private static readonly string[] TurkishShopSigns = { "EV", "TEL", "PC", "BİS" };
+        private static readonly string[] EnglishShopSigns = { "HOME", "PHONE", "PC", "BIKE" };
         private Canvas canvas;
         private RectTransform safeRoot;
         private Rect lastSafeArea;
@@ -132,6 +135,7 @@ namespace RepairTown
         private bool settingsTestMode;
         private bool offlineTestMode;
         private float smokeStartedAt;
+        private float nextMobileDiagnostic;
         private bool UsePortraitLayout { get { return renderPortraitMode || Application.isMobilePlatform || Screen.height > Screen.width * 1.1f; } }
 
         private sealed class ShopRuntime
@@ -616,6 +620,11 @@ namespace RepairTown
 
         private void Update()
         {
+            if (Debug.isDebugBuild && Application.isMobilePlatform && Time.realtimeSinceStartup >= nextMobileDiagnostic)
+            {
+                nextMobileDiagnostic = Time.realtimeSinceStartup + 10f;
+                Debug.Log("MOBILE_HEARTBEAT frame=" + Time.frameCount + " timeScale=" + Time.timeScale + " jobs=" + completedJobs + " customers=" + customers.Count);
+            }
             UpdateSafeArea();
             float dt = Mathf.Min(Time.deltaTime, 0.1f);
             if (dt <= 0f) return;
@@ -1059,7 +1068,8 @@ namespace RepairTown
                 Cube("Display window glass", c + new Vector3(x, 1.88f, 4.1f), new Vector3(1.42f, 1.28f, 0.06f), new Color(0.47f, 0.73f, 0.78f), shop.building.transform);
                 Cube("Window reflection", c + new Vector3(x - 0.34f, 1.9f, 4.045f), new Vector3(0.08f, 0.95f, 0.025f), new Color(0.79f, 0.91f, 0.9f), shop.building.transform);
             }
-            Cube("Shop sign", c + new Vector3(0, 2.8f, 4.02f), new Vector3(3.4f, 0.65f, 0.18f), new Color(1f, 0.87f, 0.42f), shop.building.transform);
+            Color[] signColors = { new Color(1f, 0.87f, 0.42f), Coral, Teal, new Color(0.38f, 0.62f, 0.42f) };
+            Cube("Shop sign", c + new Vector3(0, 2.8f, 4.02f), new Vector3(3.4f, 0.65f, 0.18f), signColors[shop.index], shop.building.transform);
             Cube("Exterior step", c + new Vector3(0, 0.08f, -2.73f), new Vector3(4.2f, 0.12f, 0.55f), new Color(0.74f, 0.68f, 0.59f), shop.building.transform);
             for (int lamp = 0; lamp < 2; lamp++)
             {
@@ -1067,17 +1077,18 @@ namespace RepairTown
                 Cylinder("Hanging light", c + new Vector3(x, 2.7f, 1.5f), new Vector3(0.27f, 0.12f, 0.27f), new Color(1f, 0.88f, 0.55f), shop.building.transform);
                 Cylinder("Light cord", c + new Vector3(x, 3.04f, 1.5f), new Vector3(0.025f, 0.30f, 0.025f), Navy, shop.building.transform);
             }
-            GameObject signNumber = new GameObject("Shop number", typeof(TextMesh));
+            GameObject signNumber = new GameObject("Shop name", typeof(TextMesh));
             signNumber.transform.SetParent(shop.building.transform, false);
             signNumber.transform.position = c + new Vector3(0, 2.8f, 3.88f);
             TextMesh number = signNumber.GetComponent<TextMesh>();
             number.font = font;
-            number.text = (shop.index + 1).ToString("00");
+            number.text = ShopSignText(shop.index);
             number.fontSize = 64;
             number.characterSize = 0.10f;
             number.anchor = TextAnchor.MiddleCenter;
             number.alignment = TextAlignment.Center;
-            number.color = Navy;
+            number.color = shop.index == 0 ? Navy : Color.white;
+            shopSigns[shop.index] = number;
             Cube("Tool shelf", c + new Vector3(2.9f, 1.55f, 3.85f), new Vector3(2.15f, 0.10f, 0.62f), Navy, shop.building.transform);
             for (int i = 0; i < 3; i++)
                 Cube("Spare parts box", c + new Vector3(2.25f + i * 0.62f, 1.82f, 3.85f), new Vector3(0.44f, 0.45f, 0.43f), i == 1 ? Teal : Cream, shop.building.transform);
@@ -1540,9 +1551,15 @@ namespace RepairTown
             if (opening && upgradesPanel != null) upgradesPanel.SetActive(false);
             if (opening && workerPanel != null) workerPanel.SetActive(false);
             if (opening && rewardsPanel != null) rewardsPanel.SetActive(false);
-            if (opening) { cityInput.text = save.cityName; nicknameInput.text = save.nickname; }
-            else CommitNames();
+            if (!opening) CommitNames();
             settingsPanel.SetActive(opening);
+            if (opening)
+            {
+                cityInput.text = string.IsNullOrEmpty(save.cityName) ? T("title") : save.cityName;
+                nicknameInput.text = string.IsNullOrEmpty(save.nickname) ? T("defaultPlayer") : save.nickname;
+                cityInput.ForceLabelUpdate();
+                nicknameInput.ForceLabelUpdate();
+            }
             if (opening) { timeScaleBeforeSettings = Time.timeScale; Time.timeScale = 0f; }
             else Time.timeScale = timeScaleBeforeSettings;
             RefreshAll();
@@ -1983,9 +2000,16 @@ namespace RepairTown
             return button;
         }
 
+        private string ShopSignText(int index)
+        {
+            return (save.language == "tr" ? TurkishShopSigns : EnglishShopSigns)[index];
+        }
+
         private void RefreshAll()
         {
             if (labels.Count == 0) return;
+            for (int i = 0; i < shopSigns.Length; i++)
+                if (shopSigns[i] != null) shopSigns[i].text = ShopSignText(i);
             ShopRuntime shop = shops[selectedShop];
             coinText.text = save.coins + " " + T("coins");
             diamondText.text = save.diamonds + " " + T("diamonds");

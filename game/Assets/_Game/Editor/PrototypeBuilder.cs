@@ -64,13 +64,19 @@ namespace RepairTown.EditorTools
             BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-0.9.6-arm64-dev.apk");
         }
 
+        [MenuItem("Repair Town/Build Android Shareable Preview APK")]
+        public static void BuildAndroidPreview()
+        {
+            BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-0.9.6-arm64-preview.apk", false);
+        }
+
         [MenuItem("Repair Town/Build Android ARMv7 Emulator APK")]
         public static void BuildAndroidArmv7Emulator()
         {
             BuildAndroidForArchitecture(AndroidArchitecture.ARMv7, "RepairTown-0.9.6-armv7-emulator-dev.apk");
         }
 
-        private static void BuildAndroidForArchitecture(AndroidArchitecture architecture, string fileName)
+        private static void BuildAndroidForArchitecture(AndroidArchitecture architecture, string fileName, bool development = true)
         {
             EnsureScene();
             EnsureCharacterController();
@@ -85,6 +91,7 @@ namespace RepairTown.EditorTools
             PlayerSettings.Android.bundleVersionCode = 16;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = architecture;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, true);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             EditorUserBuildSettings.buildAppBundle = false;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
@@ -95,7 +102,7 @@ namespace RepairTown.EditorTools
                 scenes = new[] { ScenePath },
                 locationPathName = path,
                 target = BuildTarget.Android,
-                options = BuildOptions.Development
+                options = development ? BuildOptions.Development : BuildOptions.None
             };
             BuildReport report = BuildPipeline.BuildPlayer(options);
             if (report.summary.result != BuildResult.Succeeded) throw new Exception("Android build failed: " + report.summary.result);
