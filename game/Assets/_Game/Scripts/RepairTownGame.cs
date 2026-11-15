@@ -109,6 +109,7 @@ namespace RepairTown
         private RectTransform objectiveProgressFill;
         private readonly Image[] renovationProgressImages = new Image[BuildingInvestment.PartCount];
         private readonly Image[] renovationBadgeImages = new Image[BuildingInvestment.PartCount];
+        private readonly Image[] dailyGoalProgressImages = new Image[DailyMissions.Count];
         private GameObject settingsPanel;
         private GameObject profilePanel;
         private GameObject goalsPanel;
@@ -3205,7 +3206,8 @@ namespace RepairTown
             rect.sizeDelta = new Vector2(760f, 830f);
             Image background = card.GetComponent<Image>();
             background.sprite = RoundedUiSprite(); background.type = Image.Type.Sliced; background.color = Cream;
-            ModalLabel("goalsTitle", new Vector2(0f, 342f), new Vector2(650f, 65f), 39, Navy, card.transform);
+            AddModalHeader(card.transform, new Vector2(0f, 342f), new Vector2(730f, 93f));
+            ModalLabel("goalsTitle", new Vector2(0f, 342f), new Vector2(650f, 65f), 39, Color.white, card.transform);
             ModalLabel("goalsMain", new Vector2(0f, 272f), new Vector2(670f, 54f), 24, Road, card.transform);
             ModalLabel("goalsCity", new Vector2(0f, 218f), new Vector2(670f, 46f), 22, Road, card.transform);
             for (int i = 0; i < DailyMissions.Count; i++)
@@ -3219,13 +3221,64 @@ namespace RepairTown
                 rowRect.anchoredPosition = new Vector2(0f, y); rowRect.sizeDelta = new Vector2(690f, 119f);
                 Image rowImage = row.GetComponent<Image>();
                 rowImage.sprite = RoundedUiSprite(); rowImage.type = Image.Type.Sliced;
-                rowImage.color = new Color(1f, 0.99f, 0.94f, 1f);
-                ModalLabel("dailyGoal" + i, new Vector2(-100f, y), new Vector2(440f, 99f), 24, Navy, card.transform);
+                rowImage.color = new Color(1f, 0.995f, 0.97f, 1f);
+                rowImage.raycastTarget = false;
+                ModalLabel("dailyGoal" + i, new Vector2(-70f, y + 8f), new Vector2(390f, 76f), 22, Navy, card.transform);
+                labels["dailyGoal" + i].alignment = TextAnchor.MiddleLeft;
+                AddDailyGoalProgress(row.transform, i);
                 MakeButton("dailyClaim" + i, "", new Vector2(245f, y), new Vector2(160f, 68f), () => ClaimDailyMission(index), false, i == 2 ? new Color(0.50f, 0.48f, 0.72f) : Teal, false, card.transform);
             }
             ModalLabel("goalsReset", new Vector2(0f, -302f), new Vector2(680f, 35f), 20, Road, card.transform);
             MakeButton("goalsClose", "", new Vector2(0f, -361f), new Vector2(570f, 65f), ToggleGoalsPanel, false, Navy, false, card.transform);
             goalsPanel.SetActive(false);
+        }
+
+        private void AddDailyGoalProgress(Transform row, int index)
+        {
+            GameObject badge = new GameObject("Daily goal badge", typeof(RectTransform), typeof(Image));
+            badge.transform.SetParent(row, false);
+            RectTransform badgeRect = badge.GetComponent<RectTransform>();
+            badgeRect.anchorMin = badgeRect.anchorMax = badgeRect.pivot = new Vector2(0.5f, 0.5f);
+            badgeRect.anchoredPosition = new Vector2(-294f, 7f);
+            badgeRect.sizeDelta = new Vector2(46f, 46f);
+            Image badgeImage = badge.GetComponent<Image>();
+            badgeImage.sprite = MobileIconFactory.Circle();
+            badgeImage.color = index == 2 ? new Color(0.50f, 0.48f, 0.72f) : Teal;
+            badgeImage.raycastTarget = false;
+            GameObject symbol = new GameObject("Daily goal symbol", typeof(RectTransform), typeof(Image));
+            symbol.transform.SetParent(badge.transform, false);
+            RectTransform symbolRect = symbol.GetComponent<RectTransform>();
+            symbolRect.anchorMin = symbolRect.anchorMax = symbolRect.pivot = new Vector2(0.5f, 0.5f);
+            symbolRect.sizeDelta = new Vector2(30f, 30f);
+            Image symbolImage = symbol.GetComponent<Image>();
+            symbolImage.sprite = MobileIconFactory.Icon(index == 2 ? 8 : 1);
+            symbolImage.color = Color.white;
+            symbolImage.raycastTarget = false;
+
+            GameObject track = new GameObject("Daily goal progress track", typeof(RectTransform), typeof(Image));
+            track.transform.SetParent(row, false);
+            RectTransform trackRect = track.GetComponent<RectTransform>();
+            trackRect.anchorMin = trackRect.anchorMax = trackRect.pivot = new Vector2(0.5f, 0.5f);
+            trackRect.anchoredPosition = new Vector2(-70f, -46f);
+            trackRect.sizeDelta = new Vector2(385f, 7f);
+            Image trackImage = track.GetComponent<Image>();
+            trackImage.sprite = RoundedUiSprite();
+            trackImage.type = Image.Type.Sliced;
+            trackImage.color = new Color(0.80f, 0.84f, 0.82f);
+            trackImage.raycastTarget = false;
+            GameObject fill = new GameObject("Daily goal progress fill", typeof(RectTransform), typeof(Image));
+            fill.transform.SetParent(track.transform, false);
+            RectTransform fillRect = fill.GetComponent<RectTransform>();
+            fillRect.anchorMin = Vector2.zero;
+            fillRect.anchorMax = Vector2.one;
+            fillRect.offsetMin = fillRect.offsetMax = Vector2.zero;
+            Image fillImage = fill.GetComponent<Image>();
+            fillImage.sprite = RoundedUiSprite();
+            fillImage.type = Image.Type.Filled;
+            fillImage.fillMethod = Image.FillMethod.Horizontal;
+            fillImage.color = index == 2 ? new Color(0.50f, 0.48f, 0.72f) : Teal;
+            fillImage.raycastTarget = false;
+            dailyGoalProgressImages[index] = fillImage;
         }
 
         private InputField MakeNameInput(string objectName, Vector2 position, Transform parent)
@@ -3460,6 +3513,7 @@ namespace RepairTown
                 long progress = DailyMissions.Progress(save, i);
                 bool claimed = DailyMissions.IsClaimed(save, i);
                 labels["dailyGoal" + i].text = T("dailyGoal" + i) + "\n" + progress + "/" + DailyMissions.Goal(i) + "  ·  +" + DailyMissions.CoinRewards[i] + " " + T("coins");
+                dailyGoalProgressImages[i].fillAmount = Mathf.Clamp01((float)progress / DailyMissions.Goal(i));
                 labels["dailyClaim" + i].text = claimed ? T("dailyTaken") : progress >= DailyMissions.Goal(i) ? T("dailyClaim") : T("dailyWait");
                 buttons["dailyClaim" + i].interactable = !claimed && progress >= DailyMissions.Goal(i);
             }
