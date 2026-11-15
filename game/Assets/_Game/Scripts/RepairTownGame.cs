@@ -2788,12 +2788,16 @@ namespace RepairTown
             rect.sizeDelta = new Vector2(680f, 590f);
             Image workerBackground = card.GetComponent<Image>();
             workerBackground.sprite = RoundedUiSprite(); workerBackground.type = Image.Type.Sliced; workerBackground.color = Cream;
-            ModalLabel("workerTitle", new Vector2(-35, 238), new Vector2(480, 65), 35, Navy, card.transform);
-            MakeButton("workerClose", "×", new Vector2(275, 240), new Vector2(65, 60), CloseWorkerPanel, false, Navy, false, card.transform);
+            AddModalHeader(card.transform, new Vector2(0f, 238f), new Vector2(650f, 96f));
+            ModalLabel("workerTitle", new Vector2(-35, 238), new Vector2(480, 65), 35, Color.white, card.transform);
+            MakeButton("workerClose", "×", new Vector2(275, 240), new Vector2(65, 60), CloseWorkerPanel, false, Coral, false, card.transform);
             ModalLabel("workerHint", new Vector2(0, 158), new Vector2(550, 65), 24, Road, card.transform);
             MakeButton("workerHire", "", new Vector2(0, 62), new Vector2(540, 82), HireWorker, false, new Color(0.74f, 0.55f, 0.24f), false, card.transform);
             MakeButton("workerSkill", "", new Vector2(0, -44), new Vector2(540, 76), UpgradeWorker, false, Teal, false, card.transform);
             MakeButton("workerCoinSkill", "", new Vector2(0, -142), new Vector2(540, 76), TrainWorkerWithCoins, false, Coral, false, card.transform);
+            StyleUpgradeRow("workerHire", 2, new Color(0.77f, 0.59f, 0.27f));
+            StyleUpgradeRow("workerSkill", 5, Teal);
+            StyleUpgradeRow("workerCoinSkill", 8, Coral);
             ModalLabel("workerHireHint", new Vector2(0, -233), new Vector2(550, 58), 21, Road, card.transform);
             workerPanel.SetActive(false);
         }
@@ -2806,12 +2810,17 @@ namespace RepairTown
             RectTransform rect = card.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
             rect.sizeDelta = new Vector2(730f, 620f);
-            card.GetComponent<Image>().color = Cream;
-            ModalLabel("rewardsTitle", new Vector2(0, 250), new Vector2(630, 65), 37, Navy, card.transform);
+            Image rewardsBackground = card.GetComponent<Image>();
+            rewardsBackground.sprite = RoundedUiSprite(); rewardsBackground.type = Image.Type.Sliced; rewardsBackground.color = Cream;
+            AddModalHeader(card.transform, new Vector2(0f, 250f), new Vector2(700f, 92f));
+            ModalLabel("rewardsTitle", new Vector2(0, 250), new Vector2(630, 65), 37, Color.white, card.transform);
             ModalLabel("rewardsHint", new Vector2(0, 175), new Vector2(630, 70), 23, Road, card.transform);
             MakeButton("dailyDiamond", "", new Vector2(0, 75), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
             MakeButton("videoDiamond", "", new Vector2(0, -30), new Vector2(570, 80), () => { }, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
             MakeButton("diamondShop", "", new Vector2(0, -135), new Vector2(570, 80), () => { }, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
+            StyleUpgradeRow("dailyDiamond", 9, Teal);
+            StyleUpgradeRow("videoDiamond", 3, new Color(0.38f, 0.58f, 0.77f));
+            StyleUpgradeRow("diamondShop", 9, new Color(0.50f, 0.48f, 0.72f));
             MakeButton("rewardsClose", "", new Vector2(0, -245), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
             buttons["videoDiamond"].interactable = false;
             buttons["diamondShop"].interactable = false;
@@ -3035,6 +3044,21 @@ namespace RepairTown
             symbolImage.raycastTarget = false;
         }
 
+        private static void AddModalHeader(Transform parent, Vector2 position, Vector2 size)
+        {
+            GameObject header = new GameObject("Modal header", typeof(RectTransform), typeof(Image));
+            header.transform.SetParent(parent, false);
+            RectTransform rect = header.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            Image image = header.GetComponent<Image>();
+            image.sprite = RoundedUiSprite();
+            image.type = Image.Type.Sliced;
+            image.color = Navy;
+            image.raycastTarget = false;
+        }
+
         private void BuildSettingsPanel()
         {
             settingsPanel = Panel("Settings backdrop", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.04f, 0.09f, 0.13f, 0.84f));
@@ -3065,6 +3089,8 @@ namespace RepairTown
             MakeButton("settingsEnglish", "English", new Vector2(147, -116), new Vector2(280, 66), () => SetLanguage("en"), false, Navy, false, card.transform);
             MakeButton("settingsSound", "", new Vector2(0, -205), new Vector2(580, 66), ToggleSound, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
             MakeButton("settingsProfile", "", new Vector2(0, -280), new Vector2(580, 66), ToggleProfile, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
+            StyleUpgradeRow("settingsSound", 10, new Color(0.38f, 0.58f, 0.77f));
+            StyleUpgradeRow("settingsProfile", 2, Teal);
             MakeButton("settingsClose", "", new Vector2(0, -342), new Vector2(580, 58), ToggleSettings, false, Coral, false, card.transform);
             settingsPanel.SetActive(false);
         }
@@ -3391,7 +3417,7 @@ namespace RepairTown
             labels["workerHire"].text = shop.state.workers >= MaxWorkers ? T("workerLimit") : T("hireWorker") + "  " + (shop.state.workers + 1) + " " + T("diamonds");
             buttons["workerHire"].interactable = shop.state.unlocked && shop.state.workers < MaxWorkers && save.diamonds >= shop.state.workers + 1;
             labels["workerHireHint"].text = T("workerHireHint");
-            labels["workerSkill"].text = skillLevel >= 5 ? T("max") : T("workerUpgrade") + "  " + (skillLevel + 1) + " " + T("diamonds");
+            labels["workerSkill"].text = skillLevel >= 5 ? T("max") : T("workerUpgrade") + "  " + (skillLevel + 1) + " " + (save.language == "en" && skillLevel == 0 ? "diamond" : T("diamonds"));
             buttons["workerSkill"].interactable = shop.state.unlocked && selectedWorker < Mathf.Min(shop.state.stations, shop.state.workers) && skillLevel < 5 && save.diamonds >= skillLevel + 1;
             long coinTrainingCost = 150L * (skillLevel + 1) * (skillLevel + 1);
             labels["workerCoinSkill"].text = skillLevel >= 5 ? T("max") : T("workerCoinTraining") + "  " + coinTrainingCost + " " + T("coins");

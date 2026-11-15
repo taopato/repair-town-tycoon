@@ -4,7 +4,7 @@ namespace RepairTown
 {
     internal static class MobileIconFactory
     {
-        private static readonly Sprite[] Icons = new Sprite[10];
+        private static readonly Sprite[] Icons = new Sprite[11];
         private static Sprite circle;
 
         public static Sprite Icon(int kind)
@@ -83,7 +83,7 @@ namespace RepairTown
                         ink = Mathf.Max(ink, Stroke(p, new Vector2(23, 39), new Vector2(40, 39), 2.3f));
                         ink = Mathf.Max(ink, Stroke(p, new Vector2(24, 25), new Vector2(39, 25), 2.3f));
                     }
-                    else // diamond
+                    else if (kind == 9) // diamond
                     {
                         ink = Mathf.Max(ink, Stroke(p, new Vector2(12, 39), new Vector2(22, 49), 2.5f));
                         ink = Mathf.Max(ink, Stroke(p, new Vector2(22, 49), new Vector2(42, 49), 2.5f));
@@ -91,6 +91,15 @@ namespace RepairTown
                         ink = Mathf.Max(ink, Stroke(p, new Vector2(12, 39), new Vector2(32, 14), 2.5f));
                         ink = Mathf.Max(ink, Stroke(p, new Vector2(32, 14), new Vector2(52, 39), 2.5f));
                         ink = Mathf.Max(ink, Stroke(p, new Vector2(12, 39), new Vector2(52, 39), 2.1f));
+                    }
+                    else // sound
+                    {
+                        ink = Mathf.Max(ink, Rect(p, 14, 27, 25, 37, 2.3f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(25, 27), new Vector2(36, 18), 2.2f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(36, 18), new Vector2(36, 46), 2.2f));
+                        ink = Mathf.Max(ink, Stroke(p, new Vector2(36, 46), new Vector2(25, 37), 2.2f));
+                        ink = Mathf.Max(ink, Ring(p, 34, 32, 13, 2.1f) * (p.x > 40 ? 1 : 0));
+                        ink = Mathf.Max(ink, Ring(p, 34, 32, 20, 2.1f) * (p.x > 46 ? 1 : 0));
                     }
                     texture.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(ink)));
                 }
