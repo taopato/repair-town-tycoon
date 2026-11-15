@@ -1565,8 +1565,8 @@ namespace RepairTown
                 Cube("Left cutaway wall", c + new Vector3(-4.45f, 0.75f, 1.6f), new Vector3(0.3f, 1.5f, 5.7f), wall, shop.building.transform);
                 Cube("Right cutaway wall", c + new Vector3(4.45f, 0.75f, 1.6f), new Vector3(0.3f, 1.5f, 5.7f), wall, shop.building.transform);
             }
-            Cube("Left wall cap", c + new Vector3(-4.45f, 1.54f, 1.6f), new Vector3(0.43f, 0.12f, 5.8f), trim, shop.building.transform);
-            Cube("Right wall cap", c + new Vector3(4.45f, 1.54f, 1.6f), new Vector3(0.43f, 0.12f, 5.8f), trim, shop.building.transform);
+            SoftCube("Left wall cap", c + new Vector3(-4.45f, 1.54f, 1.6f), new Vector3(0.43f, 0.12f, 5.8f), trim, shop.building.transform);
+            SoftCube("Right wall cap", c + new Vector3(4.45f, 1.54f, 1.6f), new Vector3(0.43f, 0.12f, 5.8f), trim, shop.building.transform);
             SoftCube("Roof rim", c + new Vector3(0, 3.28f, 4.25f), new Vector3(9.6f, 0.34f, 0.72f), trim, shop.building.transform);
             for (int panel = 0; panel < 12; panel++)
             {
@@ -1584,8 +1584,8 @@ namespace RepairTown
                     Cylinder("Canopy support", c + new Vector3(support % 2 == 0 ? -4.1f : 4.1f, 1.55f, support < 2 ? -1.4f : 4.1f), new Vector3(0.10f, 1.55f, 0.10f), Navy, shop.building.transform);
                 Cube("Bicycle workshop canopy", c + new Vector3(0, 3.13f, 1.4f), new Vector3(9.3f, 0.13f, 6f), new Color(0.36f, 0.60f, 0.50f), shop.building.transform);
             }
-            Cube("Back plinth", c + new Vector3(0, 0.34f, 4.15f), new Vector3(8.9f, 0.35f, 0.1f), trim, shop.building.transform);
-            Cube("Back wall accent", c + new Vector3(0, 2.55f, 4.17f), new Vector3(9.2f, 0.12f, 0.08f), Cream, shop.building.transform);
+            SoftCube("Back plinth", c + new Vector3(0, 0.34f, 4.15f), new Vector3(8.9f, 0.35f, 0.1f), trim, shop.building.transform);
+            SoftCube("Back wall accent", c + new Vector3(0, 2.55f, 4.17f), new Vector3(9.2f, 0.12f, 0.08f), Cream, shop.building.transform);
             Cylinder("Warm service area inset", c + new Vector3(0, 0.199f, 1.12f), new Vector3(3.90f, 0.006f, 2.22f), new Color(0.84f, 0.81f, 0.70f), shop.building.transform);
             SoftCube("Entrance welcome mat", c + new Vector3(0, 0.206f, -2.02f), new Vector3(2.35f, 0.022f, 0.68f), Color.Lerp(shop.color, Navy, 0.54f), shop.building.transform);
             for (int window = 0; window < (modularBackWall || shop.index == 3 ? 0 : 2); window++)
@@ -1652,7 +1652,9 @@ namespace RepairTown
                 float x = -3.55f + tool * 0.47f;
                 Cylinder("Pegboard tool", c + new Vector3(x, 1.92f, 4.05f), new Vector3(0.055f, 0.26f + tool % 2 * 0.08f, 0.055f), tool % 2 == 0 ? Navy : new Color(0.82f, 0.62f, 0.36f), shop.building.transform);
             }
-            SoftCube("Counter", c + new Vector3(-3.7f, 0.64f, -1.1f), new Vector3(0.72f, 1.28f, 1.1f), new Color(0.60f, 0.41f, 0.31f), shop.building.transform);
+            SoftCube("Counter body", c + new Vector3(-3.7f, 0.59f, -1.1f), new Vector3(0.72f, 1.18f, 1.1f), new Color(0.60f, 0.41f, 0.31f), shop.building.transform);
+            SoftCube("Counter worktop", c + new Vector3(-3.7f, 1.22f, -1.1f), new Vector3(0.88f, 0.12f, 1.28f), new Color(0.89f, 0.64f, 0.43f), shop.building.transform);
+            SoftCube("Counter front inset", c + new Vector3(-3.7f, 0.63f, -1.67f), new Vector3(0.51f, 0.72f, 0.035f), Color.Lerp(shop.color, Cream, 0.3f), shop.building.transform);
             PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Service drawer unit", c + new Vector3(3.45f, 0.63f, 0.35f), new Vector3(1.05f, 0.85f, 0.75f), 0f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/radio", "Radio awaiting repair", c + new Vector3(3.45f, 1.18f, 0.35f), new Vector3(0.55f, 0.35f, 0.35f), 15f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/computerKeyboard", "Diagnostic keyboard", c + new Vector3(3.45f, 1.11f, -0.05f), new Vector3(0.48f, 0.08f, 0.20f), 0f, shop.building.transform);
