@@ -9,6 +9,7 @@ namespace RepairTown
     {
         private static readonly Dictionary<Vector3, Mesh> Meshes = new Dictionary<Vector3, Mesh>();
         private static Mesh awningPanel;
+        private static Mesh cone;
 
         public static Mesh CurvedAwningPanel()
         {
@@ -112,6 +113,44 @@ namespace RepairTown
             mesh.RecalculateBounds();
             Meshes.Add(size, mesh);
             return mesh;
+        }
+
+        // Same footprint as Unity's cylinder (radius 0.5, height 2, centred) so callers keep their scale.
+        public static Mesh Cone()
+        {
+            if (cone != null) return cone;
+            const int segments = 16;
+            var vertices = new List<Vector3>();
+            var normals = new List<Vector3>();
+            var triangles = new List<int>();
+            float slope = 0.5f / 2f;
+            for (int i = 0; i <= segments; i++)
+            {
+                float angle = i * Mathf.PI * 2f / segments;
+                Vector3 rim = new Vector3(Mathf.Cos(angle) * 0.5f, -1f, Mathf.Sin(angle) * 0.5f);
+                Vector3 normal = new Vector3(Mathf.Cos(angle), slope, Mathf.Sin(angle)).normalized;
+                vertices.Add(rim); normals.Add(normal);
+                vertices.Add(new Vector3(0f, 1f, 0f)); normals.Add(normal);
+            }
+            for (int i = 0; i < segments; i++)
+            {
+                int a = i * 2;
+                triangles.Add(a); triangles.Add(a + 1); triangles.Add(a + 2);
+            }
+            int centre = vertices.Count;
+            vertices.Add(new Vector3(0f, -1f, 0f)); normals.Add(Vector3.down);
+            for (int i = 0; i <= segments; i++)
+            {
+                float angle = i * Mathf.PI * 2f / segments;
+                vertices.Add(new Vector3(Mathf.Cos(angle) * 0.5f, -1f, Mathf.Sin(angle) * 0.5f)); normals.Add(Vector3.down);
+            }
+            for (int i = 0; i < segments; i++) { triangles.Add(centre); triangles.Add(centre + 2 + i); triangles.Add(centre + 1 + i); }
+            cone = new Mesh { name = "Soft cone" };
+            cone.SetVertices(vertices);
+            cone.SetNormals(normals);
+            cone.SetTriangles(triangles, 0);
+            cone.RecalculateBounds();
+            return cone;
         }
 
         private static float GridPoint(float half, float radius, int index)

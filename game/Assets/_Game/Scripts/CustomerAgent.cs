@@ -24,6 +24,8 @@ namespace RepairTown
             public ShopRuntime shop;
             public StationController station;
             public CustomerPhase phase;
+            public float queuedSeconds;
+            public bool waitEmoteShown;
             private bool paid;
             private float age;
 

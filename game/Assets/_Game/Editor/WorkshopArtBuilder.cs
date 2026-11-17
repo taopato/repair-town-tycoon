@@ -70,10 +70,7 @@ namespace RepairTown.EditorTools
                 Model(upgraded.transform, "KenneyFurniture/pottedPlant", "Ceramic entrance planter " + side,
                     new Vector3(side == 0 ? -3.8f : 3.8f, 0.62f, -1.62f), new Vector3(0.69f, 1.10f, 0.69f), 0f);
             }
-            Box(upgraded.transform, "Service shelf body", new Vector3(-3.48f, 1.04f, 2.46f), new Vector3(1.12f, 1.70f, 0.72f), wood);
-            Box(upgraded.transform, "Service shelf inset", new Vector3(-3.48f, 1.12f, 2.04f), new Vector3(0.88f, 1.35f, 0.05f), teal);
-            for (int shelf = 0; shelf < 3; shelf++)
-                Box(upgraded.transform, "Brass shelf lip " + shelf, new Vector3(-3.48f, 0.55f + shelf * 0.48f, 1.99f), new Vector3(0.98f, 0.065f, 0.15f), gold);
+            Model(upgraded.transform, "KenneyFurniture/bookcaseOpen", "Service shelving", new Vector3(-3.48f, 1.04f, 2.46f), new Vector3(1.12f, 1.70f, 0.55f), 0f);
             Model(upgraded.transform, "KenneyFurniture/televisionModern", "Restored display television", new Vector3(-3.45f, 2.05f, 2.45f), new Vector3(0.76f, 0.63f, 0.46f), 0f);
             Model(upgraded.transform, "KenneyFurniture/kitchenBlender", "Restored display blender", new Vector3(3.30f, 1.69f, 3.37f), new Vector3(0.42f, 0.54f, 0.42f), 0f);
             Model(upgraded.transform, "KenneyFurniture/lampRoundFloor", "Waiting area standing lamp", new Vector3(3.58f, 0.99f, -0.92f), new Vector3(0.45f, 1.72f, 0.45f), 0f);

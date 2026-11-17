@@ -56,6 +56,8 @@ namespace RepairTown
             { "Parts trolley", Art("KenneyFurniture/sideTableDrawers") },
             // Waiting seats on the pavement face the workshop (+z), so the chair turns round
             { "Waiting bench seat", Art("KenneyFurniture/loungeChair", new Vector3(0.85f, 0.95f, 0.85f), 0.06f, 180f) },
+            // Renovation pendant lights in the first workshop
+            { "Pendant light shade", Art("KenneyFurniture/lampSquareCeiling", new Vector3(0.42f, 0.62f, 0.42f), float.NaN, 0f, false, new Vector3(0f, 0.16f, 0f)) },
         };
 
         // Parts that the models above already draw, or that only made sense as primitive details.
@@ -63,8 +65,12 @@ namespace RepairTown
         {
             "Clay planter", "Tree crown", "Tree canopy left", "Tree canopy right", "Tree canopy top", "Flower center",
             "Light cord", "Counter worktop", "Counter front inset", "Bench front trim", "Workbench leg", "Bench tool drawer",
-            "Drawer knob", "Desk lamp arm", "Desk lamp shade", "Waiting bench back", "Organized parts shelf"
+            "Drawer knob", "Desk lamp arm", "Desk lamp shade", "Waiting bench back", "Organized parts shelf",
+            "Pendant light cord", "Safety cone stripe"
         };
+
+        // Cylinders with these names are drawn as cones.
+        private static readonly HashSet<string> ConeParts = new HashSet<string> { "Safety cone" };
 
         // These boxes are resized every frame, so they stay unit cubes.
         private static readonly HashSet<string> SharpBoxes = new HashSet<string> { "Progress fill", "Progress background" };
@@ -93,6 +99,55 @@ namespace RepairTown
             if (count <= 1) return 0;
             int hash = Mathf.RoundToInt(position.x * 3.1f) * 31 + Mathf.RoundToInt(position.z * 1.7f) * 17;
             return Mathf.Abs(hash) % count;
+        }
+
+        // Props that give each later workshop its own trade. Offsets are from the shop centre; floor top is 0.19,
+        // the reception counter top 1.47. Front-right (x 2.6..3.9, z -2.5..-0.8) and back-left (x -3.95..-2.95,
+        // z 3.2..3.7) stay clear of benches, workers, customer paths and the pegboard above 1.4 m.
+        private struct ShopProp
+        {
+            public int shop;
+            public string model;
+            public Vector3 offset;
+            public Vector3 size;
+            public float yaw;
+            public float bottomY;
+            public bool uniform;
+        }
+
+        private static ShopProp Prop(int shop, string model, Vector3 offset, Vector3 size, float bottomY, float yaw = 0f, bool uniform = false)
+        {
+            return new ShopProp { shop = shop, model = model, offset = offset, size = size, bottomY = bottomY, yaw = yaw, uniform = uniform };
+        }
+
+        private static readonly ShopProp[] ShopProps =
+        {
+            // Phone service: glass display case (phones are added on top), accessory cabinet, speaker on the counter
+            Prop(1, "KenneyFurniture/tableGlass", new Vector3(3.25f, 0f, -1.45f), new Vector3(1.3f, 0.75f, 0.7f), 0.19f),
+            Prop(1, "KenneyFurniture/bookcaseClosedWide", new Vector3(-3.45f, 0f, 3.45f), new Vector3(1.0f, 1.2f, 0.45f), 0.19f),
+            Prop(1, "KenneyFurniture/speakerSmall", new Vector3(-3.7f, 0f, -1.1f), new Vector3(0.3f, 0.4f, 0.3f), 1.47f),
+            // Computer repair: customer test desk with monitor and chair, closed rack, laptop on the counter
+            Prop(2, "KenneyFurniture/deskCorner", new Vector3(3.2f, 0f, -1.35f), new Vector3(1.3f, 0.75f, 1.1f), 0.19f),
+            Prop(2, "KenneyFurniture/computerScreen", new Vector3(3.35f, 0f, -1.15f), new Vector3(0.6f, 0.45f, 0.22f), 0.94f),
+            Prop(2, "KenneyFurniture/chairDesk", new Vector3(3.1f, 0f, -2.15f), new Vector3(0.6f, 0.95f, 0.6f), 0.19f, 180f),
+            Prop(2, "KenneyFurniture/bookcaseClosedWide", new Vector3(-3.45f, 0f, 3.45f), new Vector3(1.0f, 1.2f, 0.45f), 0.19f),
+            Prop(2, "KenneyFurniture/laptop", new Vector3(-3.7f, 0f, -1.1f), new Vector3(0.55f, 0.3f, 0.4f), 1.47f),
+            // Bicycle workshop: a rack of upright tyres and open parts shelving
+            Prop(3, "KenneyCars/wheelDefault", new Vector3(2.9f, 0f, -1.5f), new Vector3(0.28f, 0.75f, 0.75f), 0.19f, 0f, true),
+            Prop(3, "KenneyCars/wheelDefault", new Vector3(3.25f, 0f, -1.5f), new Vector3(0.28f, 0.75f, 0.75f), 0.19f, 0f, true),
+            Prop(3, "KenneyCars/wheelDefault", new Vector3(3.6f, 0f, -1.5f), new Vector3(0.28f, 0.75f, 0.75f), 0.19f, 0f, true),
+            Prop(3, "KenneyFurniture/bookcaseOpen", new Vector3(-3.45f, 0f, 3.45f), new Vector3(0.9f, 1.2f, 0.45f), 0.19f),
+        };
+
+        private void BuildShopIdentity(ShopRuntime shop)
+        {
+            Transform parent = shop.building.transform;
+            foreach (ShopProp prop in ShopProps)
+                if (prop.shop == shop.index)
+                    PlaceSizedModel(prop.model, "Workshop identity prop", shop.center + prop.offset, prop.size, prop.yaw, parent, prop.uniform, prop.bottomY);
+            if (shop.index == 1)
+                for (int i = 0; i < 2; i++)
+                    DisplayPhoneAt(shop.center + new Vector3(2.95f + i * 0.6f, 1.23f, -1.45f), i == 1, 1.2f, parent);
         }
 
         // Fills the park behind the workshops and the verge in front of the street, and starts light traffic.

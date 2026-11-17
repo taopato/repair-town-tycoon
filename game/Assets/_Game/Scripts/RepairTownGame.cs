@@ -957,7 +957,7 @@ namespace RepairTown
             }
             if (uiRefreshPending && Time.unscaledTime >= nextUiRefresh)
             {
-                nextUiRefresh = Time.unscaledTime + 0.25f;
+                nextUiRefresh = Time.unscaledTime + 0.15f;
                 uiRefreshPending = false;
                 RefreshAll();
             }
@@ -1448,7 +1448,6 @@ namespace RepairTown
             {
                 for (int support = 0; support < 4; support++)
                     Cylinder("Canopy support", c + new Vector3(support % 2 == 0 ? -4.1f : 4.1f, 1.55f, support < 2 ? -1.4f : 4.1f), new Vector3(0.10f, 1.55f, 0.10f), Navy, shop.building.transform);
-                Cube("Bicycle workshop canopy", c + new Vector3(0, 3.13f, 1.4f), new Vector3(9.3f, 0.13f, 6f), new Color(0.36f, 0.60f, 0.50f), shop.building.transform);
             }
             SoftCube("Back plinth", c + new Vector3(0, 0.34f, 4.15f), new Vector3(8.9f, 0.35f, 0.1f), trim, shop.building.transform);
             SoftCube("Back wall accent", c + new Vector3(0, 2.55f, 4.17f), new Vector3(9.2f, 0.12f, 0.08f), Cream, shop.building.transform);
@@ -1611,6 +1610,7 @@ namespace RepairTown
                 assistant.transform.rotation = Quaternion.Euler(0f, helper == 0 ? 225f : 135f, 0f);
                 shop.helperWorkers[helper] = assistant;
             }
+            BuildShopIdentity(shop);
             RefreshHelperWorkers(shop);
             BuildMasteryDetails(shop);
         }
@@ -1980,6 +1980,15 @@ namespace RepairTown
             for (int i = customers.Count - 1; i >= 0; i--)
             {
                 CustomerAgent customer = customers[i];
+                if (customer.phase == CustomerPhase.Queued)
+                {
+                    customer.queuedSeconds += dt;
+                    if (!customer.waitEmoteShown && customer.queuedSeconds > 10f)
+                    {
+                        customer.waitEmoteShown = true;
+                        EmoteBubble.Show(customer.body, "emote_dots3", 2.4f);
+                    }
+                }
                 if (!customer.Tick(dt, save)) continue;
                 RecycleCustomer(customer);
                 customers.RemoveAt(i);
@@ -3593,6 +3602,7 @@ namespace RepairTown
             switch (kind)
             {
                 case ItemKind.Toaster: return "toaster";
+                case ItemKind.Fan: return "kitchenCoffeeMachine";
                 case ItemKind.Microwave: return "kitchenMicrowave";
                 case ItemKind.Blender: return "kitchenBlender";
                 case ItemKind.Washer: return "washer";
@@ -3673,10 +3683,16 @@ namespace RepairTown
 
         private static void DisplayPhone(ShopRuntime shop, float offsetX, bool pro)
         {
+            DisplayPhoneAt(shop.center + new Vector3(offsetX, 1.98f, 3.58f), pro, 1.5f, shop.building.transform);
+        }
+
+        // A working phone on display: healthy blue screen instead of the red "broken" one.
+        private static void DisplayPhoneAt(Vector3 position, bool pro, float scale, Transform parent)
+        {
             GameObject holder = new GameObject("Display phone");
-            holder.transform.SetParent(shop.building.transform);
-            holder.transform.position = shop.center + new Vector3(offsetX, 1.98f, 3.58f);
-            holder.transform.localScale = Vector3.one * 1.5f;
+            holder.transform.SetParent(parent);
+            holder.transform.position = position;
+            holder.transform.localScale = Vector3.one * scale;
             GameObject phone = CreateItem(pro ? ItemKind.PhonePro : ItemKind.Phone, holder.transform, out Renderer screen);
             screen.sharedMaterial = MaterialFor(new Color(0.24f, 0.62f, 0.86f));
             phone.transform.localPosition = Vector3.zero;
@@ -3736,6 +3752,15 @@ namespace RepairTown
         {
             // Unity's cylinder is two units tall, so its real height is twice scale.y.
             if (TryArtSwap(name, position, new Vector3(scale.x, scale.y * 2f, scale.z), parent, out GameObject art)) return art;
+            if (ConeParts.Contains(name))
+            {
+                GameObject coneObject = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
+                if (parent != null) coneObject.transform.SetParent(parent);
+                coneObject.transform.position = position; coneObject.transform.localScale = scale;
+                coneObject.GetComponent<MeshFilter>().sharedMesh = StylizedGeometry.Cone();
+                coneObject.GetComponent<MeshRenderer>().sharedMaterial = MaterialFor(color);
+                return coneObject;
+            }
             GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             obj.name = name;
             if (parent != null) obj.transform.SetParent(parent);

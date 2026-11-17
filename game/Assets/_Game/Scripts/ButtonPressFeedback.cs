@@ -4,11 +4,11 @@ using UnityEngine.UI;
 
 namespace RepairTown
 {
-    // Pushes a button down onto its shadow while pressed, so every tap feels physical.
+    // Presses the label down and flattens the shadow; the button itself stays put so taps always land.
     public sealed class ButtonPressFeedback : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
     {
         private const float Depth = 3f;
-        private RectTransform rect;
+        private RectTransform label;
         private Shadow shadow;
         private Selectable selectable;
         private bool pressed;
@@ -17,7 +17,7 @@ namespace RepairTown
 
         private void Awake()
         {
-            rect = (RectTransform)transform;
+            label = transform.childCount > 0 ? transform.GetChild(0) as RectTransform : null;
             shadow = GetComponent<Shadow>();
             selectable = GetComponent<Selectable>();
         }
@@ -25,9 +25,13 @@ namespace RepairTown
         public void OnPointerDown(PointerEventData eventData)
         {
             if (pressed || (selectable != null && !selectable.IsInteractable())) return;
+            if (label == null && transform.childCount > 0) label = transform.GetChild(0) as RectTransform;
             pressed = true;
-            restPosition = rect.anchoredPosition;
-            rect.anchoredPosition = restPosition + new Vector2(0f, -Depth);
+            if (label != null)
+            {
+                restPosition = label.anchoredPosition;
+                label.anchoredPosition = restPosition + new Vector2(0f, -Depth);
+            }
             if (shadow == null) return;
             restShadow = shadow.effectDistance;
             shadow.effectDistance = new Vector2(restShadow.x, restShadow.y + Depth * 0.7f);
@@ -43,7 +47,7 @@ namespace RepairTown
         {
             if (!pressed) return;
             pressed = false;
-            rect.anchoredPosition = restPosition;
+            if (label != null) label.anchoredPosition = restPosition;
             if (shadow != null) shadow.effectDistance = restShadow;
         }
     }
