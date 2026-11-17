@@ -18,7 +18,7 @@ namespace RepairTown.EditorTools
             AssetDatabase.Refresh();
             Material cream = Material("Porcelain", new Color(0.91f, 0.86f, 0.71f));
             Material teal = Material("Sea glass", new Color(0.20f, 0.64f, 0.62f));
-            Material coral = Material("Coral enamel", new Color(0.89f, 0.41f, 0.31f));
+            Material coral = Material("Coral enamel", new Color(0.82f, 0.57f, 0.45f));
             Material wood = Material("Warm walnut", new Color(0.46f, 0.29f, 0.20f));
             Material charcoal = Material("Charcoal", new Color(0.12f, 0.23f, 0.27f));
             Material gold = Material("Brass", new Color(0.91f, 0.68f, 0.27f));
@@ -56,6 +56,12 @@ namespace RepairTown.EditorTools
             Model(upgraded.transform, "KenneyFurniture/kitchenBlender", "Restored display blender", new Vector3(3.30f, 1.69f, 3.37f), new Vector3(0.42f, 0.54f, 0.42f), 0f);
             Model(upgraded.transform, "KenneyFurniture/lampRoundFloor", "Waiting area standing lamp", new Vector3(3.58f, 0.99f, -0.92f), new Vector3(0.45f, 1.72f, 0.45f), 0f);
             Save(upgraded, "ApplianceLevel2");
+
+            GameObject workbench = new GameObject("Appliance repair workbench");
+            Model(workbench.transform, "KenneyFurniture/desk", "Joinery desk", new Vector3(0f, 0.43f, 0f), new Vector3(2.15f, 0.86f, 1.16f), 0f);
+            Box(workbench.transform, "Coral work surface", new Vector3(0f, 0.87f, 0f), new Vector3(2.12f, 0.13f, 1.17f), coral);
+            Model(workbench.transform, "KenneyFurniture/lampRoundTable", "Inspection lamp", new Vector3(-0.73f, 1.16f, 0.23f), new Vector3(0.37f, 0.56f, 0.37f), 0f);
+            Save(workbench, "ApplianceDesk");
             AssetDatabase.SaveAssets();
             Debug.Log("Appliance workshop art prefabs generated");
         }

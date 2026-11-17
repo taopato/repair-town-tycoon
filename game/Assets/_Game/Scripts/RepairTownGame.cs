@@ -1734,11 +1734,9 @@ namespace RepairTown
             GameObject stationRoot = new GameObject(shop.titleKey + " station " + (index + 1));
             stationRoot.transform.SetParent(shop.building.transform);
             Vector3 p = station.position;
-            bool detailedDesk = shop.index == 0 && Resources.Load<GameObject>("KenneyFurniture/desk") != null;
-            if (detailedDesk)
+            if (shop.index == 0)
             {
-                PlaceSizedModel("KenneyFurniture/desk", "Modular repair desk", p + new Vector3(0, 0.43f, 0), new Vector3(2.15f, 0.86f, 1.16f), 0f, stationRoot.transform);
-                SoftCube("Rounded work surface", p + new Vector3(0, 0.87f, 0), new Vector3(2.12f, 0.13f, 1.17f), new Color(0.91f, 0.63f, 0.42f), stationRoot.transform);
+                PlaceWorkshopArtPrefab("ApplianceDesk", p, stationRoot.transform);
             }
             else if (shop.index == 3)
             {
@@ -1756,9 +1754,12 @@ namespace RepairTown
                 SoftCube("Bench tool drawer", p + new Vector3(0.5f, 0.52f, -0.12f), new Vector3(0.76f, 0.24f, 0.7f), new Color(0.38f, 0.46f, 0.50f), stationRoot.transform);
                 Sphere("Drawer knob", p + new Vector3(0.5f, 0.52f, -0.49f), new Vector3(0.07f, 0.07f, 0.07f), Cream, stationRoot.transform);
             }
-            Cylinder("Desk lamp base", p + new Vector3(-0.73f, 0.90f, 0.23f), new Vector3(0.15f, 0.035f, 0.15f), Navy, stationRoot.transform);
-            Cylinder("Desk lamp arm", p + new Vector3(-0.73f, 1.12f, 0.23f), new Vector3(0.035f, 0.22f, 0.035f), Navy, stationRoot.transform);
-            Sphere("Desk lamp shade", p + new Vector3(-0.73f, 1.32f, 0.23f), new Vector3(0.34f, 0.20f, 0.34f), new Color(0.97f, 0.80f, 0.44f), stationRoot.transform);
+            if (shop.index != 0)
+            {
+                Cylinder("Desk lamp base", p + new Vector3(-0.73f, 0.90f, 0.23f), new Vector3(0.15f, 0.035f, 0.15f), Navy, stationRoot.transform);
+                Cylinder("Desk lamp arm", p + new Vector3(-0.73f, 1.12f, 0.23f), new Vector3(0.035f, 0.22f, 0.035f), Navy, stationRoot.transform);
+                Sphere("Desk lamp shade", p + new Vector3(-0.73f, 1.32f, 0.23f), new Vector3(0.34f, 0.20f, 0.34f), new Color(0.97f, 0.80f, 0.44f), stationRoot.transform);
+            }
             station.itemAnchor = new GameObject("Repair item anchor").transform;
             station.itemAnchor.SetParent(stationRoot.transform, false);
             station.itemAnchor.position = p + new Vector3(0, 1.04f, 0);
