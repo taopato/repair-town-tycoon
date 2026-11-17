@@ -850,7 +850,7 @@ namespace RepairTown
             if (Debug.isDebugBuild && Application.isMobilePlatform && Time.realtimeSinceStartup >= nextMobileDiagnostic)
             {
                 nextMobileDiagnostic = Time.realtimeSinceStartup + 10f;
-                Debug.Log("MOBILE_HEARTBEAT frame=" + Time.frameCount + " timeScale=" + Time.timeScale + " jobs=" + completedJobs + " customers=" + customers.Count);
+                Debug.Log("MOBILE_HEARTBEAT frame=" + Time.frameCount + " timeScale=" + Time.timeScale + " jobs=" + completedJobs + " customers=" + customers.Count + " gfx=" + SystemInfo.graphicsDeviceType);
             }
             UpdateSafeArea();
             if (Time.realtimeSinceStartup >= nextConstructionCheck && BuildingInvestment.IsBuilding(save.applianceRenovation))
