@@ -150,37 +150,6 @@ namespace RepairTown
                     DisplayPhoneAt(shop.center + new Vector3(2.95f + i * 0.6f, 1.23f, -1.45f), i == 1, 1.2f, parent);
         }
 
-        // Standing board on a locked lot: shop name and unlock price, turned towards the camera.
-        private void BuildForSaleSign(ShopRuntime shop, Transform lot)
-        {
-            Transform sign = new GameObject("For sale sign").transform;
-            sign.SetParent(lot, false);
-            sign.position = shop.center + new Vector3(0f, 0f, -0.9f);
-            Vector3 p = sign.position;
-            for (int side = 0; side < 2; side++)
-                Cylinder("Sale sign post", p + new Vector3(side == 0 ? -1.45f : 1.45f, 1.1f, 0.05f), new Vector3(0.08f, 1.0f, 0.08f), Navy, sign);
-            SoftCube("Sale sign board", p + new Vector3(0f, 1.55f, 0f), new Vector3(3.6f, 1.3f, 0.12f), Cream, sign);
-            SoftCube("Sale sign stripe", p + new Vector3(0f, 2.1f, -0.01f), new Vector3(3.6f, 0.22f, 0.14f), shop.color, sign);
-            SignText(sign, p + new Vector3(0f, 1.72f, -0.08f), ShopSignText(shop.index), 0.075f, Navy);
-            SignText(sign, p + new Vector3(0f, 1.22f, -0.08f), shop.unlockCost.ToString("N0") + " " + T("coins"), 0.06f, new Color(0.80f, 0.33f, 0.24f));
-            sign.rotation = Quaternion.Euler(0f, CameraController.Yaw, 0f);
-        }
-
-        private void SignText(Transform parent, Vector3 position, string text, float characterSize, Color color)
-        {
-            GameObject label = new GameObject("Sale sign text", typeof(TextMesh));
-            label.transform.SetParent(parent, false);
-            label.transform.position = position;
-            TextMesh mesh = label.GetComponent<TextMesh>();
-            mesh.font = symbolFont;
-            mesh.text = text;
-            mesh.fontSize = 64;
-            mesh.characterSize = characterSize;
-            mesh.anchor = TextAnchor.MiddleCenter;
-            mesh.alignment = TextAlignment.Center;
-            mesh.color = color;
-        }
-
         // Fills the park behind the workshops and the verge in front of the street, and starts light traffic.
         private void BuildNeighbourhoodDressing()
         {

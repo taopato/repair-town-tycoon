@@ -151,6 +151,7 @@ namespace RepairTown
         private bool renderRenovationMode;
         private bool renderRenovationCompleteMode;
         private bool investmentTestMode;
+        private bool monetizationTestMode;
         private bool UsePortraitLayout { get { return renderPortraitMode || Application.isMobilePlatform || Screen.height > Screen.width * 1.1f; } }
 
         private sealed class ShopRuntime
@@ -213,7 +214,8 @@ namespace RepairTown
             offlineTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--offline-test") >= 0;
             cityTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--city-test") >= 0;
             investmentTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--investment-test") >= 0;
-            smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || dailyTestMode || offlineTestMode || cityTestMode || investmentTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
+            monetizationTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--monetization-test") >= 0;
+            smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || dailyTestMode || offlineTestMode || cityTestMode || investmentTestMode || monetizationTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
             if (smokeMode) { Time.timeScale = 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
             symbolFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             font = Resources.Load<Font>("Fonts/RepairTownUI-Regular") ?? symbolFont;
@@ -276,7 +278,9 @@ namespace RepairTown
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
             RefreshAll();
             if (!smokeMode && !renderMode) StartCoroutine(ShowBrandSplash());
-            if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
+            if (!smokeMode && !renderMode) StartMonetization(false);
+            if (!smokeMode && !renderMode && MonetizationRules.OfflineDoubleOffered(offlineEarned)) ShowWelcomeBack();
+            else if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
             if (renderSettingsMode) ToggleSettings();
             if (renderProfileMode) { ToggleSettings(); ToggleProfile(); }
             if (renderGoalsMode) ToggleGoalsPanel();
@@ -307,6 +311,7 @@ namespace RepairTown
             if (offlineTestMode) { RunOfflineTest(); return; }
             if (cityTestMode) { RunCityTest(); return; }
             if (investmentTestMode) { RunInvestmentTest(); return; }
+            if (monetizationTestMode) { RunMonetizationTest(); return; }
             if (!economyMode) return;
             bool initialButtonPassed = buttons["station"].interactable && !buttons["phone"].interactable;
             bool upgradePanelPassed = !upgradesPanel.activeSelf;
@@ -963,6 +968,7 @@ namespace RepairTown
         private void LateUpdate()
         {
             if (rewardPopups != null) rewardPopups.Tick();
+            TickMonetizationUi();
             if (saveDirty && Time.unscaledTime >= nextAutoSave)
             {
                 nextAutoSave = Time.unscaledTime + 5f;
@@ -1010,7 +1016,7 @@ namespace RepairTown
 
         private void OnWorldTap(Vector2 screenPosition)
         {
-            if (settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf) return;
+            if (settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
             if (!ground.Raycast(ray, out float distance)) return;
@@ -1617,7 +1623,6 @@ namespace RepairTown
                 Cube("Stacked building material", c + new Vector3(-1.9f, 0.49f + plank * 0.13f, 2.9f), new Vector3(1.72f, 0.12f, 0.85f), futureWall, lot);
             Cylinder("Paint tin", c + new Vector3(2.1f, 0.42f, 2.6f), new Vector3(0.38f, 0.3f, 0.38f), shop.color, lot);
             Cylinder("Paint tin lid", c + new Vector3(2.1f, 0.74f, 2.6f), new Vector3(0.4f, 0.025f, 0.4f), Cream, lot);
-            BuildForSaleSign(shop, lot);
             shop.lockedCover.SetActive(!shop.state.unlocked);
             shop.building.SetActive(shop.state.unlocked);
             for (int i = 0; i < shop.baseQueueLimit + MaxQueueLevel * 2; i++)
@@ -1991,7 +1996,7 @@ namespace RepairTown
                 CustomerAgent customer = station.customer;
                 if (customer.TryMarkPaid())
                 {
-                    long reward = customer.reward;
+                    long reward = MonetizationRules.BoostedReward(save, DateTime.UtcNow, customer.reward);
                     PlayerProfileStats.CreditCoins(save, reward);
                     completedJobIncome += reward;
                     PlaySound(rewardSound);
@@ -2185,9 +2190,13 @@ namespace RepairTown
 
         private bool ShopPurchaseSucceeded(ShopController.Result result)
         {
-            if (result == ShopController.Result.Success) return true;
+            if (result == ShopController.Result.Success)
+            {
+                if (upgradesPanel != null && upgradesPanel.activeSelf) upgradePurchasesWhileOpen++;
+                return true;
+            }
             if (result == ShopController.Result.NotEnoughCoins) Notice(T("notEnough"));
-            else if (result == ShopController.Result.NotEnoughDiamonds) Notice(T("notEnoughDiamonds"));
+            else if (result == ShopController.Result.NotEnoughDiamonds) { Notice(T("notEnoughDiamonds")); if (PurchaseService.Ready) OpenStore(); }
             else if (result == ShopController.Result.NeedsPreviousStation) Notice(T("needStation"));
             return false;
         }
@@ -2386,7 +2395,10 @@ namespace RepairTown
             if (workerPanel != null) workerPanel.SetActive(false);
             if (rewardsPanel != null) rewardsPanel.SetActive(false);
             if (cityPanel != null) cityPanel.SetActive(false);
-            upgradesPanel.SetActive(!upgradesPanel.activeSelf);
+            bool closing = upgradesPanel.activeSelf;
+            upgradesPanel.SetActive(!closing);
+            if (closing) MaybeShowInterstitial();
+            else upgradePurchasesWhileOpen = 0;
             RefreshAll();
         }
 
@@ -2432,6 +2444,7 @@ namespace RepairTown
             UpdateSafeArea();
             GameObject eventSystem = new GameObject("EventSystem", typeof(UnityEngine.EventSystems.EventSystem), typeof(UnityEngine.EventSystems.StandaloneInputModule));
             eventSystem.transform.SetParent(canvasObject.transform);
+            BuildLotBubbles();
             GameObject titlePill = Panel("Game title pill", new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -10), new Vector2(290, 62), new Color(0.10f, 0.18f, 0.25f, 0.94f));
             titlePill.GetComponent<Image>().raycastTarget = false;
             Label("title", "Repair Town", new Vector2(27, -13), new Vector2(265, 55), 27, TextAnchor.MiddleLeft, Color.white);
@@ -2519,6 +2532,8 @@ namespace RepairTown
             }
             noticeText = Label("notice", "", new Vector2(-1030, -179), new Vector2(610, 68), 28, TextAnchor.MiddleCenter, Navy, true);
             noticeToast = WrapNoticeInToast(noticeText);
+            BuildBoostButton();
+            AddStoreEntryToDiamonds(diamondPill);
             if (UsePortraitLayout) BuildMobileNavigation();
             BuildUpgradesPanel();
             BuildSettingsPanel();
@@ -2529,9 +2544,12 @@ namespace RepairTown
             BuildCityPanel();
             BuildCityCelebrationPanel();
             BuildInvestmentPanel();
+            BuildStorePanel();
+            BuildOfflinePanel();
             if (UsePortraitLayout)
             {
                 ApplyPortraitLayout(titlePill, playerPill, coinPill, diamondPill, statusPill, objectiveCard);
+                LayoutBoostButtonForPortrait();
                 // World taps and the upgrade button are the primary actions; the tutorial stays in the settings help.
             }
             BuildBrandSplash();
@@ -2807,19 +2825,21 @@ namespace RepairTown
             card.transform.SetParent(rewardsPanel.transform, false);
             RectTransform rect = card.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(730f, 620f);
+            rect.sizeDelta = new Vector2(730f, 720f);
             Image rewardsBackground = card.GetComponent<Image>();
             rewardsBackground.sprite = RoundedUiSprite(); rewardsBackground.type = Image.Type.Sliced; rewardsBackground.color = Cream;
-            AddModalHeader(card.transform, new Vector2(0f, 250f), new Vector2(700f, 92f));
-            ModalLabel("rewardsTitle", new Vector2(0, 250), new Vector2(630, 65), 37, Color.white, card.transform);
-            ModalLabel("rewardsHint", new Vector2(0, 175), new Vector2(630, 70), 23, Road, card.transform);
-            MakeButton("dailyDiamond", "", new Vector2(0, 75), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
-            MakeButton("dailyRewardsLink", "", new Vector2(0, -30), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
-            MakeButton("cityRewardsLink", "", new Vector2(0, -135), new Vector2(570, 80), ToggleCityPanel, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
+            AddModalHeader(card.transform, new Vector2(0f, 300f), new Vector2(700f, 92f));
+            ModalLabel("rewardsTitle", new Vector2(0, 300), new Vector2(630, 65), 37, Color.white, card.transform);
+            ModalLabel("rewardsHint", new Vector2(0, 225), new Vector2(630, 70), 23, Road, card.transform);
+            MakeButton("dailyDiamond", "", new Vector2(0, 135), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
+            MakeButton("adDiamonds", "", new Vector2(0, 40), new Vector2(570, 80), WatchDiamondAd, false, Gold, false, card.transform);
+            MakeButton("dailyRewardsLink", "", new Vector2(0, -55), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
+            MakeButton("cityRewardsLink", "", new Vector2(0, -150), new Vector2(570, 80), ToggleCityPanel, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
             StyleUpgradeRow("dailyDiamond", 9, Teal);
+            StyleUpgradeRow("adDiamonds", 9, Gold);
             StyleUpgradeRow("dailyRewardsLink", 1, new Color(0.38f, 0.58f, 0.77f));
             StyleUpgradeRow("cityRewardsLink", 0, new Color(0.50f, 0.48f, 0.72f));
-            MakeButton("rewardsClose", "", new Vector2(0, -245), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
+            MakeButton("rewardsClose", "", new Vector2(0, -265), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
             rewardsPanel.SetActive(false);
         }
 
@@ -3116,7 +3136,7 @@ namespace RepairTown
             RectTransform rect = card.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
             rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(760f, 760f);
+            rect.sizeDelta = new Vector2(760f, 900f);
             Image settingsBackground = card.GetComponent<Image>();
             settingsBackground.sprite = RoundedUiSprite(); settingsBackground.type = Image.Type.Sliced; settingsBackground.color = Cream;
             GameObject settingsHeader = new GameObject("Settings header", typeof(RectTransform), typeof(Image));
@@ -3140,7 +3160,9 @@ namespace RepairTown
             MakeButton("settingsProfile", "", new Vector2(0, -280), new Vector2(580, 66), ToggleProfile, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
             StyleUpgradeRow("settingsSound", 10, new Color(0.38f, 0.58f, 0.77f));
             StyleUpgradeRow("settingsProfile", 2, Teal);
-            MakeButton("settingsClose", "", new Vector2(0, -342), new Vector2(580, 58), ToggleSettings, false, Coral, false, card.transform);
+            MakeButton("settingsPrivacy", "", new Vector2(0, -355), new Vector2(580, 66), OpenPrivacy, false, Navy, false, card.transform);
+            StyleUpgradeRow("settingsPrivacy", 2, Navy);
+            MakeButton("settingsClose", "", new Vector2(0, -420), new Vector2(580, 58), ToggleSettings, false, Coral, false, card.transform);
             settingsPanel.SetActive(false);
         }
 
@@ -3445,6 +3467,7 @@ namespace RepairTown
         {
             if (uiManager == null) uiManager = new UIManager(this);
             uiManager.RefreshAll();
+            RefreshMonetizationUi();
         }
         private void Notice(string message)
         {
@@ -3580,6 +3603,32 @@ namespace RepairTown
                 case "queueFull": return tr ? "Kuyruk dolu, müşteri gitti" : "Queue full, customer left";
                 case "locked": return tr ? "Dükkan kilitli" : "Shop locked";
                 case "max": return "MAX";
+                case "boostOffer": return tr ? "2x gelir · reklam" : "2x income · ad";
+                case "boostStarted": return tr ? "2x gelir başladı!" : "2x income started!";
+                case "adNoReward": return tr ? "Ödül için reklamı sonuna kadar izle" : "Watch the whole ad to get the reward";
+                case "adDiamonds": return tr ? "Reklam izle: +3 elmas" : "Watch an ad: +3 diamonds";
+                case "adDiamondsDone": return tr ? "Bugünkü reklam elmasları alındı" : "Today's ad diamonds are collected";
+                case "adLoading": return tr ? "Reklam yükleniyor…" : "Ad loading…";
+                case "storeTitle": return tr ? "MAĞAZA" : "SHOP";
+                case "storeHint": return tr ? "Satın aldığın her şey hemen hesabına eklenir" : "Everything you buy is added right away";
+                case "storeUnavailable": return tr ? "Mağaza şu an açılamadı, sonra tekrar dene" : "The store is not available right now";
+                case "storeStarter": return tr ? "Başlangıç paketi: reklamsız + 100 elmas + 5.000 altın" : "Starter pack: no ads + 100 diamonds + 5,000 gold";
+                case "storeStarterOwned": return tr ? "Başlangıç paketi alındı" : "Starter pack owned";
+                case "storeRemoveAds": return tr ? "Reklamları kaldır" : "Remove ads";
+                case "storeRemoveAdsHint": return tr ? "Zorunlu reklamlar kalkar; ödüllü reklamlar isteğe bağlı kalır" : "No forced ads; reward ads stay optional";
+                case "storeRemoveAdsOwned": return tr ? "Reklamsız sürüm açık" : "Ad-free is on";
+                case "storeRestore": return tr ? "Satın alımları geri yükle" : "Restore purchases";
+                case "storeLegal": return tr ? "Fiyatlar mağaza hesabının para biriminde gösterilir." : "Prices are shown in your store account currency.";
+                case "purchaseThanks": return tr ? "Teşekkürler! Satın alım eklendi" : "Thank you! Your purchase is added";
+                case "purchaseFailed": return tr ? "Satın alım tamamlanamadı" : "The purchase could not be completed";
+                case "purchasePending": return tr ? "Satın alım onay bekliyor" : "The purchase is waiting for approval";
+                case "restoreDone": return tr ? "Satın alımlar kontrol edildi" : "Purchases checked";
+                case "restoreFailed": return tr ? "Geri yükleme başarısız" : "Restore failed";
+                case "welcomeBack": return tr ? "TEKRAR HOŞ GELDİN" : "WELCOME BACK";
+                case "offlineCollect": return tr ? "Topla" : "Collect";
+                case "offlineDouble": return tr ? "2 katına çıkar (reklam izle)" : "Double it (watch an ad)";
+                case "privacyRow": return tr ? "Gizlilik ve reklam seçenekleri" : "Privacy and ad choices";
+                case "lotOpen": return tr ? "Aç:" : "Open:";
                 case "allShopsOpen": return tr ? "Tüm atölyeler açık" : "All workshops are open";
                 case "addStation": return tr ? "İstasyon ekle" : "Add station";
                 case "speed": return tr ? "Hızı artır" : "Faster repairs";

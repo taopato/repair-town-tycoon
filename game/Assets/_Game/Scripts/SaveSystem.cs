@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -44,6 +45,12 @@ namespace RepairTown
         public long contractStartJobs;
         public bool soundEnabled = true;
         public long lastSavedUtcTicks;
+        public bool removeAds;
+        public bool starterPackClaimed;
+        public long boostUntilUtcTicks;
+        public long adDiamondDayUtcTicks;
+        public int adDiamondsToday;
+        public List<string> grantedOrders = new List<string>();
     }
 
     public static class SaveSystem
@@ -89,6 +96,8 @@ namespace RepairTown
                 loaded.playSeconds = Math.Max(0, loaded.playSeconds);
                 if (loaded.dailyMissions == null) loaded.dailyMissions = new DailyMissionSave();
                 loaded.dailyMissions.claimedMask &= 7;
+                if (loaded.grantedOrders == null) loaded.grantedOrders = new List<string>();
+                loaded.adDiamondsToday = Mathf.Clamp(loaded.adDiamondsToday, 0, MonetizationRules.DiamondAdsPerDay);
                 loaded.version = 13;
                 return loaded;
             }

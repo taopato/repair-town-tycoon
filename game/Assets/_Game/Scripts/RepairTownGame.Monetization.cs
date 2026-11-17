@@ -1,0 +1,394 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RepairTown
+{
+    // Rewarded ads, the shop, the welcome-back reward and the unlock bubbles over locked lots.
+    public sealed partial class RepairTownGame
+    {
+        private static readonly Color Gold = new Color(0.96f, 0.71f, 0.22f);
+        private GameObject storePanel;
+        private GameObject offlinePanel;
+        private readonly Button[] lotBubbles = new Button[4];
+        private int upgradePurchasesWhileOpen;
+        private float nextMonetizationRefresh;
+        private bool offlineDoubled;
+
+        private void StartMonetization(bool instantForTests)
+        {
+            AdService.Create(instantForTests);
+            PurchaseService.Create(instantForTests, OnProductGranted, OnProductRestored, key => Notice(T(key)));
+        }
+
+        private void OnProductGranted(string productId, string orderId)
+        {
+            if (!MonetizationRules.GrantPurchase(save, productId, orderId)) return;
+            PlaySound(purchaseSound);
+            Notice(T("purchaseThanks"));
+            Save();
+            RefreshAll();
+        }
+
+        private void OnProductRestored(string productId)
+        {
+            if (!MonetizationRules.RestoreEntitlement(save, productId)) return;
+            Save();
+            RefreshAll();
+        }
+
+        private void WatchBoostAd()
+        {
+            AdService.ShowRewarded(earned =>
+            {
+                if (!earned) { Notice(T("adNoReward")); return; }
+                MonetizationRules.ExtendBoost(save, DateTime.UtcNow);
+                PlaySound(rewardSound);
+                Notice(T("boostStarted"));
+                Save();
+                RefreshAll();
+            });
+        }
+
+        private void WatchDiamondAd()
+        {
+            if (MonetizationRules.DiamondAdsLeft(save, DateTime.UtcNow) <= 0) { Notice(T("adDiamondsDone")); return; }
+            AdService.ShowRewarded(earned =>
+            {
+                if (!earned) { Notice(T("adNoReward")); return; }
+                if (!MonetizationRules.GrantAdDiamonds(save, DateTime.UtcNow)) return;
+                PlaySound(rewardSound);
+                Notice("+" + MonetizationRules.DiamondsPerAd + " " + T("diamonds"));
+                Save();
+                RefreshAll();
+            });
+        }
+
+        private void DoubleOfflineReward()
+        {
+            if (offlineDoubled) return;
+            AdService.ShowRewarded(earned =>
+            {
+                if (!earned) { Notice(T("adNoReward")); return; }
+                offlineDoubled = true;
+                PlayerProfileStats.CreditCoins(save, offlineEarned);
+                PlaySound(rewardSound);
+                offlinePanel.SetActive(false);
+                Notice(T("offlineEarned") + " +" + offlineEarned * 2 + " " + T("coins"));
+                Save();
+                RefreshAll();
+            });
+        }
+
+        // Called when the upgrade panel closes: an interstitial only after the player bought something there.
+        private void MaybeShowInterstitial()
+        {
+            if (upgradePurchasesWhileOpen == 0 || AdService.Instance == null) return;
+            upgradePurchasesWhileOpen = 0;
+            float now = Time.realtimeSinceStartup;
+            if (!MonetizationRules.InterstitialAllowed(save, now, now - AdService.Instance.LastInterstitialAt, now - AdService.Instance.LastRewardedAt)) return;
+            AdService.TryShowInterstitial();
+        }
+
+        private void OpenStore()
+        {
+            if (upgradesPanel != null) upgradesPanel.SetActive(false);
+            if (workerPanel != null) workerPanel.SetActive(false);
+            if (rewardsPanel != null) rewardsPanel.SetActive(false);
+            storePanel.SetActive(true);
+            RefreshAll();
+        }
+
+        private void ShowWelcomeBack()
+        {
+            if (!MonetizationRules.OfflineDoubleOffered(offlineEarned)) return;
+            offlinePanel.SetActive(true);
+            RefreshAll();
+        }
+
+        private void OpenPrivacy()
+        {
+            if (AdService.PrivacyOptionsRequired) { AdService.ShowPrivacyOptions(() => { }); return; }
+            if (!string.IsNullOrEmpty(MonetizationConfig.PrivacyPolicyUrl)) Application.OpenURL(MonetizationConfig.PrivacyPolicyUrl);
+        }
+
+        private void BuildLotBubbles()
+        {
+            for (int i = 1; i < lotBubbles.Length; i++)
+            {
+                int index = i;
+                Button bubble = MakeButton("lotBubble" + i, "", Vector2.zero, new Vector2(300f, 96f), () => TapLotBubble(index), false, Teal);
+                RectTransform rect = bubble.GetComponent<RectTransform>();
+                rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+                labels["lotBubble" + i].fontSize = 24;
+                labels["lotBubble" + i].resizeTextMaxSize = 24;
+                bubble.gameObject.SetActive(false);
+                lotBubbles[i] = bubble;
+            }
+        }
+
+        private void TapLotBubble(int index)
+        {
+            int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4;
+            if (index != next) { Notice(T("unlockEarlier")); return; }
+            UnlockNextShop();
+        }
+
+        private void BuildBoostButton()
+        {
+            Button boost = MakeButton("adBoost", "", Vector2.zero, new Vector2(220f, 66f), WatchBoostAd, false, Gold);
+            labels["adBoost"].fontSize = 24;
+            labels["adBoost"].resizeTextMaxSize = 24;
+            RectTransform rect = boost.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(1f, 0f);
+            rect.anchoredPosition = new Vector2(-20f, 110f);
+            boost.gameObject.SetActive(false);
+        }
+
+        // Runs after ApplyPortraitLayout so the button sits just above the bottom status bar.
+        private void LayoutBoostButtonForPortrait()
+        {
+            float bottomInset = safeRoot.Find("Mobile navigation tray").GetComponent<RectTransform>().anchoredPosition.y;
+            buttons["adBoost"].GetComponent<RectTransform>().anchoredPosition = new Vector2(-12f, 200f + bottomInset);
+        }
+
+        // The diamond counter opens the shop; a small plus badge shows that it can be tapped.
+        private void AddStoreEntryToDiamonds(GameObject diamondPill)
+        {
+            GameObject hit = new GameObject("storeEntry", typeof(RectTransform), typeof(Image), typeof(Button));
+            hit.transform.SetParent(diamondPill.transform, false);
+            RectTransform hitRect = hit.GetComponent<RectTransform>();
+            hitRect.anchorMin = Vector2.zero;
+            hitRect.anchorMax = Vector2.one;
+            hitRect.offsetMin = hitRect.offsetMax = Vector2.zero;
+            hit.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
+            Button button = hit.GetComponent<Button>();
+            button.onClick.AddListener(OpenStore);
+            buttons["storeEntry"] = button;
+            GameObject badge = new GameObject("Store plus badge", typeof(RectTransform), typeof(Image));
+            badge.transform.SetParent(diamondPill.transform, false);
+            RectTransform badgeRect = badge.GetComponent<RectTransform>();
+            badgeRect.anchorMin = badgeRect.anchorMax = new Vector2(0f, 0f);
+            badgeRect.pivot = new Vector2(0.5f, 0.5f);
+            badgeRect.anchoredPosition = new Vector2(10f, 8f);
+            badgeRect.sizeDelta = new Vector2(24f, 24f);
+            Image badgeImage = badge.GetComponent<Image>();
+            badgeImage.sprite = MobileIconFactory.Circle();
+            badgeImage.color = Teal;
+            badgeImage.raycastTarget = false;
+            GameObject plus = new GameObject("Plus", typeof(RectTransform), typeof(Text));
+            plus.transform.SetParent(badge.transform, false);
+            RectTransform plusRect = plus.GetComponent<RectTransform>();
+            plusRect.anchorMin = Vector2.zero;
+            plusRect.anchorMax = Vector2.one;
+            plusRect.offsetMin = plusRect.offsetMax = Vector2.zero;
+            Text plusText = plus.GetComponent<Text>();
+            plusText.font = buttonFont;
+            plusText.text = "+";
+            plusText.fontSize = 22;
+            plusText.alignment = TextAnchor.MiddleCenter;
+            plusText.color = Color.white;
+            plusText.raycastTarget = false;
+        }
+
+        private GameObject ModalCard(string name, Vector2 size, out Transform card)
+        {
+            GameObject backdrop = Panel(name + " backdrop", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.04f, 0.09f, 0.13f, 0.72f));
+            GameObject cardObject = new GameObject(name + " card", typeof(RectTransform), typeof(Image));
+            cardObject.transform.SetParent(backdrop.transform, false);
+            RectTransform rect = cardObject.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.sizeDelta = size;
+            Image image = cardObject.GetComponent<Image>();
+            image.sprite = RoundedUiSprite();
+            image.type = Image.Type.Sliced;
+            image.color = Cream;
+            card = cardObject.transform;
+            backdrop.SetActive(false);
+            return backdrop;
+        }
+
+        private void BuildStorePanel()
+        {
+            storePanel = ModalCard("Store", new Vector2(760f, 900f), out Transform card);
+            AddModalHeader(card, new Vector2(0f, 380f), new Vector2(720f, 100f));
+            ModalLabel("storeTitle", new Vector2(0f, 380f), new Vector2(640f, 65f), 37, Color.white, card);
+            ModalLabel("storeHint", new Vector2(0f, 300f), new Vector2(680f, 50f), 22, Road, card);
+            string[] keys = { "buyStarter", "buyRemoveAds", "buyGems50", "buyGems300" };
+            string[] products = { MonetizationRules.StarterPack, MonetizationRules.RemoveAds, MonetizationRules.Gems50, MonetizationRules.Gems300 };
+            int[] icons = { 3, 3, 9, 9 };
+            Color[] colors = { Gold, Coral, Teal, Teal };
+            for (int i = 0; i < keys.Length; i++)
+            {
+                string product = products[i];
+                MakeButton(keys[i], "", new Vector2(0f, 200f - i * 105f), new Vector2(680f, 96f), () => PurchaseService.Buy(product), false, colors[i], false, card);
+                StyleUpgradeRow(keys[i], icons[i], colors[i]);
+            }
+            MakeButton("restorePurchases", "", new Vector2(0f, -225f), new Vector2(420f, 64f), PurchaseService.Restore, false, Navy, false, card);
+            ModalLabel("storeLegal", new Vector2(0f, -300f), new Vector2(680f, 60f), 19, Road, card);
+            MakeButton("storeClose", "", new Vector2(0f, -385f), new Vector2(570f, 64f), () => storePanel.SetActive(false), false, Coral, false, card);
+        }
+
+        private void BuildOfflinePanel()
+        {
+            offlinePanel = ModalCard("Welcome back", new Vector2(700f, 520f), out Transform card);
+            AddModalHeader(card, new Vector2(0f, 190f), new Vector2(660f, 100f));
+            ModalLabel("welcomeBack", new Vector2(0f, 190f), new Vector2(600f, 65f), 37, Color.white, card);
+            ModalLabel("offlineBody", new Vector2(0f, 70f), new Vector2(620f, 110f), 28, Navy, card);
+            MakeButton("offlineDouble", "", new Vector2(0f, -60f), new Vector2(560f, 84f), DoubleOfflineReward, false, Gold, false, card);
+            MakeButton("offlineCollect", "", new Vector2(0f, -165f), new Vector2(560f, 72f), () => offlinePanel.SetActive(false), false, Teal, false, card);
+        }
+
+        private bool MonetizationPanelOpen()
+        {
+            return (storePanel != null && storePanel.activeSelf) || (offlinePanel != null && offlinePanel.activeSelf);
+        }
+
+        private void RefreshMonetizationUi()
+        {
+            if (storePanel == null) return;
+            DateTime now = DateTime.UtcNow;
+            bool boostActive = MonetizationRules.BoostActive(save, now);
+            Button boost = buttons["adBoost"];
+            boost.gameObject.SetActive(boostActive || AdService.RewardedReady);
+            boost.interactable = AdService.RewardedReady && MonetizationRules.CanExtendBoost(save, now);
+            TimeSpan left = MonetizationRules.BoostRemaining(save, now);
+            labels["adBoost"].text = boostActive ? "2x  " + (int)left.TotalMinutes + ":" + left.Seconds.ToString("00") : T("boostOffer");
+
+            int adsLeft = MonetizationRules.DiamondAdsLeft(save, now);
+            labels["adDiamonds"].text = adsLeft > 0 ? T("adDiamonds") + "  (" + adsLeft + "/" + MonetizationRules.DiamondAdsPerDay + ")" : T("adDiamondsDone");
+            buttons["adDiamonds"].interactable = adsLeft > 0 && AdService.RewardedReady;
+            labels["settingsPrivacy"].text = T("privacyRow");
+
+            labels["storeTitle"].text = T("storeTitle");
+            labels["storeHint"].text = PurchaseService.Ready ? T("storeHint") : T("storeUnavailable");
+            labels["buyStarter"].text = save.starterPackClaimed ? T("storeStarterOwned") : T("storeStarter") + "\n" + PurchaseService.PriceText(MonetizationRules.StarterPack);
+            labels["buyRemoveAds"].text = save.removeAds ? T("storeRemoveAdsOwned") : T("storeRemoveAds") + "  " + PurchaseService.PriceText(MonetizationRules.RemoveAds) + "\n" + T("storeRemoveAdsHint");
+            labels["buyGems50"].text = "50 " + T("diamonds") + "  " + PurchaseService.PriceText(MonetizationRules.Gems50);
+            labels["buyGems300"].text = "300 " + T("diamonds") + "  " + PurchaseService.PriceText(MonetizationRules.Gems300);
+            buttons["buyStarter"].interactable = PurchaseService.Ready && !save.starterPackClaimed;
+            buttons["buyRemoveAds"].interactable = PurchaseService.Ready && !save.removeAds;
+            buttons["buyGems50"].interactable = PurchaseService.Ready;
+            buttons["buyGems300"].interactable = PurchaseService.Ready;
+            labels["restorePurchases"].text = T("storeRestore");
+            buttons["restorePurchases"].interactable = PurchaseService.Ready;
+            labels["storeLegal"].text = T("storeLegal");
+            labels["storeClose"].text = T("continue");
+
+            labels["welcomeBack"].text = T("welcomeBack");
+            labels["offlineBody"].text = T("offlineEarned") + "\n+" + offlineEarned + " " + T("coins");
+            labels["offlineDouble"].text = AdService.RewardedReady ? T("offlineDouble") : T("adLoading");
+            buttons["offlineDouble"].interactable = AdService.RewardedReady && !offlineDoubled;
+            labels["offlineCollect"].text = T("offlineCollect");
+            RefreshLotBubbleText();
+        }
+
+        private void RefreshLotBubbleText()
+        {
+            int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4;
+            for (int i = 1; i < lotBubbles.Length; i++)
+            {
+                if (lotBubbles[i] == null) continue;
+                ShopRuntime shop = shops[i];
+                string line;
+                bool ready = false;
+                if (i != next) line = T("unlockEarlier");
+                else if (shops[i - 1].state.stations < 2) line = T("needStation");
+                else { line = T("lotOpen") + "  " + shop.unlockCost.ToString("N0") + " " + T("coins"); ready = save.coins >= shop.unlockCost; }
+                labels["lotBubble" + i].text = T(shop.titleKey) + "\n" + line;
+                lotBubbles[i].GetComponent<Image>().color = ready ? Teal : new Color(0.25f, 0.33f, 0.40f, 0.92f);
+            }
+        }
+
+        // Keeps each unlock bubble over its lot; hidden behind panels and for opened shops.
+        private void PositionLotBubbles()
+        {
+            if (lotBubbles[1] == null || gameCamera == null) return;
+            bool panelOpen = settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf
+                || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen();
+            for (int i = 1; i < lotBubbles.Length; i++)
+            {
+                Button bubble = lotBubbles[i];
+                bool show = !panelOpen && !shops[i].state.unlocked;
+                Vector3 screen = gameCamera.WorldToScreenPoint(shops[i].center + new Vector3(0f, 2.4f, 0.9f));
+                show &= screen.z > 0f && screen.x > -150f && screen.x < Screen.width + 150f && screen.y > -100f && screen.y < Screen.height + 100f;
+                if (bubble.gameObject.activeSelf != show) bubble.gameObject.SetActive(show);
+                if (!show) continue;
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(safeRoot, screen, null, out Vector2 local);
+                RectTransform rect = bubble.GetComponent<RectTransform>();
+                // Moving a UI element rebuilds the canvas; skip sub-pixel changes while the camera rests.
+                if ((rect.anchoredPosition - local).sqrMagnitude > 0.25f) rect.anchoredPosition = local;
+            }
+        }
+
+        private void TickMonetizationUi()
+        {
+            PositionLotBubbles();
+            if (Time.unscaledTime < nextMonetizationRefresh) return;
+            nextMonetizationRefresh = Time.unscaledTime + 0.5f;
+            RefreshMonetizationUi();
+        }
+
+        private void RunMonetizationTest()
+        {
+            try
+            {
+                StartMonetization(true);
+                save.boostUntilUtcTicks = 0;
+                RefreshAll();
+                bool boostButton = buttons["adBoost"].gameObject.activeSelf && buttons["adBoost"].interactable;
+                buttons["adBoost"].onClick.Invoke();
+                bool boost = MonetizationRules.BoostActive(save, DateTime.UtcNow) && MonetizationRules.BoostedReward(save, DateTime.UtcNow, 15) == 30;
+                for (int i = 0; i < 5; i++) buttons["adBoost"].onClick.Invoke();
+                boost &= MonetizationRules.BoostRemaining(save, DateTime.UtcNow) <= MonetizationRules.MaxBoost;
+
+                int diamondsBefore = save.diamonds;
+                save.adDiamondDayUtcTicks = 0;
+                for (int i = 0; i < MonetizationRules.DiamondAdsPerDay + 2; i++) { RefreshAll(); buttons["adDiamonds"].onClick.Invoke(); }
+                RefreshAll();
+                bool adDiamonds = save.diamonds == diamondsBefore + MonetizationRules.DiamondsPerAd * MonetizationRules.DiamondAdsPerDay && !buttons["adDiamonds"].interactable;
+
+                diamondsBefore = save.diamonds;
+                buttons["buyGems50"].onClick.Invoke();
+                OnProductGranted(MonetizationRules.Gems300, "order-1");
+                OnProductGranted(MonetizationRules.Gems300, "order-1");
+                bool gems = save.diamonds == diamondsBefore + 350;
+
+                save.removeAds = false;
+                bool interstitialBefore = MonetizationRules.InterstitialAllowed(save, 1000, 1000, 1000);
+                buttons["buyRemoveAds"].onClick.Invoke();
+                RefreshAll();
+                bool removeAds = interstitialBefore && save.removeAds && !MonetizationRules.InterstitialAllowed(save, 1000, 1000, 1000) && !buttons["buyRemoveAds"].interactable;
+
+                long coinsBefore = save.coins;
+                offlineEarned = 500;
+                offlineDoubled = false;
+                ShowWelcomeBack();
+                RefreshAll();
+                bool welcome = offlinePanel.activeSelf && buttons["offlineDouble"].interactable;
+                buttons["offlineDouble"].onClick.Invoke();
+                welcome &= save.coins == coinsBefore + 500 && !offlinePanel.activeSelf;
+
+                OpenStore();
+                bool store = storePanel.activeSelf;
+                buttons["storeClose"].onClick.Invoke();
+                store &= !storePanel.activeSelf;
+
+                bool bubbles = true;
+                if (!save.phones.unlocked)
+                {
+                    cameraController.FocusOn(11f);
+                    cameraController.Snap();
+                    RefreshAll();
+                    PositionLotBubbles();
+                    bubbles = lotBubbles[1].gameObject.activeSelf;
+                }
+
+                bool passed = boostButton && boost && adDiamonds && gems && removeAds && welcome && store && bubbles;
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity monetization test: boostButton=" + boostButton + ", boost=" + boost + ", adDiamonds=" + adDiamonds + ", gems=" + gems + ", removeAds=" + removeAds + ", welcome=" + welcome + ", store=" + store + ", bubbles=" + bubbles);
+                Application.Quit(passed ? 0 : 1);
+            }
+            catch (Exception error) { Debug.LogError("FAIL Unity monetization test: " + error); Application.Quit(1); }
+        }
+    }
+}

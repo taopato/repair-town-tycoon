@@ -23,6 +23,10 @@ namespace RepairTown.EditorTools
         private const string ForegroundIconPath = "Assets/_Game/Art/RepairTownIconForeground.png";
         private const string BackgroundIconPath = "Assets/_Game/Art/RepairTownIconBackground.png";
         private const string CharacterControllerPath = "Assets/_Game/Resources/MiniCharacters/Worker.controller";
+        // Store identity: the package name can never change after the first Play Console upload.
+        private const string AndroidPackage = "com.taopato.repairtown";
+        private const string ReleaseVersion = "1.0.0";
+        private const int ReleaseVersionCode = 100;
 
         [MenuItem("Repair Town/Create or Update Prototype Scene")]
         public static void CreateOrUpdate()
@@ -81,19 +85,19 @@ namespace RepairTown.EditorTools
         [MenuItem("Repair Town/Build Android Test APK")]
         public static void BuildAndroid()
         {
-            BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-0.11.8-arm64-dev.apk");
+            BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-" + ReleaseVersion + "-arm64-dev.apk");
         }
 
         [MenuItem("Repair Town/Build Android Shareable Preview APK")]
         public static void BuildAndroidPreview()
         {
-            BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-0.11.8-arm64-preview.apk", false);
+            BuildAndroidForArchitecture(AndroidArchitecture.ARM64, "RepairTown-" + ReleaseVersion + "-arm64-preview.apk", false);
         }
 
         [MenuItem("Repair Town/Build Android ARMv7 Emulator APK")]
         public static void BuildAndroidArmv7Emulator()
         {
-            BuildAndroidForArchitecture(AndroidArchitecture.ARMv7, "RepairTown-0.11.8-armv7-emulator-dev.apk");
+            BuildAndroidForArchitecture(AndroidArchitecture.ARMv7, "RepairTown-" + ReleaseVersion + "-armv7-emulator-dev.apk");
         }
 
         // Play Store bundle: both ARM ABIs and Unity's default Vulkan/GLES list; needs an upload keystore.
@@ -102,6 +106,12 @@ namespace RepairTown.EditorTools
         {
             if (!PlayerSettings.Android.useCustomKeystore || string.IsNullOrEmpty(PlayerSettings.Android.keystoreName))
                 throw new Exception("Select an upload keystore in Player Settings > Publishing Settings before building the store bundle.");
+            string storeProblem = MonetizationConfig.StoreReleaseProblem();
+            if (storeProblem != null) throw new Exception("Store bundle blocked: " + storeProblem);
+            string adsSettings = Path.Combine(Application.dataPath, "GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset");
+            if (!File.Exists(adsSettings) || File.ReadAllText(adsSettings).Contains("ca-app-pub-3940256099942544~"))
+                throw new Exception("Store bundle blocked: set the real AdMob app ID in Assets > Google Mobile Ads > Settings.");
+            ApplyStoreIdentity();
             EnsureScene();
             EnsureCharacterController();
             ApplyIcon(NamedBuildTarget.Android);
@@ -128,6 +138,15 @@ namespace RepairTown.EditorTools
             Debug.Log("Android store bundle ready: " + path);
         }
 
+        private static void ApplyStoreIdentity()
+        {
+            PlayerSettings.companyName = "Taopato";
+            PlayerSettings.productName = "Repair Town";
+            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, AndroidPackage);
+            PlayerSettings.bundleVersion = ReleaseVersion;
+            PlayerSettings.Android.bundleVersionCode = Math.Max(PlayerSettings.Android.bundleVersionCode, ReleaseVersionCode);
+        }
+
         private static void BuildAndroidForArchitecture(AndroidArchitecture architecture, string fileName, bool development = true)
         {
             EnsureScene();
@@ -138,9 +157,7 @@ namespace RepairTown.EditorTools
 #endif
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town";
-            PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.Android, "com.taopato.repairtown.prototype");
-            PlayerSettings.bundleVersion = "0.11.8";
-            PlayerSettings.Android.bundleVersionCode = 35;
+            ApplyStoreIdentity();
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = architecture;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
@@ -203,7 +220,7 @@ namespace RepairTown.EditorTools
             PlayerSettings.companyName = "Taopato";
             PlayerSettings.productName = "Repair Town";
             PlayerSettings.SetApplicationIdentifier(NamedBuildTarget.iOS, bundleId);
-            PlayerSettings.bundleVersion = "0.11.8";
+            PlayerSettings.bundleVersion = ReleaseVersion;
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             string path = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/iOS/RepairTown"));
