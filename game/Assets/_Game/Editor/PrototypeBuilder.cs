@@ -96,7 +96,7 @@ namespace RepairTown.EditorTools
             BuildAndroidForArchitecture(AndroidArchitecture.ARMv7, "RepairTown-0.11.8-armv7-emulator-dev.apk");
         }
 
-        // Play Store bundle: both ARM ABIs, Unity's default Vulkan/GLES list and frame pacing; needs an upload keystore.
+        // Play Store bundle: both ARM ABIs and Unity's default Vulkan/GLES list; needs an upload keystore.
         [MenuItem("Repair Town/Build Android Store Bundle (AAB)")]
         public static void BuildAndroidStoreBundle()
         {
@@ -111,7 +111,6 @@ namespace RepairTown.EditorTools
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, true);
-            PlayerSettings.Android.optimizedFramePacing = true;
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             EditorUserBuildSettings.buildAppBundle = true;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));

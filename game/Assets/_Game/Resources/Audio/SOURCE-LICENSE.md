@@ -1,0 +1,7 @@
+# Kenney Interface Sounds (selected files)
+
+Author: Kenney (https://kenney.nl/assets/interface-sounds). License: Creative Commons Zero (CC0 1.0), https://creativecommons.org/publicdomain/zero/1.0/. Commercial use allowed, attribution optional.
+
+Downloaded file by file from the pinned mirror https://raw.githubusercontent.com/ETdoFresh/kenney.nl/45df48c4d45f8716216b1a9e22df0b69cd9f5932/kenney_interfacesounds (its License.txt states CC0).
+
+Files: maximize_006, confirmation_002.

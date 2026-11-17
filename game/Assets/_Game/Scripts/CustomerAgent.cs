@@ -91,8 +91,7 @@ namespace RepairTown
                 int workerIndex = shop.stations.IndexOf(station);
                 int skill = workerIndex >= 0 && workerIndex < MaxStations ? shop.state.workerSkills[workerIndex] : 0;
                 float renovationSpeed = shop.index == 0 ? BuildingInvestment.RepairFactor(save.applianceRenovation) : 1f;
-                int helpers = Mathf.Max(0, shop.state.workers - shop.state.stations);
-                station.total = repairSeconds / ((1f + shop.state.speedLevel * 0.2f + skill * 0.12f + helpers * 0.08f) * renovationSpeed);
+                station.total = repairSeconds / (EconomyRules.RepairSpeedFactor(shop.state, skill) * renovationSpeed);
                 station.remaining = station.total;
                 carriedItem.SetParent(station.itemAnchor, false);
                 carriedItem.localPosition = Vector3.zero;

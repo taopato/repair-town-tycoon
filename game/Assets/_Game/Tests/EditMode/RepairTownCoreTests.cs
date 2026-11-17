@@ -74,12 +74,70 @@ namespace RepairTown.Tests
             GameSave save = new GameSave { coins = 500, diamonds = 5 };
             ShopSave first = save.appliances;
             Assert.That(ShopController.AddStation(save, first, new[] { 60, 140 }, 3), Is.EqualTo(ShopController.Result.Success));
+            Assert.That(first.workers, Is.EqualTo(2), "a new bench comes with its technician");
             Assert.That(ShopController.Unlock(save, first, save.phones, 250), Is.EqualTo(ShopController.Result.Success));
             Assert.That(ShopController.Unlock(save, first, save.phones, 250), Is.EqualTo(ShopController.Result.LimitReached));
             Assert.That(save.coins, Is.EqualTo(190));
             Assert.That(ShopController.HireWorker(save, first, 0, 5, DateTime.UtcNow), Is.EqualTo(ShopController.Result.Success));
-            Assert.That(save.diamonds, Is.EqualTo(3));
-            Assert.That(first.workers, Is.EqualTo(2));
+            Assert.That(save.diamonds, Is.EqualTo(2));
+            Assert.That(first.workers, Is.EqualTo(3));
+        }
+
+        [Test]
+        public void Economy_UpgradesKeepRaisingIncome()
+        {
+            ShopSave shop = new ShopSave { unlocked = true };
+            double previous = EconomyRules.JobsPerSecond(shop, 9.5f, 16.4f);
+            shop.stations = 2; shop.workers = 2;
+            double twoBenches = EconomyRules.JobsPerSecond(shop, 9.5f, 16.4f);
+            shop.stations = 3; shop.workers = 3;
+            double threeBenches = EconomyRules.JobsPerSecond(shop, 9.5f, 16.4f);
+            shop.speedLevel = 5;
+            double faster = EconomyRules.JobsPerSecond(shop, 9.5f, 16.4f);
+            Assert.That(twoBenches, Is.GreaterThan(previous));
+            Assert.That(threeBenches, Is.GreaterThan(twoBenches));
+            Assert.That(faster, Is.GreaterThan(threeBenches), "speed upgrades must not hit a fixed customer ceiling");
+        }
+
+        [Test]
+        public void Economy_SpeedCostsContinueAfterHandSetPrices()
+        {
+            int[] costs = { 50, 100, 180 };
+            Assert.That(EconomyRules.SpeedCost(costs, 0), Is.EqualTo(50));
+            Assert.That(EconomyRules.SpeedCost(costs, 2), Is.EqualTo(180));
+            Assert.That(EconomyRules.SpeedCost(costs, 3), Is.EqualTo(261));
+            for (int level = 3; level < EconomyRules.MaxSpeedLevel; level++)
+                Assert.That(EconomyRules.SpeedCost(costs, level), Is.GreaterThan(EconomyRules.SpeedCost(costs, level - 1)));
+            GameSave save = new GameSave { coins = 1000000 };
+            for (int i = 0; i < EconomyRules.MaxSpeedLevel; i++)
+                Assert.That(ShopController.UpgradeSpeed(save, save.appliances, costs), Is.EqualTo(ShopController.Result.Success));
+            Assert.That(ShopController.UpgradeSpeed(save, save.appliances, costs), Is.EqualTo(ShopController.Result.LimitReached));
+        }
+
+        [Test]
+        public void Economy_FirstSessionPacing()
+        {
+            ShopTuning[] tuning =
+            {
+                Tuning("appliances", 120f / 13f), Tuning("phones", 4.2f), Tuning("computers", 7f), Tuning("bicycles", 21.75f)
+            };
+            SessionReport report = SessionSimulator.Run(tuning, 45 * 60);
+            // An ideal player is roughly twice as fast as a real one; these bounds keep the real first session near
+            // phones ~3 min, computers ~7 min, bicycles ~30 min, with purchases still flowing after 45 minutes.
+            Assert.That(report.unlockSecond[1], Is.InRange(45, 180));
+            Assert.That(report.unlockSecond[2], Is.InRange(150, 420));
+            Assert.That(report.unlockSecond[3], Is.InRange(600, 1500));
+            Assert.That(report.speedMaxedSecond[0], Is.EqualTo(-1).Or.GreaterThan(1500));
+            Assert.That(report.purchasesMade, Is.GreaterThanOrEqualTo(80));
+        }
+
+        private static ShopTuning Tuning(string key, float averageItemBonus)
+        {
+            ShopDefinition definition = UnityEngine.Resources.Load<ShopDefinition>("ShopDefinitions/" + key);
+            Assert.That(definition, Is.Not.Null, key);
+            ShopTuning tuning = definition.ToTuning();
+            tuning.averageItemBonus = averageItemBonus;
+            return tuning;
         }
 
         [Test]

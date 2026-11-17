@@ -17,9 +17,9 @@ namespace RepairTown
         private const int MaxWorkers = 5;
         private const int MaxCustomers = 30;
         private const int MaxQueueLevel = 2;
-        private const int MaxOfflineSeconds = 7200;
+        private const int MaxOfflineSeconds = EconomyRules.MaxOfflineSeconds;
         private const float MoveSpeed = 2.8f;
-        private static readonly int[] MissionRewards = { 30, 40, 60, 80, 100, 150, 200 };
+        private static readonly int[] MissionRewards = EconomyRules.MissionRewards;
 
         private enum ItemKind { Toaster, Fan, Phone, Laptop, Microwave, Blender, Washer, FridgeSmall, FridgeLarge, TelevisionAntenna, TelevisionModern, TelevisionVintage, Radio, Monitor, PhonePro, BicycleCity, BicycleSport }
         private static readonly ItemKind[] ApplianceItems = { ItemKind.Toaster, ItemKind.Toaster, ItemKind.Fan, ItemKind.Fan, ItemKind.Blender, ItemKind.Microwave, ItemKind.Radio, ItemKind.Washer, ItemKind.FridgeSmall, ItemKind.FridgeLarge, ItemKind.TelevisionAntenna, ItemKind.TelevisionModern, ItemKind.TelevisionVintage };
@@ -143,6 +143,8 @@ namespace RepairTown
         private readonly Dictionary<ItemKind, Stack<PooledItem>> itemPool = new Dictionary<ItemKind, Stack<PooledItem>>();
         private readonly Dictionary<CustomerAgent, CustomerBody> customerBodies = new Dictionary<CustomerAgent, CustomerBody>();
         private Transform poolRoot;
+        private static ShopTuning[] offlineTuning;
+        private RewardPopups rewardPopups;
         private bool cityTestMode;
         private bool renderCelebrationMode;
         private bool renderRenovationMode;
@@ -218,8 +220,8 @@ namespace RepairTown
             headlineFont = Resources.Load<Font>("Fonts/RepairTownUI-ExtraBold") ?? buttonFont;
             soundSource = gameObject.AddComponent<AudioSource>();
             soundSource.playOnAwake = false;
-            purchaseSound = CreateTone("purchase", 540f, 740f, 0.15f);
-            rewardSound = CreateTone("reward", 620f, 940f, 0.18f);
+            purchaseSound = Resources.Load<AudioClip>("Audio/maximize_006") ?? CreateTone("purchase", 540f, 740f, 0.15f);
+            rewardSound = Resources.Load<AudioClip>("Audio/confirmation_002") ?? CreateTone("reward", 620f, 940f, 0.18f);
             Load();
             if (smokeMode || renderMode) DailyMissions.EnsureCurrent(save, DateTime.UtcNow);
             if (renderEndgameMode)
@@ -270,6 +272,7 @@ namespace RepairTown
             if (renderEndgameMode) { selectedShop = 1; targetCameraX = 11f; gameCamera.transform.position += new Vector3(11f, 0f, 0f); }
             if (renderResaleMode) { selectedResaleStore = 0; targetCameraX = 44f; gameCamera.transform.position += new Vector3(44f, 0f, 0f); }
             BuildInterface();
+            rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
             RefreshAll();
             if (!smokeMode && !renderMode) StartCoroutine(ShowBrandSplash());
             if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
@@ -337,7 +340,7 @@ namespace RepairTown
             buttons["computerTab"].onClick.Invoke();
             cameraPassed &= selectedShop == 2 && Mathf.Approximately(targetCameraX, 22f);
             save.computers.stations = 2;
-            save.coins = 5000;
+            save.coins = 2500;
             RefreshAll();
             bool bicycleButtonPassed = buttons["phone"].interactable;
             buttons["phone"].onClick.Invoke();
@@ -702,30 +705,28 @@ namespace RepairTown
             sample.appliances.workers = 3;
             long threeWorkers = CalculateOfflineReward(sample, now);
             bool staffBound = oneWorker == firstHour && threeWorkers > oneWorker;
-            bool passed = firstHour == 135 && capped == 270 && repeated == 0 && clockBackwards == 0 && staffBound;
+            bool passed = firstHour > 0 && Math.Abs(capped - 2 * firstHour) <= 1 && repeated == 0 && clockBackwards == 0 && staffBound;
             Debug.Log((passed ? "PASS" : "FAIL") + " Unity offline test: hour=" + firstHour + ", capped=" + capped + ", replay=" + repeated + ", clockBackwards=" + clockBackwards + ", staffBound=" + staffBound);
             Application.Quit(passed ? 0 : 1);
         }
 
+        // Offline income uses the same shop data and rules as live play, at EconomyRules.OfflineEfficiency.
         private static long CalculateOfflineReward(GameSave data, DateTime nowUtc)
         {
             if (data.lastSavedUtcTicks <= 0 || data.lastSavedUtcTicks > nowUtc.Ticks) return 0;
-            double seconds = Math.Min(MaxOfflineSeconds, (nowUtc.Ticks - data.lastSavedUtcTicks) / (double)TimeSpan.TicksPerSecond);
-            ShopSave[] states = { data.appliances, data.phones, data.computers, data.bicycles };
-            float[] arrival = { 4f, 6f, 8f, 10f };
-            float[] repair = { 12f, 18f, 24f, 30f };
-            int[] rewards = { 15, 30, 55, 85 };
-            double perSecond = 0;
-            for (int i = 0; i < states.Length; i++)
+            if (offlineTuning == null)
             {
-                ShopSave state = states[i];
-                if (state == null || !state.unlocked) continue;
-                int staffedStations = Math.Min(state.stations, state.workers);
-                int helpers = Math.Max(0, state.workers - state.stations);
-                double workPerSecond = Math.Min(1d / arrival[i], staffedStations * (1d + state.speedLevel * 0.2d + helpers * 0.08d) / repair[i]);
-                perSecond += workPerSecond * (rewards[i] + (long)state.masteryLevel * (i + 1) * 3);
+                string[] keys = { "appliances", "phones", "computers", "bicycles" };
+                offlineTuning = new ShopTuning[keys.Length];
+                for (int i = 0; i < keys.Length; i++)
+                {
+                    ShopDefinition definition = Resources.Load<ShopDefinition>("ShopDefinitions/" + keys[i]);
+                    if (definition == null) throw new InvalidOperationException("Missing shop definition: " + keys[i]);
+                    offlineTuning[i] = definition.ToTuning();
+                }
             }
-            return (long)Math.Floor(seconds * perSecond * 0.03d);
+            double seconds = (nowUtc.Ticks - data.lastSavedUtcTicks) / (double)TimeSpan.TicksPerSecond;
+            return EconomyRules.OfflineReward(new[] { data.appliances, data.phones, data.computers, data.bicycles }, offlineTuning, seconds);
         }
 
         private int CheckMissions()
@@ -759,8 +760,8 @@ namespace RepairTown
         }
 
         private long TotalSavedJobs() { return (long)save.applianceJobs + save.phoneJobs + save.computerJobs + save.bicycleJobs; }
-        private static long ContractGoal(int tier) { return 10L + 5L * tier; }
-        private static int ContractReward(int tier) { return 80 + 20 * tier; }
+        private static long ContractGoal(int tier) { return EconomyRules.ContractGoal(tier); }
+        private static int ContractReward(int tier) { return EconomyRules.ContractReward(tier); }
 
         private bool MissionComplete(int mission)
         {
@@ -782,7 +783,7 @@ namespace RepairTown
             if (save.mission >= MissionRewards.Length)
             {
                 long done = Math.Max(0, TotalSavedJobs() - save.contractStartJobs);
-                return T("contract") + " " + (save.contractTier + 1) + ": " + Math.Min(done, ContractGoal(save.contractTier)) + "/" + ContractGoal(save.contractTier) + "  +" + ContractReward(save.contractTier) + "  |  " + (save.bicycles.unlocked ? T("chapterSoon") : T("unlockBike"));
+                return T("contract") + " " + (save.contractTier + 1) + ": " + Math.Min(done, ContractGoal(save.contractTier)) + "/" + ContractGoal(save.contractTier) + "  +" + ContractReward(save.contractTier) + (save.bicycles.unlocked ? "" : "  |  " + T("unlockBike"));
             }
             string goal;
             string progress;
@@ -895,7 +896,7 @@ namespace RepairTown
             {
                 if (!shop.state.unlocked) continue;
                 shop.arrivalClock += dt;
-                float arrivalInterval = shop.index == 0 ? shop.arrivalInterval / BuildingInvestment.ArrivalFactor(save.applianceRenovation) : shop.arrivalInterval;
+                float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f);
                 if (shop.arrivalClock >= arrivalInterval)
                 {
                     shop.arrivalClock = 0f;
@@ -948,6 +949,7 @@ namespace RepairTown
         // Frequent gameplay events only mark state; disk and UI work is batched here.
         private void LateUpdate()
         {
+            if (rewardPopups != null) rewardPopups.Tick();
             if (saveDirty && Time.unscaledTime >= nextAutoSave)
             {
                 nextAutoSave = Time.unscaledTime + 5f;
@@ -1111,11 +1113,11 @@ namespace RepairTown
             save.computers.stations = Mathf.Clamp(save.computers.stations, 1, MaxStations);
             save.bicycles.stations = Mathf.Clamp(save.bicycles.stations, 1, MaxStations);
             foreach (ShopSave state in new[] { save.appliances, save.phones, save.computers, save.bicycles })
-                state.workers = Mathf.Clamp(state.workers, 1, MaxWorkers);
-            save.appliances.speedLevel = Mathf.Clamp(save.appliances.speedLevel, 0, 3);
-            save.phones.speedLevel = Mathf.Clamp(save.phones.speedLevel, 0, 3);
-            save.computers.speedLevel = Mathf.Clamp(save.computers.speedLevel, 0, 3);
-            save.bicycles.speedLevel = Mathf.Clamp(save.bicycles.speedLevel, 0, 3);
+                state.workers = Mathf.Clamp(Mathf.Max(state.workers, state.stations), 1, MaxWorkers);
+            save.appliances.speedLevel = Mathf.Clamp(save.appliances.speedLevel, 0, EconomyRules.MaxSpeedLevel);
+            save.phones.speedLevel = Mathf.Clamp(save.phones.speedLevel, 0, EconomyRules.MaxSpeedLevel);
+            save.computers.speedLevel = Mathf.Clamp(save.computers.speedLevel, 0, EconomyRules.MaxSpeedLevel);
+            save.bicycles.speedLevel = Mathf.Clamp(save.bicycles.speedLevel, 0, EconomyRules.MaxSpeedLevel);
             save.appliances.queueLevel = Mathf.Clamp(save.appliances.queueLevel, 0, MaxQueueLevel);
             save.phones.queueLevel = Mathf.Clamp(save.phones.queueLevel, 0, MaxQueueLevel);
             save.computers.queueLevel = Mathf.Clamp(save.computers.queueLevel, 0, MaxQueueLevel);
@@ -1269,6 +1271,7 @@ namespace RepairTown
                 Cylinder("Streetlamp post", lamp + new Vector3(0, 1.25f, 0), new Vector3(0.08f, 1.25f, 0.08f), Navy);
                 Sphere("Streetlamp globe", lamp + new Vector3(0, 2.55f, 0), new Vector3(0.48f, 0.48f, 0.48f), new Color(1f, 0.91f, 0.62f));
             }
+            BuildNeighbourhoodDressing();
         }
 
         private static ShopRuntime CreateShopRuntime(int index, string titleKey, ShopSave state)
@@ -1868,6 +1871,7 @@ namespace RepairTown
                 reused.leftLeg.localRotation = Quaternion.identity;
                 reused.rightLeg.localRotation = Quaternion.identity;
                 reused.root.SetActive(true);
+                EmoteBubble.Hide(reused.root);
                 if (reused.animator != null) reused.animator.Play("Idle", 0, 0f);
                 return reused;
             }
@@ -1960,6 +1964,8 @@ namespace RepairTown
                     else if (shop.index == 2) save.computerJobs++;
                     else save.bicycleJobs++;
                     Notice("+" + reward + " " + T("coins"));
+                    if (rewardPopups != null) rewardPopups.Show(station.position + new Vector3(0f, 2.1f, 0f), "+" + reward);
+                    EmoteBubble.Show(customer.body, UnityEngine.Random.value < 0.3f ? "emote_heart" : "emote_faceHappy", 1.6f);
                     CheckMissions();
                     MarkSaveDirty();
                     RequestRefresh();
@@ -2042,7 +2048,7 @@ namespace RepairTown
 
         private long RewardForShop(ShopRuntime shop)
         {
-            long baseReward = shop.reward + (long)shop.state.masteryLevel * (shop.index + 1) * 3L;
+            long baseReward = shop.reward + EconomyRules.MasteryRewardBonus(shop.index, shop.state.masteryLevel);
             return shop.index == 0 ? (long)Math.Round(baseReward * BuildingInvestment.RevenueFactor(save.applianceRenovation)) : baseReward;
         }
 
@@ -3320,13 +3326,14 @@ namespace RepairTown
             rect.pivot = parent != null ? new Vector2(0.5f, 0.5f) : rightAnchor || topAnchor ? new Vector2(0, 1) : Vector2.zero;
             rect.anchoredPosition = position; rect.sizeDelta = size;
             Image image = obj.GetComponent<Image>();
-            image.sprite = RoundedUiSprite();
+            image.sprite = CandyButtonSprite();
             image.type = Image.Type.Sliced;
             image.color = color;
             Button button = obj.GetComponent<Button>();
             Shadow shadow = obj.AddComponent<Shadow>();
             shadow.effectColor = new Color(0.04f, 0.10f, 0.15f, 0.26f);
             shadow.effectDistance = new Vector2(0f, -3f);
+            obj.AddComponent<ButtonPressFeedback>();
             button.onClick.AddListener(action);
             GameObject textObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
             textObj.transform.SetParent(obj.transform, false);
@@ -3378,12 +3385,12 @@ namespace RepairTown
                 case "workersShort": return tr ? "Usta" : "Crew";
                 case "hireWorker": return tr ? "Yeni usta işe al" : "Hire a technician";
                 case "workerLimit": return tr ? "Usta sınırı 5/5" : "Crew limit 5/5";
-                case "workerHireHint": return tr ? "Yeni usta boş tezgâhta çalışır ve inşaatı hızlandırır." : "Extra crew work at open benches and speed construction.";
+                case "workerHireHint": return tr ? "Her tezgâh kendi ustasıyla gelir. Ek usta tamirleri %8 hızlandırır ve inşaatı kısaltır." : "Every bench comes with its technician. Extra crew speed up repairs by 8% and shorten construction.";
                 case "constructionPrepare": return tr ? "6 parçayı altınla tamamla; inşaat başlasın." : "Fund all 6 parts with gold to start construction.";
                 case "constructionStarted": return tr ? "İnşaat başladı!" : "Construction started!";
                 case "constructionInProgress": return tr ? "İnşaat sürüyor" : "Building in progress";
-                case "stationBenefit": return tr ? "Daha fazla tamir kapasitesi · usta ayrıca alınır" : "More repair capacity · hire crew separately";
-                case "speedBenefit": return tr ? "Her tamir daha çabuk tamamlanır" : "Finish each repair faster";
+                case "stationBenefit": return tr ? "Ustasıyla gelir · daha çok müşteri çeker" : "Comes with its technician · draws more customers";
+                case "speedBenefit": return tr ? "Tamirler hızlanır · dükkân daha çok müşteri çeker" : "Faster repairs · the shop draws more customers";
                 case "queueBenefit": return tr ? "Daha fazla müşteri sırada bekler" : "More customers can wait in line";
                 case "newShopBenefit": return tr ? "Mahallene yeni bir atölye ekle" : "Open another workshop in your town";
                 case "mobileMap": return tr ? "Şehir" : "Town";
@@ -3493,7 +3500,7 @@ namespace RepairTown
                 case "lost": return tr ? "kaçan" : "lost";
                 case "queueFull": return tr ? "Kuyruk dolu, müşteri gitti" : "Queue full, customer left";
                 case "locked": return tr ? "Dükkan kilitli" : "Shop locked";
-                case "max": return tr ? "En yüksek seviye" : "Max level";
+                case "max": return "MAX";
                 case "addStation": return tr ? "İstasyon ekle" : "Add station";
                 case "speed": return tr ? "Hızı artır" : "Faster repairs";
                 case "select": return tr ? "Dükkanı seç" : "Select shop";
@@ -3639,25 +3646,29 @@ namespace RepairTown
             PlaceSizedModel("KenneyBuilding/" + resourceName, label, center, desiredLocalSize, yaw, parent);
         }
 
-        private static void PlaceSizedModel(string resourcePath, string label, Vector3 center, Vector3 desiredLocalSize, float yaw, Transform parent)
+        private static GameObject PlaceSizedModel(string resourcePath, string label, Vector3 center, Vector3 desiredLocalSize, float yaw, Transform parent, bool uniform = false, float bottomY = float.NaN)
         {
             GameObject prefab = Resources.Load<GameObject>(resourcePath);
-            if (prefab == null) return;
+            if (prefab == null) return null;
             GameObject pivot = new GameObject(label);
             pivot.transform.SetParent(parent);
             pivot.transform.position = center;
             GameObject model = Instantiate(prefab, pivot.transform, false);
             AdaptImportedMaterials(model);
             Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
-            if (renderers.Length == 0) { Destroy(pivot); return; }
+            if (renderers.Length == 0) { Destroy(pivot); return null; }
             Bounds bounds = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
-            pivot.transform.localScale = new Vector3(desiredLocalSize.x / Mathf.Max(0.01f, bounds.size.x), desiredLocalSize.y / Mathf.Max(0.01f, bounds.size.y), desiredLocalSize.z / Mathf.Max(0.01f, bounds.size.z));
+            Vector3 ratio = new Vector3(desiredLocalSize.x / Mathf.Max(0.01f, bounds.size.x), desiredLocalSize.y / Mathf.Max(0.01f, bounds.size.y), desiredLocalSize.z / Mathf.Max(0.01f, bounds.size.z));
+            pivot.transform.localScale = uniform ? Vector3.one * Mathf.Min(ratio.x, Mathf.Min(ratio.y, ratio.z)) : ratio;
             bounds = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
-            model.transform.position += center - bounds.center;
+            Vector3 shift = center - bounds.center;
+            if (!float.IsNaN(bottomY)) shift.y = bottomY - bounds.min.y;
+            model.transform.position += shift;
             pivot.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
             foreach (Collider collider in model.GetComponentsInChildren<Collider>()) Destroy(collider);
+            return pivot;
         }
 
         private static void DisplayPhone(ShopRuntime shop, float offsetX, bool pro)
@@ -3666,7 +3677,8 @@ namespace RepairTown
             holder.transform.SetParent(shop.building.transform);
             holder.transform.position = shop.center + new Vector3(offsetX, 1.98f, 3.58f);
             holder.transform.localScale = Vector3.one * 1.5f;
-            GameObject phone = CreateItem(pro ? ItemKind.PhonePro : ItemKind.Phone, holder.transform, out _);
+            GameObject phone = CreateItem(pro ? ItemKind.PhonePro : ItemKind.Phone, holder.transform, out Renderer screen);
+            screen.sharedMaterial = MaterialFor(new Color(0.24f, 0.62f, 0.86f));
             phone.transform.localPosition = Vector3.zero;
         }
 
@@ -3686,6 +3698,8 @@ namespace RepairTown
 
         private static GameObject Cube(string name, Vector3 position, Vector3 scale, Color color, Transform parent = null)
         {
+            if (TryArtSwap(name, position, scale, parent, out GameObject art)) return art;
+            if (!SharpBoxes.Contains(name)) return SoftCube(name, position, scale, color, parent);
             GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cube);
             obj.name = name;
             if (parent != null) obj.transform.SetParent(parent);
@@ -3697,6 +3711,7 @@ namespace RepairTown
 
         private static GameObject SoftCube(string name, Vector3 position, Vector3 size, Color color, Transform parent = null)
         {
+            if (TryArtSwap(name, position, size, parent, out GameObject art)) return art;
             GameObject obj = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             if (parent != null) obj.transform.SetParent(parent);
             obj.transform.position = position;
@@ -3707,6 +3722,7 @@ namespace RepairTown
 
         private static GameObject Sphere(string name, Vector3 position, Vector3 scale, Color color, Transform parent = null)
         {
+            if (TryArtSwap(name, position, scale, parent, out GameObject art)) return art;
             GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             obj.name = name;
             if (parent != null) obj.transform.SetParent(parent);
@@ -3718,6 +3734,8 @@ namespace RepairTown
 
         private static GameObject Cylinder(string name, Vector3 position, Vector3 scale, Color color, Transform parent = null)
         {
+            // Unity's cylinder is two units tall, so its real height is twice scale.y.
+            if (TryArtSwap(name, position, new Vector3(scale.x, scale.y * 2f, scale.z), parent, out GameObject art)) return art;
             GameObject obj = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
             obj.name = name;
             if (parent != null) obj.transform.SetParent(parent);

@@ -16,6 +16,15 @@ namespace RepairTown
         public int[] stationCosts;
         public int[] speedCosts;
 
+        public ShopTuning ToTuning()
+        {
+            return new ShopTuning
+            {
+                arrivalSeconds = arrivalInterval, repairSeconds = baseRepairSeconds, reward = reward, unlockCost = unlockCost,
+                stationCosts = stationCosts, speedCosts = speedCosts, queueCosts = queueCosts
+            };
+        }
+
         public bool IsValid(string expectedTitleKey)
         {
             return titleKey == expectedTitleKey && arrivalInterval > 0f && baseRepairSeconds > 0f && reward > 0 &&

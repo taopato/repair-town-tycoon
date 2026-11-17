@@ -21,7 +21,7 @@ namespace RepairTown.EditorTools
                 new[] { 150, 300 }, new[] { 120, 240 }, new[] { 80, 160, 280 });
             Ensure("computers", new Color(0.52f, 0.48f, 0.77f), 15f, 24f, 55, 4, 650,
                 new[] { 240, 480 }, new[] { 200, 380 }, new[] { 120, 240, 400 });
-            Ensure("bicycles", new Color(0.38f, 0.62f, 0.42f), 19f, 30f, 85, 3, 5000,
+            Ensure("bicycles", new Color(0.38f, 0.62f, 0.42f), 19f, 30f, 85, 3, 2500,
                 new[] { 420, 800 }, new[] { 380, 720 }, new[] { 220, 420, 700 });
             AssetDatabase.SaveAssets();
             Debug.Log("Shop definitions ready in " + Folder);

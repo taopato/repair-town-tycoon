@@ -150,7 +150,7 @@ namespace RepairTown
             ShopSave[] shops = { save.appliances, save.phones, save.computers, save.bicycles };
             int score = 0;
             foreach (ShopSave shop in shops)
-                if (shop.unlocked) score += 1 + shop.stations - 1 + shop.speedLevel + shop.queueLevel;
+                if (shop.unlocked) score += 1 + shop.stations - 1 + Math.Min(3, shop.speedLevel) + shop.queueLevel;
             ResaleStoreSave[] stores = { save.city.electronics, save.city.furnishings };
             foreach (ResaleStoreSave store in stores)
                 if (store.unlocked) score += 1 + store.shelves + store.storage + store.sales;

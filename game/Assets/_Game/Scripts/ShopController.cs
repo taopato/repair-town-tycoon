@@ -14,6 +14,8 @@ namespace RepairTown
             Result payment = SpendCoins(save, costs[shop.stations - 1]);
             if (payment != Result.Success) return payment;
             shop.stations++;
+            // Each bench comes with its technician; diamonds only buy optional helpers.
+            shop.workers = Math.Max(shop.workers, shop.stations);
             return Result.Success;
         }
 
@@ -48,8 +50,8 @@ namespace RepairTown
         public static Result UpgradeSpeed(GameSave save, ShopSave shop, int[] costs)
         {
             if (!shop.unlocked) return Result.Locked;
-            if (shop.speedLevel >= costs.Length) return Result.LimitReached;
-            Result payment = SpendCoins(save, costs[shop.speedLevel]);
+            if (shop.speedLevel >= EconomyRules.MaxSpeedLevel) return Result.LimitReached;
+            Result payment = SpendCoins(save, EconomyRules.SpeedCost(costs, shop.speedLevel));
             if (payment != Result.Success) return payment;
             shop.speedLevel++;
             return Result.Success;

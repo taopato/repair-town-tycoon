@@ -184,17 +184,17 @@ namespace RepairTown
             }
             else labels["stats"].text = shop.state.unlocked ? (UsePortraitLayout && selectedShop == 0 ? BuildingInvestment.IsBuilding(save.applianceRenovation) ? T("constructionInProgress") + "  " + TimeSpan.FromSeconds(BuildingInvestment.RemainingSeconds(save.applianceRenovation, DateTime.UtcNow)).ToString(@"mm\:ss") : T("renovationProgress") + " " + BuildingInvestment.TotalInvested(save.applianceRenovation) + "/" + BuildingInvestment.TotalCost : shop.state.stations + "/3 " + T("stations") + "  •  " + (shop.baseRepairSeconds / (1f + 0.2f * shop.state.speedLevel)).ToString("0.0") + "s " + T("repair") + "  •  " + T("queue") + " " + shop.queue.Count + "/" + shop.queueLimit + (shop.lostCustomers > 0 ? "  •  " + T("lost") + " " + shop.lostCustomers : "")) : T("locked");
             long stationCost = shop.state.stations >= MaxStations ? MasteryCost(shop) : shop.stationCosts[shop.state.stations - 1];
-            int speedCost = shop.state.speedLevel >= 3 ? 0 : shop.speedCosts[shop.state.speedLevel];
+            long speedCost = shop.state.speedLevel >= EconomyRules.MaxSpeedLevel ? 0 : EconomyRules.SpeedCost(shop.speedCosts, shop.state.speedLevel);
             labels["station"].text = shop.state.stations >= MaxStations ? T("mastery") + " " + (shop.state.masteryLevel + 1) + "  " + stationCost + " " + T("coins") : T("addStation") + "  " + stationCost + " " + T("coins") + "\n" + T("stationBenefit");
-            labels["speed"].text = shop.state.speedLevel >= 3 ? T("max") : T("speed") + "  " + speedCost + " " + T("coins") + "\n" + T("speedBenefit");
+            labels["speed"].text = shop.state.speedLevel >= EconomyRules.MaxSpeedLevel ? T("max") : T("speed") + " " + (shop.state.speedLevel + 1) + "/" + EconomyRules.MaxSpeedLevel + "  " + speedCost + " " + T("coins") + "\n" + T("speedBenefit");
             int queueCost = shop.state.queueLevel >= MaxQueueLevel ? 0 : shop.queueCosts[shop.state.queueLevel];
             labels["queue"].text = shop.state.queueLevel >= MaxQueueLevel ? T("max") : T("queueUpgrade") + "  " + queueCost + " " + T("coins") + "\n" + T("queueBenefit");
             int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : 3;
-            labels["phone"].text = save.bicycles.unlocked ? T("chapterSoon") : (next == 1 ? T("unlockPhone") : next == 2 ? T("unlockComputer") : T("unlockBike")) + "  " + shops[next].unlockCost + " " + T("coins") + "\n" + T("newShopBenefit");
+            labels["phone"].text = save.bicycles.unlocked ? T("max") : (next == 1 ? T("unlockPhone") : next == 2 ? T("unlockComputer") : T("unlockBike")) + "  " + shops[next].unlockCost + " " + T("coins") + "\n" + T("newShopBenefit");
             buttons["station"].interactable = shop.state.unlocked && shop.state.masteryLevel < 1000000 && save.coins >= stationCost;
-            buttons["speed"].interactable = shop.state.unlocked && shop.state.speedLevel < 3 && save.coins >= speedCost;
+            buttons["speed"].interactable = shop.state.unlocked && shop.state.speedLevel < EconomyRules.MaxSpeedLevel && save.coins >= speedCost;
             buttons["queue"].interactable = shop.state.unlocked && shop.state.queueLevel < MaxQueueLevel && save.coins >= queueCost;
-            buttons["phone"].interactable = save.bicycles.unlocked || (shops[next - 1].state.stations >= 2 && save.coins >= shops[next].unlockCost);
+            buttons["phone"].interactable = !save.bicycles.unlocked && shops[next - 1].state.stations >= 2 && save.coins >= shops[next].unlockCost;
             objectiveText.text = MissionText();
             if (objectiveProgressFill != null) objectiveProgressFill.sizeDelta = new Vector2(471f * MissionProgressFraction(), 4f);
             labels["investmentTitle"].text = T("renovationTitle") + "  " + save.applianceRenovation.level + "/" + BuildingInvestment.MaxLevel;

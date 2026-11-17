@@ -27,7 +27,8 @@ namespace RepairTown
         private void OnGUI()
         {
             if (style == null) style = new GUIStyle(GUI.skin.box) { fontSize = Mathf.Max(18, Screen.height / 70) };
-            GUI.Box(new Rect(12f, Screen.height * 0.45f, style.fontSize * 11f, style.fontSize * 1.8f), text, style);
+            float width = style.fontSize * 11f;
+            GUI.Box(new Rect(Screen.width - width - 12f, Screen.height * 0.075f, width, style.fontSize * 1.8f), text, style);
         }
     }
 }
