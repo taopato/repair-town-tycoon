@@ -34,6 +34,7 @@ namespace RepairTown
         private static readonly Color Teal = new Color(0.22f, 0.69f, 0.67f);
         private static readonly Color Navy = new Color(0.10f, 0.18f, 0.25f);
         private static Material prototypeMaterial;
+        private static readonly Dictionary<Material, Material> importedMaterialCache = new Dictionary<Material, Material>();
         private static Sprite roundedUiSprite;
         private static int lastCustomerCharacterIndex = -1;
         private static readonly Dictionary<Color32, Material> materialCache = new Dictionary<Color32, Material>();
@@ -3484,6 +3485,7 @@ namespace RepairTown
             GameObject prefab = Resources.Load<GameObject>((bicycle ? "OriginalModels/" : "KenneyFurniture/") + modelName);
             if (prefab == null) return false;
             GameObject model = Instantiate(prefab, root, false);
+            AdaptImportedMaterials(model);
             model.name = modelName + " 3D model";
             Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
             if (renderers.Length == 0) { Destroy(model); return false; }
@@ -3521,6 +3523,7 @@ namespace RepairTown
             pivot.transform.SetParent(parent);
             pivot.transform.position = center;
             GameObject model = Instantiate(prefab, pivot.transform, false);
+            AdaptImportedMaterials(model);
             Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
             if (renderers.Length == 0) { Destroy(pivot); return; }
             Bounds bounds = renderers[0].bounds;
@@ -3629,6 +3632,31 @@ namespace RepairTown
             return instance;
         }
 
+        private static void AdaptImportedMaterials(GameObject model)
+        {
+            if (UnityEngine.Rendering.GraphicsSettings.currentRenderPipeline == null) return;
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit == null) throw new InvalidOperationException("URP Lit shader is missing");
+            foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>())
+            {
+                Material[] source = renderer.sharedMaterials;
+                for (int i = 0; i < source.Length; i++)
+                {
+                    Material original = source[i];
+                    if (original == null || original.shader == lit) continue;
+                    if (!importedMaterialCache.TryGetValue(original, out Material converted))
+                    {
+                        converted = new Material(lit) { name = original.name + " URP" };
+                        converted.SetColor("_BaseColor", original.color);
+                        if (original.mainTexture != null) converted.SetTexture("_BaseMap", original.mainTexture);
+                        importedMaterialCache.Add(original, converted);
+                    }
+                    source[i] = converted;
+                }
+                renderer.sharedMaterials = source;
+            }
+        }
+
         private static GameObject CreatePerson(string name, Vector3 position, Color shirt, Transform parent, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg, int appearanceIndex = -1)
         {
             GameObject root = new GameObject(name);
@@ -3648,6 +3676,7 @@ namespace RepairTown
             if (prefab != null && controller != null)
             {
                 GameObject model = Instantiate(prefab, root.transform, false);
+                AdaptImportedMaterials(model);
                 Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
                 if (renderers.Length > 0)
                 {
