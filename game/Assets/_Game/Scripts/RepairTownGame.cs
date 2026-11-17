@@ -859,6 +859,7 @@ namespace RepairTown
                 if (BuildingInvestment.TryFinish(save, DateTime.UtcNow))
                 {
                     constructionCrew.SetActive(false);
+                    shops[0].building.GetComponent<RenovationVisualController>().Refresh(save.applianceRenovation);
                     PlaySound(rewardSound);
                     Notice(T("renovationComplete"));
                     Save();
@@ -1619,6 +1620,9 @@ namespace RepairTown
         {
             Vector3 c = shop.center;
             RenovationVisualController controller = shop.building.AddComponent<RenovationVisualController>();
+            GameObject starter = PlaceWorkshopArtPrefab("ApplianceLevel1", c, shop.building.transform);
+            GameObject upgraded = PlaceWorkshopArtPrefab("ApplianceLevel2", c, shop.building.transform);
+            controller.RegisterWorkshopInteriors(starter, upgraded);
             for (int part = 0; part < BuildingInvestment.PartCount; part++)
             for (int stage = 1; stage <= 4; stage++)
             {
@@ -1668,6 +1672,16 @@ namespace RepairTown
                 }
             }
             controller.Refresh(save.applianceRenovation);
+        }
+
+        private static GameObject PlaceWorkshopArtPrefab(string name, Vector3 center, Transform parent)
+        {
+            GameObject prefab = Resources.Load<GameObject>("WorkshopArt/" + name);
+            if (prefab == null) throw new InvalidOperationException("Missing workshop art prefab: " + name);
+            GameObject instance = Instantiate(prefab, parent, false);
+            instance.transform.localPosition = center;
+            AdaptImportedMaterials(instance);
+            return instance;
         }
 
         private void BuildRenovationMarkers()

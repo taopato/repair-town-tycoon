@@ -1,0 +1,117 @@
+using System;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+
+namespace RepairTown.EditorTools
+{
+    // Generates authored assets once in the Editor. The player only instantiates prefabs.
+    public static class WorkshopArtBuilder
+    {
+        private const string ArtFolder = "Assets/_Game/Resources/WorkshopArt";
+        private const string MaterialFolder = ArtFolder + "/Materials";
+
+        [MenuItem("Repair Town/Build Appliance Workshop Art")]
+        public static void Build()
+        {
+            Directory.CreateDirectory(MaterialFolder);
+            AssetDatabase.Refresh();
+            Material cream = Material("Porcelain", new Color(0.91f, 0.86f, 0.71f));
+            Material teal = Material("Sea glass", new Color(0.20f, 0.64f, 0.62f));
+            Material coral = Material("Coral enamel", new Color(0.89f, 0.41f, 0.31f));
+            Material wood = Material("Warm walnut", new Color(0.46f, 0.29f, 0.20f));
+            Material charcoal = Material("Charcoal", new Color(0.12f, 0.23f, 0.27f));
+            Material gold = Material("Brass", new Color(0.91f, 0.68f, 0.27f));
+
+            GameObject starter = new GameObject("Appliance workshop - starter fittings");
+            Model(starter.transform, "KenneyFurniture/cardboardBoxOpen", "Unsorted parts crate", new Vector3(-3.4f, 0.46f, 2.0f), new Vector3(0.76f, 0.68f, 0.72f), 15f);
+            Model(starter.transform, "KenneyFurniture/trashcan", "Old recycling bin", new Vector3(-3.7f, 0.46f, 2.8f), new Vector3(0.48f, 0.58f, 0.48f), 0f);
+            Box(starter.transform, "Starter parts rack", new Vector3(-3.5f, 1.30f, 3.45f), new Vector3(1.4f, 0.08f, 0.48f), wood);
+            Box(starter.transform, "Starter rack backing", new Vector3(-3.5f, 1.67f, 3.74f), new Vector3(1.48f, 0.75f, 0.07f), charcoal);
+            Save(starter, "ApplianceLevel1");
+
+            GameObject upgraded = new GameObject("Appliance workshop - restored interior");
+            Box(upgraded.transform, "New porcelain floor", new Vector3(0f, 0.209f, 0.9f), new Vector3(8.85f, 0.025f, 6.58f), cream);
+            for (int line = 0; line < 5; line++)
+                Box(upgraded.transform, "Floor inlay " + line, new Vector3(-3.5f + line * 1.75f, 0.224f, 0.9f), new Vector3(0.065f, 0.008f, 6.48f), teal);
+            Box(upgraded.transform, "Customer aisle", new Vector3(0f, 0.228f, -0.50f), new Vector3(2.05f, 0.012f, 2.5f), wood);
+            Box(upgraded.transform, "Aisle border left", new Vector3(-1.08f, 0.237f, -0.50f), new Vector3(0.045f, 0.008f, 2.56f), gold);
+            Box(upgraded.transform, "Aisle border right", new Vector3(1.08f, 0.237f, -0.50f), new Vector3(0.045f, 0.008f, 2.56f), gold);
+
+            Box(upgraded.transform, "Restored facade crown", new Vector3(0f, 3.67f, 4.16f), new Vector3(9.1f, 0.22f, 0.42f), teal);
+            Box(upgraded.transform, "Brass crown edge", new Vector3(0f, 3.80f, 4.14f), new Vector3(9.2f, 0.06f, 0.45f), gold);
+            for (int side = 0; side < 2; side++)
+            {
+                float x = side == 0 ? -3.94f : 3.94f;
+                Box(upgraded.transform, "Facade pilaster " + side, new Vector3(x, 2.43f, 4.08f), new Vector3(0.26f, 1.72f, 0.30f), cream);
+                Box(upgraded.transform, "Pilaster capital " + side, new Vector3(x, 3.32f, 4.04f), new Vector3(0.45f, 0.16f, 0.45f), gold);
+                Model(upgraded.transform, "KenneyFurniture/pottedPlant", "Ceramic entrance planter " + side,
+                    new Vector3(side == 0 ? -3.8f : 3.8f, 0.62f, -1.62f), new Vector3(0.69f, 1.10f, 0.69f), 0f);
+            }
+            Box(upgraded.transform, "Service shelf body", new Vector3(-3.48f, 1.04f, 2.46f), new Vector3(1.12f, 1.70f, 0.72f), wood);
+            Box(upgraded.transform, "Service shelf inset", new Vector3(-3.48f, 1.12f, 2.04f), new Vector3(0.88f, 1.35f, 0.05f), teal);
+            for (int shelf = 0; shelf < 3; shelf++)
+                Box(upgraded.transform, "Brass shelf lip " + shelf, new Vector3(-3.48f, 0.55f + shelf * 0.48f, 1.99f), new Vector3(0.98f, 0.065f, 0.15f), gold);
+            Model(upgraded.transform, "KenneyFurniture/televisionModern", "Restored display television", new Vector3(-3.45f, 2.05f, 2.45f), new Vector3(0.76f, 0.63f, 0.46f), 0f);
+            Model(upgraded.transform, "KenneyFurniture/kitchenBlender", "Restored display blender", new Vector3(3.30f, 1.69f, 3.37f), new Vector3(0.42f, 0.54f, 0.42f), 0f);
+            Model(upgraded.transform, "KenneyFurniture/lampRoundFloor", "Waiting area standing lamp", new Vector3(3.58f, 0.99f, -0.92f), new Vector3(0.45f, 1.72f, 0.45f), 0f);
+            Save(upgraded, "ApplianceLevel2");
+            AssetDatabase.SaveAssets();
+            Debug.Log("Appliance workshop art prefabs generated");
+        }
+
+        private static Material Material(string name, Color color)
+        {
+            string path = MaterialFolder + "/" + name + ".mat";
+            Material material = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (material == null)
+            {
+                Shader shader = Shader.Find("Universal Render Pipeline/Lit");
+                if (shader == null) throw new InvalidOperationException("URP Lit shader missing");
+                material = new Material(shader) { name = name };
+                AssetDatabase.CreateAsset(material, path);
+            }
+            material.SetColor("_BaseColor", color);
+            material.SetFloat("_Smoothness", 0.23f);
+            EditorUtility.SetDirty(material);
+            return material;
+        }
+
+        private static void Box(Transform parent, string name, Vector3 position, Vector3 size, Material material)
+        {
+            GameObject go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = position;
+            go.transform.localScale = size;
+            UnityEngine.Object.DestroyImmediate(go.GetComponent<Collider>());
+            go.GetComponent<Renderer>().sharedMaterial = material;
+        }
+
+        private static void Model(Transform parent, string path, string name, Vector3 position, Vector3 size, float yaw)
+        {
+            GameObject source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Game/Resources/" + path + ".fbx");
+            if (source == null) throw new InvalidOperationException("Missing art model: " + path);
+            GameObject pivot = new GameObject(name);
+            pivot.transform.SetParent(parent, false);
+            GameObject model = (GameObject)PrefabUtility.InstantiatePrefab(source, pivot.transform);
+            Renderer[] renderers = model.GetComponentsInChildren<Renderer>();
+            if (renderers.Length == 0) throw new InvalidOperationException("No renderer in " + path);
+            Bounds bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            pivot.transform.localScale = new Vector3(size.x / Mathf.Max(0.01f, bounds.size.x), size.y / Mathf.Max(0.01f, bounds.size.y), size.z / Mathf.Max(0.01f, bounds.size.z));
+            bounds = renderers[0].bounds;
+            for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
+            model.transform.position -= bounds.center;
+            pivot.transform.localPosition = position;
+            pivot.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        }
+
+        private static void Save(GameObject root, string name)
+        {
+            string path = ArtFolder + "/" + name + ".prefab";
+            PrefabUtility.SaveAsPrefabAsset(root, path);
+            UnityEngine.Object.DestroyImmediate(root);
+        }
+    }
+}
