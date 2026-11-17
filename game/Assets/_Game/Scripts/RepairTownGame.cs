@@ -1277,10 +1277,10 @@ namespace RepairTown
                 Cube("Workshop pedestrian crossing", new Vector3(-8.7f + stripe * 1.15f, 0.065f, -7.95f), new Vector3(0.58f, 0.012f, 2.8f), Cream);
             shops = new[]
             {
-                new ShopRuntime { index=0, titleKey="appliances", center=new Vector3(-5.5f,0,1.4f), color=Coral, arrivalInterval=9.5f, baseRepairSeconds=12f, reward=15, baseQueueLimit=5, queueCosts=new[]{90,220}, stationCosts=new[]{60,140}, speedCosts=new[]{50,100,180}, state=save.appliances },
-                new ShopRuntime { index=1, titleKey="phones", center=new Vector3(5.5f,0,1.4f), color=Teal, arrivalInterval=11f, baseRepairSeconds=18f, reward=30, baseQueueLimit=4, queueCosts=new[]{150,300}, unlockCost=250, stationCosts=new[]{120,240}, speedCosts=new[]{80,160,280}, state=save.phones },
-                new ShopRuntime { index=2, titleKey="computers", center=new Vector3(16.5f,0,1.4f), color=new Color(0.52f,0.48f,0.77f), arrivalInterval=15f, baseRepairSeconds=24f, reward=55, baseQueueLimit=4, queueCosts=new[]{240,480}, unlockCost=650, stationCosts=new[]{200,380}, speedCosts=new[]{120,240,400}, state=save.computers },
-                new ShopRuntime { index=3, titleKey="bicycles", center=new Vector3(27.5f,0,1.4f), color=new Color(0.38f,0.62f,0.42f), arrivalInterval=19f, baseRepairSeconds=30f, reward=85, baseQueueLimit=3, queueCosts=new[]{420,800}, unlockCost=5000, stationCosts=new[]{380,720}, speedCosts=new[]{220,420,700}, state=save.bicycles }
+                CreateShopRuntime(0, "appliances", save.appliances),
+                CreateShopRuntime(1, "phones", save.phones),
+                CreateShopRuntime(2, "computers", save.computers),
+                CreateShopRuntime(3, "bicycles", save.bicycles)
             };
             foreach (ShopRuntime shop in shops) { shop.queueLimit = shop.baseQueueLimit + shop.state.queueLevel * 2; BuildShop(shop); }
             BuildConstructionCrew();
@@ -1313,6 +1313,29 @@ namespace RepairTown
                 Cylinder("Streetlamp post", lamp + new Vector3(0, 1.25f, 0), new Vector3(0.08f, 1.25f, 0.08f), Navy);
                 Sphere("Streetlamp globe", lamp + new Vector3(0, 2.55f, 0), new Vector3(0.48f, 0.48f, 0.48f), new Color(1f, 0.91f, 0.62f));
             }
+        }
+
+        private static ShopRuntime CreateShopRuntime(int index, string titleKey, ShopSave state)
+        {
+            ShopDefinition definition = Resources.Load<ShopDefinition>("ShopDefinitions/" + titleKey);
+            if (definition == null || !definition.IsValid(titleKey))
+                throw new InvalidOperationException("Missing or invalid shop definition: " + titleKey);
+            return new ShopRuntime
+            {
+                index = index,
+                titleKey = definition.titleKey,
+                center = new Vector3(-5.5f + index * 11f, 0f, 1.4f),
+                color = definition.color,
+                arrivalInterval = definition.arrivalInterval,
+                baseRepairSeconds = definition.baseRepairSeconds,
+                reward = definition.reward,
+                baseQueueLimit = definition.baseQueueLimit,
+                unlockCost = definition.unlockCost,
+                queueCosts = definition.queueCosts,
+                stationCosts = definition.stationCosts,
+                speedCosts = definition.speedCosts,
+                state = state
+            };
         }
 
         private void BuildWorkshopForecourt()
