@@ -1920,11 +1920,9 @@ namespace RepairTown
         private void AddStation()
         {
             ShopRuntime shop = shops[selectedShop];
-            if (!shop.state.unlocked) return;
-            if (shop.state.stations >= MaxStations) { UpgradeMastery(shop); return; }
-            int cost = shop.stationCosts[shop.state.stations - 1];
-            if (!Spend(cost)) return;
-            shop.state.stations++;
+            ShopController.Result result = ShopController.AddStation(save, shop.state, shop.stationCosts, MaxStations);
+            if (result == ShopController.Result.LimitReached) { UpgradeMastery(shop); return; }
+            if (!ShopPurchaseSucceeded(result)) return;
             PlaySound(purchaseSound);
             shop.building.transform.Find(shop.titleKey + " station " + shop.state.stations).gameObject.SetActive(true);
             if (shop.futureStationMarkers != null) shop.futureStationMarkers[shop.state.stations - 2].SetActive(false);
@@ -1967,25 +1965,17 @@ namespace RepairTown
         private void HireWorker()
         {
             ShopRuntime shop = shops[selectedShop];
-            if (!shop.state.unlocked || shop.state.workers >= MaxWorkers) return;
-            int cost = shop.state.workers + 1;
-            if (save.diamonds < cost) { Notice(T("notEnoughDiamonds")); return; }
-            int previous = shop.state.workers;
-            save.diamonds -= cost;
-            shop.state.workers++;
+            if (!ShopPurchaseSucceeded(ShopController.HireWorker(save, shop.state, shop.index, MaxWorkers, DateTime.UtcNow))) return;
             if (shop.state.workers <= shop.state.stations)
                 shop.stations[shop.state.workers - 1].workerBody.SetActive(true);
             RefreshHelperWorkers(shop);
-            if (shop.index == 0)
-                BuildingInvestment.AccelerateForHire(save.applianceRenovation, previous, shop.state.workers, DateTime.UtcNow);
             PlaySound(purchaseSound);
             Save(); RefreshAll();
         }
 
         private static long MasteryCost(ShopRuntime shop)
         {
-            long level = shop.state.masteryLevel;
-            return 180L + shop.index * 120L + level * 120L + 30L * level * level;
+            return ShopController.MasteryCost(shop.index, shop.state.masteryLevel);
         }
 
         private long RewardForShop(ShopRuntime shop)
@@ -2022,9 +2012,7 @@ namespace RepairTown
 
         private void UpgradeMastery(ShopRuntime shop)
         {
-            if (shop.state.masteryLevel >= 1000000) return;
-            if (!Spend(MasteryCost(shop))) return;
-            shop.state.masteryLevel++;
+            if (!ShopPurchaseSucceeded(ShopController.UpgradeMastery(save, shop.state, shop.index))) return;
             UpdateMasteryDetails(shop);
             PlaySound(purchaseSound);
             Save(); RefreshAll();
@@ -2033,9 +2021,7 @@ namespace RepairTown
         private void UpgradeSpeed()
         {
             ShopRuntime shop = shops[selectedShop];
-            if (!shop.state.unlocked || shop.state.speedLevel >= 3) return;
-            if (!Spend(shop.speedCosts[shop.state.speedLevel])) return;
-            shop.state.speedLevel++;
+            if (!ShopPurchaseSucceeded(ShopController.UpgradeSpeed(save, shop.state, shop.speedCosts))) return;
             PlaySound(purchaseSound);
             Save(); RefreshAll();
         }
@@ -2043,9 +2029,7 @@ namespace RepairTown
         private void UpgradeQueue()
         {
             ShopRuntime shop = shops[selectedShop];
-            if (!shop.state.unlocked || shop.state.queueLevel >= MaxQueueLevel) return;
-            if (!Spend(shop.queueCosts[shop.state.queueLevel])) return;
-            shop.state.queueLevel++;
+            if (!ShopPurchaseSucceeded(ShopController.UpgradeQueue(save, shop.state, shop.queueCosts, MaxQueueLevel))) return;
             shop.queueLimit = shop.baseQueueLimit + shop.state.queueLevel * 2;
             if (shop.waitingShelter != null) shop.waitingShelter.SetActive(true);
             PlaySound(purchaseSound);
@@ -2055,13 +2039,7 @@ namespace RepairTown
         private void UpgradeWorker()
         {
             ShopRuntime shop = shops[selectedShop];
-            if (!shop.state.unlocked || selectedWorker >= Mathf.Min(shop.state.stations, shop.state.workers)) return;
-            int level = shop.state.workerSkills[selectedWorker];
-            int cost = level + 1;
-            if (level >= 5) return;
-            if (save.diamonds < cost) { Notice(T("notEnoughDiamonds")); return; }
-            save.diamonds -= cost;
-            shop.state.workerSkills[selectedWorker]++;
+            if (!ShopPurchaseSucceeded(ShopController.TrainWorker(save, shop.state, selectedWorker, MaxStations, true))) return;
             PlaySound(purchaseSound);
             Save(); RefreshAll();
         }
@@ -2069,10 +2047,7 @@ namespace RepairTown
         private void TrainWorkerWithCoins()
         {
             ShopRuntime shop = shops[selectedShop];
-            if (!shop.state.unlocked || selectedWorker >= Mathf.Min(shop.state.stations, shop.state.workers)) return;
-            int level = shop.state.workerSkills[selectedWorker];
-            if (level >= 5 || !Spend(150L * (level + 1) * (level + 1))) return;
-            shop.state.workerSkills[selectedWorker]++;
+            if (!ShopPurchaseSucceeded(ShopController.TrainWorker(save, shop.state, selectedWorker, MaxStations, false))) return;
             PlaySound(purchaseSound);
             Save(); RefreshAll();
         }
@@ -2084,9 +2059,7 @@ namespace RepairTown
             if (save.bicycles.unlocked) { Notice(T("chapterSoon")); return; }
             int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : 3;
             if (shops[next].state.unlocked) { SelectShop(next); return; }
-            if (shops[next - 1].state.stations < 2) { Notice(T("needStation")); return; }
-            if (!Spend(shops[next].unlockCost)) return;
-            shops[next].state.unlocked = true;
+            if (!ShopPurchaseSucceeded(ShopController.Unlock(save, shops[next - 1].state, shops[next].state, shops[next].unlockCost))) return;
             PlaySound(purchaseSound);
             shops[next].building.SetActive(true);
             shops[next].lockedCover.SetActive(false);
@@ -2094,6 +2067,15 @@ namespace RepairTown
             int missionReward = CheckMissions();
             Save();
             if (missionReward == 0) Notice(T("shopOpened"));
+        }
+
+        private bool ShopPurchaseSucceeded(ShopController.Result result)
+        {
+            if (result == ShopController.Result.Success) return true;
+            if (result == ShopController.Result.NotEnoughCoins) Notice(T("notEnough"));
+            else if (result == ShopController.Result.NotEnoughDiamonds) Notice(T("notEnoughDiamonds"));
+            else if (result == ShopController.Result.NeedsPreviousStation) Notice(T("needStation"));
+            return false;
         }
 
         private bool Spend(long amount)
