@@ -8,7 +8,7 @@ using UnityEngine.UI;
 
 namespace RepairTown
 {
-    public sealed class RepairTownGame : MonoBehaviour
+    public sealed partial class RepairTownGame : MonoBehaviour
     {
         private const string SaveFileName = "repair-town-v1.json";
         private const int MaxStations = 3;
@@ -40,7 +40,7 @@ namespace RepairTown
 
         private GameSave save;
         private ShopRuntime[] shops;
-        private readonly List<Customer> customers = new List<Customer>();
+        private readonly List<CustomerAgent> customers = new List<CustomerAgent>();
         private readonly Dictionary<string, Text> labels = new Dictionary<string, Text>();
         private readonly Dictionary<string, Button> buttons = new Dictionary<string, Button>();
         private readonly TextMesh[] shopSigns = new TextMesh[4];
@@ -162,7 +162,7 @@ namespace RepairTown
             public ShopSave state;
             public GameObject building;
             public GameObject lockedCover;
-            public readonly Queue<Customer> queue = new Queue<Customer>();
+            public readonly Queue<CustomerAgent> queue = new Queue<CustomerAgent>();
             public readonly List<Station> stations = new List<Station>();
             public readonly List<Vector3> queuePoints = new List<Vector3>();
             public float arrivalClock;
@@ -188,32 +188,9 @@ namespace RepairTown
             public Renderer[] repairSparks;
             public bool effectSuccess;
             public float successUntil;
-            public Customer customer;
+            public CustomerAgent customer;
             public float remaining;
             public float total;
-        }
-
-        private enum CustomerPhase { Arriving, Queued, ToStation, Repairing, Leaving }
-
-        private sealed class Customer
-        {
-            public GameObject body;
-            public Transform carriedItem;
-            public Renderer itemStatus;
-            public ItemKind itemKind;
-            public long reward;
-            public float repairSeconds;
-            public Transform leftArm;
-            public Transform rightArm;
-            public Transform leftLeg;
-            public Transform rightLeg;
-            public Animator animator;
-            public Vector3 target;
-            public ShopRuntime shop;
-            public Station station;
-            public CustomerPhase phase;
-            public bool paid;
-            public float age;
         }
 
         private void Awake()
@@ -1375,7 +1352,7 @@ namespace RepairTown
             for (int i = 0; i < 2; i++)
             {
                 Spawn(first);
-                Customer customer = customers[customers.Count - 1];
+                CustomerAgent customer = customers[customers.Count - 1];
                 customer.body.transform.position = customer.target;
                 customer.phase = CustomerPhase.Queued;
             }
@@ -1879,7 +1856,7 @@ namespace RepairTown
             GameObject person = CreatePerson("Customer", start, shirt, null, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg);
             ItemKind itemKind = shop.index == 3 ? (UnityEngine.Random.value < 0.55f ? ItemKind.BicycleCity : ItemKind.BicycleSport) : shop.index == 2 ? (UnityEngine.Random.value < 0.65f ? ItemKind.Laptop : ItemKind.Monitor) : shop.index == 1 ? (UnityEngine.Random.value < 0.65f ? ItemKind.Phone : ItemKind.PhonePro) : ApplianceItems[UnityEngine.Random.Range(0, ApplianceItems.Length)];
             GameObject item = CreateItem(itemKind, person.transform, out Renderer status);
-            Customer customer = new Customer { body=person, carriedItem=item.transform, itemStatus=status, itemKind=itemKind, reward=RewardForShop(shop) + ItemBonus(itemKind), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=leftArm, rightArm=rightArm, leftLeg=leftLeg, rightLeg=rightLeg, animator=person.GetComponentInChildren<Animator>(), shop=shop, phase=CustomerPhase.Arriving };
+            CustomerAgent customer = new CustomerAgent { body=person, carriedItem=item.transform, itemStatus=status, itemKind=itemKind, reward=RewardForShop(shop) + ItemBonus(itemKind), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=leftArm, rightArm=rightArm, leftLeg=leftLeg, rightLeg=rightLeg, animator=person.GetComponentInChildren<Animator>(), shop=shop, phase=CustomerPhase.Arriving };
             customers.Add(customer);
             shop.queue.Enqueue(customer);
             customer.target = shop.queuePoints[shop.queue.Count - 1];
@@ -1901,13 +1878,11 @@ namespace RepairTown
             {
                 Station station = shop.stations[i];
                 if (station.customer != null) continue;
-                Customer customer = shop.queue.Dequeue();
+                CustomerAgent customer = shop.queue.Dequeue();
                 station.customer = customer;
-                customer.station = station;
-                customer.phase = CustomerPhase.ToStation;
-                customer.target = station.position + new Vector3(0, 0.12f, -1.1f);
+                customer.AssignToStation(station);
                 int slot = 0;
-                foreach (Customer waiting in shop.queue) waiting.target = shop.queuePoints[slot++];
+                foreach (CustomerAgent waiting in shop.queue) waiting.target = shop.queuePoints[slot++];
                 changed = true;
             }
             if (changed) RefreshAll();
@@ -1950,10 +1925,9 @@ namespace RepairTown
                 station.progressFill.localScale = new Vector3(Mathf.Max(0.08f, 1.32f * progress), 0.09f, 0.16f);
                 station.progressFill.localPosition = station.position + new Vector3(-0.66f + 0.66f * progress, 1.56f, -0.02f);
                 if (station.remaining > 0) continue;
-                Customer customer = station.customer;
-                if (!customer.paid)
+                CustomerAgent customer = station.customer;
+                if (customer.TryMarkPaid())
                 {
-                    customer.paid = true;
                     long reward = customer.reward;
                     PlayerProfileStats.CreditCoins(save, reward);
                     completedJobIncome += reward;
@@ -1969,17 +1943,11 @@ namespace RepairTown
                     Save();
                     RefreshAll();
                 }
-                customer.carriedItem.SetParent(customer.body.transform, false);
-                customer.carriedItem.localPosition = new Vector3(0.4f, 1.05f, 0);
-                customer.carriedItem.localRotation = Quaternion.identity;
-                customer.carriedItem.localScale = Vector3.one;
-                customer.itemStatus.sharedMaterial = MaterialFor(new Color(0.30f, 0.87f, 0.54f));
+                customer.CompleteRepair();
                 foreach (Renderer spark in station.repairSparks) spark.sharedMaterial = MaterialFor(new Color(0.30f, 0.87f, 0.54f));
                 station.effectSuccess = true;
                 station.successUntil = Time.time + 1.15f;
                 station.progressTrack.SetActive(false);
-                customer.phase = CustomerPhase.Leaving;
-                customer.target = ShopEntrance(shop.index);
                 station.customer = null;
             }
         }
@@ -1988,57 +1956,12 @@ namespace RepairTown
         {
             for (int i = customers.Count - 1; i >= 0; i--)
             {
-                Customer customer = customers[i];
-                customer.age += dt;
-                bool moving = customer.phase == CustomerPhase.Arriving || customer.phase == CustomerPhase.Queued || customer.phase == CustomerPhase.ToStation || customer.phase == CustomerPhase.Leaving;
-                if (moving)
-                {
-                    Vector3 direction = customer.target - customer.body.transform.position;
-                    direction.y = 0;
-                    float distance = direction.magnitude;
-                    if (distance > 0.04f)
-                    {
-                        SetAnimation(customer.animator, "Walk");
-                        Vector3 move = direction.normalized * Mathf.Min(distance, MoveSpeed * dt);
-                        customer.body.transform.position += move;
-                        customer.body.transform.rotation = Quaternion.Slerp(customer.body.transform.rotation, Quaternion.LookRotation(direction), Mathf.Min(1, dt * 8));
-                        float swing = Mathf.Sin(customer.age * 11f) * 22f;
-                        customer.leftLeg.localRotation = Quaternion.Euler(swing, 0, 0);
-                        customer.rightLeg.localRotation = Quaternion.Euler(-swing, 0, 0);
-                        customer.leftArm.localRotation = Quaternion.Euler(-swing * 0.5f, 0, 0);
-                    }
-                    else
-                    {
-                        SetAnimation(customer.animator, "Idle");
-                        customer.leftLeg.localRotation = Quaternion.identity;
-                        customer.rightLeg.localRotation = Quaternion.identity;
-                        customer.leftArm.localRotation = Quaternion.identity;
-                        if (customer.phase == CustomerPhase.Arriving) customer.phase = CustomerPhase.Queued;
-                        else if (customer.phase == CustomerPhase.ToStation)
-                        {
-                            customer.phase = CustomerPhase.Repairing;
-                            int workerIndex = customer.shop.stations.IndexOf(customer.station);
-                            int skill = workerIndex >= 0 && workerIndex < MaxStations ? customer.shop.state.workerSkills[workerIndex] : 0;
-                            float renovationSpeed = customer.shop.index == 0 ? BuildingInvestment.RepairFactor(save.applianceRenovation) : 1f;
-                            int helpers = Mathf.Max(0, customer.shop.state.workers - customer.shop.state.stations);
-                            customer.station.total = customer.repairSeconds / ((1f + customer.shop.state.speedLevel * 0.2f + skill * 0.12f + helpers * 0.08f) * renovationSpeed);
-                            customer.station.remaining = customer.station.total;
-                            customer.carriedItem.SetParent(customer.station.itemAnchor, false);
-                            customer.carriedItem.localPosition = Vector3.zero;
-                            customer.carriedItem.localRotation = Quaternion.identity;
-                            customer.carriedItem.localScale = Vector3.one * 1.35f;
-                            customer.station.progressTrack.SetActive(true);
-                        }
-                        else if (customer.phase == CustomerPhase.Leaving)
-                        {
-                            Destroy(customer.body);
-                            customers.RemoveAt(i);
-                        }
-                    }
-                }
+                CustomerAgent customer = customers[i];
+                if (!customer.Tick(dt, save)) continue;
+                Destroy(customer.body);
+                customers.RemoveAt(i);
             }
         }
-
         private void AddStation()
         {
             ShopRuntime shop = shops[selectedShop];
