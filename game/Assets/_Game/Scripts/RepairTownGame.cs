@@ -1766,7 +1766,7 @@ namespace RepairTown
 
         private void Spawn(ShopRuntime shop)
         {
-            if (customers.Count >= MaxCustomers || shop.queue.Count >= shop.queueLimit || shop.queue.Count >= shop.queuePoints.Count)
+            if (!CustomerQueuePolicy.CanAccept(customers.Count, MaxCustomers, shop.queue.Count, shop.queueLimit, shop.queuePoints.Count))
             {
                 shop.lostCustomers++;
                 if (selectedShop == shop.index && Time.time - shop.lastQueueNotice >= 6f)
