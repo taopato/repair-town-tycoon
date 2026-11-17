@@ -1485,9 +1485,13 @@ namespace RepairTown
                 float x = -3.55f + tool * 0.47f;
                 Cylinder("Pegboard tool", c + new Vector3(x, 1.92f, 4.05f), new Vector3(0.055f, 0.26f + tool % 2 * 0.08f, 0.055f), tool % 2 == 0 ? Navy : new Color(0.82f, 0.62f, 0.36f), shop.building.transform);
             }
-            SoftCube("Counter body", c + new Vector3(-3.7f, 0.59f, -1.1f), new Vector3(0.72f, 1.18f, 1.1f), new Color(0.60f, 0.41f, 0.31f), shop.building.transform);
-            SoftCube("Counter worktop", c + new Vector3(-3.7f, 1.22f, -1.1f), new Vector3(0.88f, 0.12f, 1.28f), new Color(0.89f, 0.64f, 0.43f), shop.building.transform);
-            SoftCube("Counter front inset", c + new Vector3(-3.7f, 0.63f, -1.67f), new Vector3(0.51f, 0.72f, 0.035f), Color.Lerp(shop.color, Cream, 0.3f), shop.building.transform);
+            if (shop.index == 0) PlaceWorkshopArtPrefab("ApplianceReception", c, shop.building.transform);
+            else
+            {
+                SoftCube("Counter body", c + new Vector3(-3.7f, 0.59f, -1.1f), new Vector3(0.72f, 1.18f, 1.1f), new Color(0.60f, 0.41f, 0.31f), shop.building.transform);
+                SoftCube("Counter worktop", c + new Vector3(-3.7f, 1.22f, -1.1f), new Vector3(0.88f, 0.12f, 1.28f), new Color(0.89f, 0.64f, 0.43f), shop.building.transform);
+                SoftCube("Counter front inset", c + new Vector3(-3.7f, 0.63f, -1.67f), new Vector3(0.51f, 0.72f, 0.035f), Color.Lerp(shop.color, Cream, 0.3f), shop.building.transform);
+            }
             PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Service drawer unit", c + new Vector3(3.45f, 0.63f, 0.35f), new Vector3(1.05f, 0.85f, 0.75f), 0f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/radio", "Radio awaiting repair", c + new Vector3(3.45f, 1.18f, 0.35f), new Vector3(0.55f, 0.35f, 0.35f), 15f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/computerKeyboard", "Diagnostic keyboard", c + new Vector3(3.45f, 1.11f, -0.05f), new Vector3(0.48f, 0.08f, 0.20f), 0f, shop.building.transform);
@@ -1498,7 +1502,6 @@ namespace RepairTown
             {
                 PlaceSizedModel("KenneyFurniture/lampWall", "Left service wall lamp", c + new Vector3(-3.87f, 2.45f, 4.06f), new Vector3(0.42f, 0.57f, 0.30f), 0f, shop.building.transform);
                 PlaceSizedModel("KenneyFurniture/lampWall", "Right service wall lamp", c + new Vector3(3.87f, 2.45f, 4.06f), new Vector3(0.42f, 0.57f, 0.30f), 0f, shop.building.transform);
-                PlaceSizedModel("KenneyFurniture/lampRoundTable", "Customer counter light", c + new Vector3(-3.68f, 1.33f, -1.10f), new Vector3(0.36f, 0.56f, 0.36f), 0f, shop.building.transform);
             }
             PlaceSizedModel("KenneyFurniture/cardboardBoxClosed", "Stored repair parts", c + new Vector3(2.25f, 0.43f, 3.0f), new Vector3(0.7f, 0.53f, 0.6f), 15f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/trashcan", "Recycling bin", c + new Vector3(-3.65f, 0.49f, 2.75f), new Vector3(0.52f, 0.62f, 0.52f), 0f, shop.building.transform);

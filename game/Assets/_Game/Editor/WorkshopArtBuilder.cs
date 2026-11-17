@@ -84,6 +84,14 @@ namespace RepairTown.EditorTools
             Box(workbench.transform, "Coral work surface", new Vector3(0f, 0.87f, 0f), new Vector3(2.12f, 0.13f, 1.17f), coral);
             Model(workbench.transform, "KenneyFurniture/lampRoundTable", "Inspection lamp", new Vector3(-0.73f, 1.16f, 0.23f), new Vector3(0.37f, 0.56f, 0.37f), 0f);
             Save(workbench, "ApplianceDesk");
+
+            GameObject reception = new GameObject("Appliance workshop - reception counter");
+            Model(reception.transform, "KenneyFurniture/sideTableDrawers", "Reception cabinet",
+                new Vector3(-3.7f, 0.69f, -1.1f), new Vector3(0.88f, 1.18f, 1.22f), 0f);
+            Box(reception.transform, "Walnut counter top", new Vector3(-3.7f, 1.31f, -1.1f), new Vector3(0.98f, 0.10f, 1.30f), wood);
+            Model(reception.transform, "KenneyFurniture/lampRoundTable", "Customer counter light",
+                new Vector3(-3.68f, 1.62f, -1.10f), new Vector3(0.36f, 0.56f, 0.36f), 0f);
+            Save(reception, "ApplianceReception");
             AssetDatabase.SaveAssets();
             Debug.Log("Appliance workshop art prefabs generated");
         }
