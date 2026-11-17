@@ -194,6 +194,7 @@ namespace RepairTown
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
             settingsTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--settings-test") >= 0;
             dailyTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--daily-test") >= 0;
+            if (dailyTestMode) renderPortraitMode = true; // Exercise the mobile Goals button in the Windows test player.
             offlineTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--offline-test") >= 0;
             cityTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--city-test") >= 0;
             investmentTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--investment-test") >= 0;
@@ -3229,189 +3230,12 @@ namespace RepairTown
             return T("storeMax");
         }
 
+        private UIManager uiManager;
         private void RefreshAll()
         {
-            if (labels.Count == 0) return;
-            RefreshRenovationMarkers();
-            if (CityCompletionService.TryClaimCompletion(save))
-            {
-                Save();
-                cityPanel.SetActive(false);
-                upgradesPanel.SetActive(false);
-                workerPanel.SetActive(false);
-                rewardsPanel.SetActive(false);
-                cityCelebrationPanel.SetActive(true);
-                cityCelebrationCard.localScale = Vector3.one * 0.72f;
-                StartCoroutine(AnimateCityCelebration());
-                PlaySound(rewardSound);
-            }
-            for (int i = 0; i < shopSigns.Length; i++)
-                if (shopSigns[i] != null) shopSigns[i].text = ShopSignText(i);
-            for (int i = 0; i < resaleSigns.Length; i++)
-                if (resaleSigns[i] != null) resaleSigns[i].text = i == 0 ? (save.language == "tr" ? "ELEKTRONİK" : "ELECTRONICS") : (save.language == "tr" ? "EV EŞYASI" : "FURNISHINGS");
-            ShopRuntime shop = shops[selectedShop];
-            coinText.text = UsePortraitLayout ? save.coins.ToString("N0") : save.coins + " " + T("coins");
-            diamondText.text = UsePortraitLayout ? save.diamonds.ToString("N0") : save.diamonds + " " + T("diamonds");
-            if (workerCountText != null) workerCountText.text = T("workersShort") + " " + shop.state.workers + "/" + MaxWorkers;
-            labels["splashTitle"].text = T("title");
-            labels["splashHint"].text = T("splashHint");
-            labels["title"].text = string.IsNullOrEmpty(save.cityName) ? T("title") : save.cityName;
-            playerText.text = string.IsNullOrEmpty(save.nickname) ? T("defaultPlayer") : save.nickname;
-            labels["settings"].text = UsePortraitLayout ? "☰" : T("settingsShort");
-            labels["settings"].font = UsePortraitLayout ? symbolFont : buttonFont;
-            labels["language"].text = save.language == "tr" ? "TR / EN" : "EN / TR";
-            labels["settingsTitle"].text = T("settingsTitle");
-            labels["settingsHint"].text = T("settingsHint");
-            labels["cityNameLabel"].text = T("cityNameLabel");
-            labels["nicknameLabel"].text = T("nicknameLabel");
-            labels["rewards"].text = T("rewards");
-            CityProgressTracker cityProgress = CityCompletionService.Evaluate(save);
-            labels["cityMap"].text = T("cityShort") + " " + cityProgress.percent + "%";
-            labels["cityTitle"].text = save.city.completionRewardClaimed ? T("oldQuarterBadge") : T("oldQuarter");
-            labels["cityProgress"].text = T("cityProgress") + ": " + cityProgress.percent + "%  (" + cityProgress.completed + "/" + cityProgress.total + ")";
-            if (cityProgressImage != null) cityProgressImage.fillAmount = cityProgress.percent / 100f;
-            int openWorkshops = (save.appliances.unlocked ? 1 : 0) + (save.phones.unlocked ? 1 : 0) + (save.computers.unlocked ? 1 : 0) + (save.bicycles.unlocked ? 1 : 0);
-            int openResaleStores = (save.city.electronics.unlocked ? 1 : 0) + (save.city.furnishings.unlocked ? 1 : 0);
-            labels["cityRequirements"].text = T("cityWorkshopCount") + " " + openWorkshops + "/4  •  " + T("cityStoreCount") + " " + openResaleStores + "/2\n" +
-                T("cityMainGoals") + " " + Math.Min(save.mission, MissionRewards.Length) + "/7  •  " + T("cityDevelopment") + " " + CityCompletionService.DevelopmentLevel(save) + "/10\n" + T("cityUpgradeReminder");
-            labels["cityStoreOne"].text = T("electronicsStore") + "  +" + ResaleIncome(save.city.electronics, 8) + "/20s";
-            labels["cityStoreTwo"].text = T("furnishingsStore") + "  +" + ResaleIncome(save.city.furnishings, 12) + "/20s";
-            labels["cityStoreOneUpgrade"].text = ResaleUpgradeLabel(save.city.electronics, 0);
-            labels["cityStoreTwoUpgrade"].text = ResaleUpgradeLabel(save.city.furnishings, 1);
-            buttons["cityStoreOneUpgrade"].interactable = save.computers.unlocked && (!save.city.electronics.unlocked ? save.coins >= 750 : save.city.electronics.shelves < 3 ? save.coins >= 180L * (save.city.electronics.shelves + 1) : save.city.electronics.storage < 3 ? save.coins >= 220L * (save.city.electronics.storage + 1) : save.city.electronics.sales < 3 && save.coins >= 260L * (save.city.electronics.sales + 1));
-            buttons["cityStoreTwoUpgrade"].interactable = save.computers.unlocked && (!save.city.furnishings.unlocked ? save.coins >= 1400 : save.city.furnishings.shelves < 3 ? save.coins >= 360L * (save.city.furnishings.shelves + 1) : save.city.furnishings.storage < 3 ? save.coins >= 440L * (save.city.furnishings.storage + 1) : save.city.furnishings.sales < 3 && save.coins >= 520L * (save.city.furnishings.sales + 1));
-            labels["cityFinalHint"].text = T("cityFinalHint") + " " + Math.Min(120, TotalSavedJobs()) + "/120";
-            labels["cityFinal"].text = save.city.finalContractClaimed ? T("cityFinalDone") : T("cityFinalClaim");
-            buttons["cityFinal"].interactable = !save.city.finalContractClaimed && save.mission >= MissionRewards.Length && TotalSavedJobs() >= 120 && save.city.electronics.unlocked && save.city.furnishings.unlocked;
-            labels["nextCity"].text = save.city.modernCenterUnlocked ? T("modernCenterSoon") : T("modernCenterLocked");
-            labels["cityClose"].text = T("continue");
-            labels["celebrationStar"].text = "★";
-            labels["celebrationTitle"].text = T("oldQuarterBadge");
-            labels["celebrationReward"].text = T("cityCompleted");
-            labels["celebrationNext"].text = T("modernCenterSoon");
-            labels["celebrationClose"].text = T("continue");
-            labels["rewardsTitle"].text = T("rewardsTitle");
-            labels["rewardsHint"].text = T("rewardsHint");
-            labels["rewardsClose"].text = T("continue");
-            labels["dailyDiamond"].text = save.applianceRenovation.level < BuildingInvestment.MaxLevel ? T("renovationRewardLink") : T("renovationRewardClaimed");
-            buttons["dailyDiamond"].interactable = save.applianceRenovation.level < BuildingInvestment.MaxLevel;
-            labels["dailyRewardsLink"].text = T("dailyRewardsLink");
-            labels["cityRewardsLink"].text = T("cityRewardsLink");
-            labels["settingsLanguageLabel"].text = T("languageSetting");
-            buttons["settingsTurkish"].GetComponent<Image>().color = save.language == "tr" ? Teal : Road;
-            buttons["settingsEnglish"].GetComponent<Image>().color = save.language == "en" ? Teal : Road;
-            labels["settingsSound"].text = T("soundSetting") + ": " + (save.soundEnabled ? T("on") : T("off"));
-            labels["settingsProfile"].text = T("profileOpen");
-            labels["settingsClose"].text = T("continue");
-            string profileName = string.IsNullOrEmpty(save.nickname) ? T("defaultPlayer") : save.nickname;
-            labels["profileTitle"].text = T("profileTitle");
-            labels["profileAvatar"].text = profileName.Substring(0, 1).ToUpperInvariant();
-            labels["profileName"].text = profileName;
-            labels["profileCity"].text = string.IsNullOrEmpty(save.cityName) ? T("title") : save.cityName;
-            labels["profileLevel"].text = T("profileLevel") + "\n" + PlayerProfileStats.TownLevel(save);
-            labels["profileRepairs"].text = T("profileRepairs") + "\n" + PlayerProfileStats.TotalRepairs(save);
-            labels["profileEarnings"].text = T("profileEarnings") + "\n" + save.totalEarned;
-            labels["profileTime"].text = T("profileTime") + "\n" + PlayerProfileStats.PlayTime(save.playSeconds, save.language == "tr");
-            labels["profileFootnote"].text = T("profileFootnote");
-            labels["profileClose"].text = T("continue");
-            labels["goalsTitle"].text = T("goalsTitle");
-            labels["goalsMain"].text = MissionText();
-            labels["goalsCity"].text = T("cityProgress") + ": " + cityProgress.percent + "%";
-            for (int i = 0; i < DailyMissions.Count; i++)
-            {
-                long progress = DailyMissions.Progress(save, i);
-                bool claimed = DailyMissions.IsClaimed(save, i);
-                labels["dailyGoal" + i].text = T("dailyGoal" + i) + "\n" + progress + "/" + DailyMissions.Goal(i) + "  ·  +" + DailyMissions.CoinRewards[i] + " " + T("coins");
-                dailyGoalProgressImages[i].fillAmount = Mathf.Clamp01((float)progress / DailyMissions.Goal(i));
-                labels["dailyClaim" + i].text = claimed ? T("dailyTaken") : progress >= DailyMissions.Goal(i) ? T("dailyClaim") : T("dailyWait");
-                buttons["dailyClaim" + i].interactable = !claimed && progress >= DailyMissions.Goal(i);
-            }
-            labels["goalsReset"].text = T("goalsReset");
-            labels["goalsClose"].text = T("continue");
-            labels["upgrades"].text = T(selectedResaleStore >= 0 ? "storeManage" : "upgrades");
-            labels["upgradesTitle"].text = T("upgradesTitle");
-            labels["upgradeSummary"].text = T(shop.titleKey) + "  •  " + T("workersShort") + " " + shop.state.workers + "/5  •  " + shop.state.stations + "/3 " + T("stations");
-            labels["upgradesClose"].text = "×";
-            labels["upgradeHint"].text = T("upgradeHint");
-            if (labels.TryGetValue("tapHint", out Text tapHint)) tapHint.text = T("tapHint");
-            labels["workerTitle"].text = T("worker") + " " + (selectedWorker + 1);
-            int skillLevel = shop.state.workerSkills[selectedWorker];
-            labels["workerHint"].text = T("workersShort") + " " + shop.state.workers + "/" + MaxWorkers + "  •  " + T("workerHint") + " " + skillLevel + "/5";
-            labels["workerHire"].text = shop.state.workers >= MaxWorkers ? T("workerLimit") : T("hireWorker") + "  " + (shop.state.workers + 1) + " " + T("diamonds");
-            buttons["workerHire"].interactable = shop.state.unlocked && shop.state.workers < MaxWorkers && save.diamonds >= shop.state.workers + 1;
-            labels["workerHireHint"].text = T("workerHireHint");
-            labels["workerSkill"].text = skillLevel >= 5 ? T("max") : T("workerUpgrade") + "  " + (skillLevel + 1) + " " + (save.language == "en" && skillLevel == 0 ? "diamond" : T("diamonds"));
-            buttons["workerSkill"].interactable = shop.state.unlocked && selectedWorker < Mathf.Min(shop.state.stations, shop.state.workers) && skillLevel < 5 && save.diamonds >= skillLevel + 1;
-            long coinTrainingCost = 150L * (skillLevel + 1) * (skillLevel + 1);
-            labels["workerCoinSkill"].text = skillLevel >= 5 ? T("max") : T("workerCoinTraining") + "  " + coinTrainingCost + " " + T("coins");
-            buttons["workerCoinSkill"].interactable = shop.state.unlocked && selectedWorker < Mathf.Min(shop.state.stations, shop.state.workers) && skillLevel < 5 && save.coins >= coinTrainingCost;
-            labels["applianceTab"].text = T("appliances");
-            labels["phoneTab"].text = save.phones.unlocked ? T("phones") : T("phonesLocked");
-            labels["computerTab"].text = save.computers.unlocked ? T("computers") : T("computersLocked");
-            labels["bicycleTab"].text = save.bicycles.unlocked ? T("bicycles") : T("bicyclesLocked");
-            labels["selected"].text = selectedResaleStore >= 0 ? T(selectedResaleStore == 0 ? "electronicsStore" : "furnishingsStore") : T(shop.titleKey) + (UsePortraitLayout && selectedShop == 0 ? "  •  Lv " + save.applianceRenovation.level : "");
-            if (selectedResaleStore >= 0)
-            {
-                ResaleStoreSave selectedStore = selectedResaleStore == 0 ? save.city.electronics : save.city.furnishings;
-                labels["stats"].text = T("storeShelves") + " " + selectedStore.shelves + "/3  •  " + T("storeStorage") + " " + selectedStore.storage + "/3  •  " + T("storeSales") + " " + selectedStore.sales + "/3";
-            }
-            else labels["stats"].text = shop.state.unlocked ? (UsePortraitLayout && selectedShop == 0 ? BuildingInvestment.IsBuilding(save.applianceRenovation) ? T("constructionInProgress") + "  " + TimeSpan.FromSeconds(BuildingInvestment.RemainingSeconds(save.applianceRenovation, DateTime.UtcNow)).ToString(@"mm\:ss") : T("renovationProgress") + " " + BuildingInvestment.TotalInvested(save.applianceRenovation) + "/" + BuildingInvestment.TotalCost : shop.state.stations + "/3 " + T("stations") + "  •  " + (shop.baseRepairSeconds / (1f + 0.2f * shop.state.speedLevel)).ToString("0.0") + "s " + T("repair") + "  •  " + T("queue") + " " + shop.queue.Count + "/" + shop.queueLimit + (shop.lostCustomers > 0 ? "  •  " + T("lost") + " " + shop.lostCustomers : "")) : T("locked");
-            long stationCost = shop.state.stations >= MaxStations ? MasteryCost(shop) : shop.stationCosts[shop.state.stations - 1];
-            int speedCost = shop.state.speedLevel >= 3 ? 0 : shop.speedCosts[shop.state.speedLevel];
-            labels["station"].text = shop.state.stations >= MaxStations ? T("mastery") + " " + (shop.state.masteryLevel + 1) + "  " + stationCost + " " + T("coins") : T("addStation") + "  " + stationCost + " " + T("coins") + "\n" + T("stationBenefit");
-            labels["speed"].text = shop.state.speedLevel >= 3 ? T("max") : T("speed") + "  " + speedCost + " " + T("coins") + "\n" + T("speedBenefit");
-            int queueCost = shop.state.queueLevel >= MaxQueueLevel ? 0 : shop.queueCosts[shop.state.queueLevel];
-            labels["queue"].text = shop.state.queueLevel >= MaxQueueLevel ? T("max") : T("queueUpgrade") + "  " + queueCost + " " + T("coins") + "\n" + T("queueBenefit");
-            int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : 3;
-            labels["phone"].text = save.bicycles.unlocked ? T("chapterSoon") : (next == 1 ? T("unlockPhone") : next == 2 ? T("unlockComputer") : T("unlockBike")) + "  " + shops[next].unlockCost + " " + T("coins") + "\n" + T("newShopBenefit");
-            buttons["station"].interactable = shop.state.unlocked && shop.state.masteryLevel < 1000000 && save.coins >= stationCost;
-            buttons["speed"].interactable = shop.state.unlocked && shop.state.speedLevel < 3 && save.coins >= speedCost;
-            buttons["queue"].interactable = shop.state.unlocked && shop.state.queueLevel < MaxQueueLevel && save.coins >= queueCost;
-            buttons["phone"].interactable = save.bicycles.unlocked || (shops[next - 1].state.stations >= 2 && save.coins >= shops[next].unlockCost);
-            objectiveText.text = MissionText();
-            if (objectiveProgressFill != null) objectiveProgressFill.sizeDelta = new Vector2(471f * MissionProgressFraction(), 4f);
-            labels["investmentTitle"].text = T("renovationTitle") + "  " + save.applianceRenovation.level + "/" + BuildingInvestment.MaxLevel;
-            labels["constructionStatus"].text = BuildingInvestment.IsBuilding(save.applianceRenovation)
-                ? T("constructionInProgress") + "  " + TimeSpan.FromSeconds(BuildingInvestment.RemainingSeconds(save.applianceRenovation, DateTime.UtcNow)).ToString(@"mm\:ss") + "  •  " + save.appliances.workers + " " + T("workersShort")
-                : save.applianceRenovation.level >= BuildingInvestment.MaxLevel ? T("renovationComplete") : T("constructionPrepare");
-            string[] partKeys = { "renovationFloor", "renovationLighting", "renovationShelves", "renovationWorkbenches", "renovationEquipment", "renovationExterior" };
-            for (int i = 0; i < BuildingInvestment.PartCount; i++)
-            {
-                labels["renovationPart" + i].text = T(partKeys[i]) + "  " + save.applianceRenovation.invested[i] + "/" + BuildingInvestment.Costs[i];
-                bool selected = i == (int)selectedRenovationPart;
-                buttons["renovationPart" + i].GetComponent<Image>().color = selected ? new Color(1f, 0.90f, 0.79f) : new Color(1f, 0.995f, 0.97f);
-                renovationBadgeImages[i].color = selected ? Coral : Teal;
-                renovationProgressImages[i].fillAmount = BuildingInvestment.Progress(save.applianceRenovation, (RenovationPart)i);
-            }
-            int selectedPartIndex = (int)selectedRenovationPart;
-            labels["investmentProgress"].text = T(partKeys[selectedPartIndex]) + "  " + save.applianceRenovation.invested[selectedPartIndex] + "/" + BuildingInvestment.Costs[selectedPartIndex] + "  (" + (int)(BuildingInvestment.Progress(save.applianceRenovation, selectedRenovationPart) * 100f) + "%)";
-            labels["investmentBenefit"].text = T("renovationBenefit" + selectedPartIndex);
-            labels["investSmall"].text = "+50";
-            labels["investLarge"].text = "+500";
-            labels["investMax"].text = "MAX";
-            bool canInvest = save.applianceRenovation.level < BuildingInvestment.MaxLevel && save.applianceRenovation.invested[selectedPartIndex] < BuildingInvestment.Costs[selectedPartIndex] && save.coins > 0;
-            buttons["investSmall"].interactable = buttons["investLarge"].interactable = buttons["investMax"].interactable = canInvest;
-            if (UsePortraitLayout)
-            {
-                labels["mobileMap"].text = T("mobileMap");
-                labels["mobileGoals"].text = T("mobileGoals");
-                labels["mobileWorkers"].text = T("mobileWorkers");
-                labels["mobileRewards"].text = T("mobileRewards");
-                labels["mobileInvest"].text = T("mobileInvest");
-                labels["mobileManage"].text = T("mobileManage");
-                SetMobileChromeVisible(!investmentPanel.activeSelf);
-            }
+            if (uiManager == null) uiManager = new UIManager(this);
+            uiManager.RefreshAll();
         }
-
-        private void SetMobileChromeVisible(bool visible)
-        {
-            if (mobileStatusPill != null) mobileStatusPill.SetActive(visible);
-            labels["selected"].gameObject.SetActive(visible);
-            labels["stats"].gameObject.SetActive(visible);
-            foreach (string key in new[] { "mobileMap", "mobileGoals", "mobileWorkers", "mobileRewards", "mobileManage" }) buttons[key].gameObject.SetActive(visible);
-            buttons["mobileInvest"].gameObject.SetActive(visible && selectedShop == 0 && selectedResaleStore < 0 && save.appliances.unlocked);
-        }
-
         private void Notice(string message)
         {
             if (noticeText == null) return;
