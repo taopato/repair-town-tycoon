@@ -8,48 +8,6 @@ using UnityEngine.UI;
 
 namespace RepairTown
 {
-    [Serializable]
-    public sealed class ShopSave
-    {
-        public bool unlocked;
-        public int stations = 1;
-        public int workers = 1;
-        public int speedLevel;
-        public int queueLevel;
-        public int masteryLevel;
-        public int[] workerSkills = new int[3];
-    }
-
-    [Serializable]
-    public sealed class GameSave
-    {
-        public int version = 13;
-        public long coins = 80;
-        public int diamonds = 5;
-        public long totalEarned;
-        public long playSeconds;
-        public DailyMissionSave dailyMissions = new DailyMissionSave();
-        public string cityName = "";
-        public string nickname = "";
-        public long lastDailyDiamondUtcTicks;
-        public string language = "";
-        public ShopSave appliances = new ShopSave { unlocked = true };
-        public ShopSave phones = new ShopSave();
-        public ShopSave computers = new ShopSave();
-        public ShopSave bicycles = new ShopSave();
-        public CitySave city = new CitySave();
-        public BuildingRenovationSave applianceRenovation = new BuildingRenovationSave();
-        public int mission;
-        public int applianceJobs;
-        public int phoneJobs;
-        public int computerJobs;
-        public int bicycleJobs;
-        public int contractTier;
-        public long contractStartJobs;
-        public bool soundEnabled = true;
-        public long lastSavedUtcTicks;
-    }
-
     public sealed class RepairTownGame : MonoBehaviour
     {
         private const string SaveFileName = "repair-town-v1.json";
@@ -1230,8 +1188,8 @@ namespace RepairTown
             BuildingInvestment.TryFinish(save, DateTime.UtcNow);
             if (save.city.electronics == null) save.city.electronics = new ResaleStoreSave();
             if (save.city.furnishings == null) save.city.furnishings = new ResaleStoreSave();
-            ClampResaleStore(save.city.electronics);
-            ClampResaleStore(save.city.furnishings);
+            SaveSystem.ClampResaleStore(save.city.electronics);
+            SaveSystem.ClampResaleStore(save.city.furnishings);
             save.contractTier = Mathf.Clamp(save.contractTier, 0, 1000000);
             save.applianceJobs = Mathf.Max(0, save.applianceJobs);
             save.phoneJobs = Mathf.Max(0, save.phoneJobs);
@@ -1269,83 +1227,12 @@ namespace RepairTown
 
         private static GameSave ReadValidSave(string path)
         {
-            GameSave loaded = ReadOne(path);
-            return loaded ?? ReadOne(path + ".bak");
-        }
-
-        private static GameSave ReadOne(string path)
-        {
-            if (!File.Exists(path)) return null;
-            try
-            {
-                GameSave loaded = JsonUtility.FromJson<GameSave>(File.ReadAllText(path));
-                if (loaded == null || loaded.version < 1 || loaded.version > 13 || loaded.appliances == null || loaded.phones == null || loaded.coins < 0) return null;
-                if (loaded.computers == null) loaded.computers = new ShopSave();
-                if (loaded.bicycles == null) loaded.bicycles = new ShopSave();
-                if (loaded.city == null) loaded.city = new CitySave();
-                if (!loaded.city.completionRewardClaimed) loaded.city.requirementVersion = CityCompletionService.OldQuarter.requirementVersion;
-                if (loaded.applianceRenovation == null) loaded.applianceRenovation = new BuildingRenovationSave();
-                BuildingInvestment.Normalize(loaded.applianceRenovation);
-                if (loaded.city.electronics == null) loaded.city.electronics = new ResaleStoreSave();
-                if (loaded.city.furnishings == null) loaded.city.furnishings = new ResaleStoreSave();
-                ClampResaleStore(loaded.city.electronics);
-                ClampResaleStore(loaded.city.furnishings);
-                if (loaded.version < 4) loaded.soundEnabled = true;
-                if (loaded.version < 6 && loaded.mission >= MissionRewards.Length)
-                    loaded.contractStartJobs = (long)loaded.applianceJobs + loaded.phoneJobs + loaded.computerJobs;
-                if (loaded.version < 7) loaded.diamonds = 5;
-                loaded.diamonds = Mathf.Clamp(loaded.diamonds, 0, 1000000);
-                EnsureWorkerSkills(loaded.appliances);
-                EnsureWorkerSkills(loaded.phones);
-                EnsureWorkerSkills(loaded.computers);
-                EnsureWorkerSkills(loaded.bicycles);
-                if (loaded.version < 13)
-                    foreach (ShopSave state in new[] { loaded.appliances, loaded.phones, loaded.computers, loaded.bicycles })
-                        state.workers = Mathf.Clamp(state.stations, 1, MaxWorkers);
-                foreach (ShopSave state in new[] { loaded.appliances, loaded.phones, loaded.computers, loaded.bicycles })
-                    state.workers = Mathf.Clamp(state.workers, 1, MaxWorkers);
-                loaded.totalEarned = Math.Max(0, loaded.totalEarned);
-                loaded.playSeconds = Math.Max(0, loaded.playSeconds);
-                if (loaded.dailyMissions == null) loaded.dailyMissions = new DailyMissionSave();
-                loaded.dailyMissions.claimedMask &= 7;
-                loaded.version = 13;
-                return loaded;
-            }
-            catch (Exception error)
-            {
-                Debug.LogWarning("Invalid save at " + path + ": " + error.Message);
-                return null;
-            }
-        }
-
-        private static void EnsureWorkerSkills(ShopSave state)
-        {
-            if (state.workerSkills == null || state.workerSkills.Length != MaxStations)
-                state.workerSkills = new int[MaxStations];
-            for (int i = 0; i < state.workerSkills.Length; i++)
-                state.workerSkills[i] = Mathf.Clamp(state.workerSkills[i], 0, 5);
-        }
-
-        private static void ClampResaleStore(ResaleStoreSave store)
-        {
-            store.shelves = Mathf.Clamp(store.shelves, 0, 3);
-            store.storage = Mathf.Clamp(store.storage, 0, 3);
-            store.sales = Mathf.Clamp(store.sales, 0, 3);
+            return SaveSystem.Load(path, MaxStations, MaxWorkers, MissionRewards.Length);
         }
 
         private static void WriteSaveFile(string path, GameSave data)
         {
-            Directory.CreateDirectory(Path.GetDirectoryName(path));
-            string temporary = path + ".tmp";
-            File.WriteAllText(temporary, JsonUtility.ToJson(data, true));
-            if (!File.Exists(path)) { File.Move(temporary, path); return; }
-            try { File.Replace(temporary, path, path + ".bak"); }
-            catch (PlatformNotSupportedException)
-            {
-                File.Copy(path, path + ".bak", true);
-                File.Copy(temporary, path, true);
-                File.Delete(temporary);
-            }
+            SaveSystem.Save(path, data);
         }
 
         private void BuildWorld()
