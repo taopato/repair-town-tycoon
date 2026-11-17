@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.UI;
 
 namespace RepairTown
@@ -1154,6 +1156,15 @@ namespace RepairTown
                 cameraObject.transform.LookAt(new Vector3(-5.5f, 0f, UsePortraitLayout ? 0f : 1.7f));
             }
             else gameCamera = Camera.main;
+            UniversalAdditionalCameraData cameraData = gameCamera.GetUniversalAdditionalCameraData();
+            cameraData.renderPostProcessing = true;
+            VolumeProfile volumeProfile = Resources.Load<VolumeProfile>("RepairTownVolume");
+            if (volumeProfile != null)
+            {
+                Volume volume = new GameObject("Town colour grade").AddComponent<Volume>();
+                volume.isGlobal = true;
+                volume.sharedProfile = volumeProfile;
+            }
             cameraController = new CameraController(gameCamera, OnWorldTap);
             if (FindAnyObjectByType<Light>() == null)
             {

@@ -12,6 +12,7 @@ namespace RepairTown.EditorTools
         private const string Folder = "Assets/_Game/Rendering";
         private const string RendererPath = Folder + "/RepairTownRenderer.asset";
         private const string PipelinePath = Folder + "/RepairTownURP.asset";
+        private const string VolumePath = "Assets/_Game/Resources/RepairTownVolume.asset";
         private const string MaterialPath = "Assets/_Game/Resources/PrototypeMaterial.mat";
 
         [MenuItem("Repair Town/Configure URP")]
@@ -31,6 +32,29 @@ namespace RepairTown.EditorTools
                 pipeline = UniversalRenderPipelineAsset.Create(renderer);
                 AssetDatabase.CreateAsset(pipeline, PipelinePath);
             }
+            pipeline.supportsHDR = false;
+            pipeline.msaaSampleCount = 1;
+            pipeline.renderScale = 1f;
+            pipeline.mainLightShadowmapResolution = 1024;
+            pipeline.shadowDistance = 25f;
+            pipeline.shadowCascadeCount = 1;
+            SerializedObject serializedPipeline = new SerializedObject(pipeline);
+            serializedPipeline.FindProperty("m_MainLightShadowsSupported").boolValue = true;
+            serializedPipeline.FindProperty("m_SoftShadowsSupported").boolValue = true;
+            serializedPipeline.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(pipeline);
+
+            VolumeProfile profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(VolumePath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, VolumePath);
+            }
+            if (!profile.TryGet(out ColorAdjustments color)) color = profile.Add<ColorAdjustments>(true);
+            if (AssetDatabase.GetAssetPath(color) != VolumePath) AssetDatabase.AddObjectToAsset(color, profile);
+            color.postExposure.Override(0.08f);
+            color.saturation.Override(4f);
+            EditorUtility.SetDirty(profile);
             GraphicsSettings.defaultRenderPipeline = pipeline;
             QualitySettings.renderPipeline = pipeline;
 

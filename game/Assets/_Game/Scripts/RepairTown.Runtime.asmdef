@@ -1,7 +1,7 @@
 {
   "name": "RepairTown.Runtime",
   "rootNamespace": "RepairTown",
-  "references": [],
+  "references": ["Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
