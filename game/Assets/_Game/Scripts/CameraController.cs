@@ -9,13 +9,14 @@ namespace RepairTown
     {
         public const float Pitch = 52f;
         public const float Yaw = 45f;
-        // Ground z of a workshop's floor centre; SelectShop frames this point.
-        public const float ShopFocusZ = 2.3f;
+        // A workshop's floor centre sits this far behind its centre point; FocusOn frames the floor centre.
+        public const float ShopFocusOffset = 0.9f;
         private const float Distance = 24f;
-        private const float MinTargetX = -2f;
-        private const float MaxTargetX = 58f;
-        private const float MinTargetZ = -6f;
-        private const float MaxTargetZ = 9f;
+        // The town block: two rows of three plots plus the street in front and the park behind.
+        public const float MinTargetX = -12f;
+        public const float MaxTargetX = 22f;
+        public const float MinTargetZ = -6f;
+        public const float MaxTargetZ = 22f;
         private const float TapSlop = 25f;
         private const float MaxGlideSpeed = 40f;
 
@@ -34,9 +35,9 @@ namespace RepairTown
         private float maxSize;
         private bool portraitLimits;
 
-        // TargetX keeps the old meaning (shop index * 11) so the shop centre is TargetX - 5.5.
-        public float TargetX { get; set; }
-        public float TargetZ { get; set; } = ShopFocusZ;
+        // World point (x, z) the camera frames.
+        public float TargetX { get; set; } = -5.5f;
+        public float TargetZ { get; set; } = 1.4f + ShopFocusOffset;
         public bool UserPanning { get { return dragging || glide.sqrMagnitude > 0.04f; } }
 
         public CameraController(Camera camera, Action<Vector2> onWorldTap)
@@ -57,10 +58,10 @@ namespace RepairTown
             Snap();
         }
 
-        public void FocusOn(float targetX)
+        public void FocusOn(Vector3 shopCenter)
         {
-            TargetX = Mathf.Clamp(targetX, MinTargetX, MaxTargetX);
-            TargetZ = ShopFocusZ;
+            TargetX = Mathf.Clamp(shopCenter.x, MinTargetX, MaxTargetX);
+            TargetZ = Mathf.Clamp(shopCenter.z + ShopFocusOffset, MinTargetZ, MaxTargetZ);
             glide = Vector2.zero;
         }
 
@@ -104,7 +105,7 @@ namespace RepairTown
         private Vector3 DesiredPosition()
         {
             Vector3 forward = camera.transform.forward;
-            Vector3 ground = new Vector3(TargetX - 5.5f, 0f, TargetZ);
+            Vector3 ground = new Vector3(TargetX, 0f, TargetZ);
             // In portrait the bottom bar is taller than the top HUD; lift the framed point a little.
             Vector3 flatForward = new Vector3(forward.x, 0f, forward.z).normalized;
             ground -= flatForward * (portraitLimits ? 1.6f : 0.4f);

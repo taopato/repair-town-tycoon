@@ -73,7 +73,7 @@ namespace RepairTown
                 PlaySound(rewardSound);
             }
             for (int i = 0; i < shopSigns.Length; i++)
-                if (shopSigns[i] != null) shopSigns[i].text = ShopSignText(i);
+                if (shopSigns[i] != null) { shopSigns[i].text = ShopSignText(i); FitSign(shopSigns[i]); }
             for (int i = 0; i < resaleSigns.Length; i++)
                 if (resaleSigns[i] != null) resaleSigns[i].text = i == 0 ? (save.language == "tr" ? "ELEKTRONİK" : "ELECTRONICS") : (save.language == "tr" ? "EV EŞYASI" : "FURNISHINGS");
             ShopRuntime shop = shops[selectedShop];
@@ -161,7 +161,7 @@ namespace RepairTown
             labels["upgradesClose"].text = "×";
             labels["upgradeHint"].text = T("upgradeHint");
             if (labels.TryGetValue("tapHint", out Text tapHint)) tapHint.text = T("tapHint");
-            labels["workerTitle"].text = T("worker") + " " + (selectedWorker + 1);
+            labels["workerTitle"].text = game.WorkerName(selectedShop, selectedWorker);
             int skillLevel = shop.state.workerSkills[selectedWorker];
             labels["workerHint"].text = T("workersShort") + " " + shop.state.workers + "/" + MaxWorkers + "  •  " + T("workerHint") + " " + skillLevel + "/5";
             labels["workerHire"].text = shop.state.workers >= MaxWorkers ? T("workerLimit") : T("hireWorker") + "  " + (shop.state.workers + 1) + " " + T("diamonds");
@@ -176,7 +176,7 @@ namespace RepairTown
             labels["phoneTab"].text = save.phones.unlocked ? T("phones") : T("phonesLocked");
             labels["computerTab"].text = save.computers.unlocked ? T("computers") : T("computersLocked");
             labels["bicycleTab"].text = save.bicycles.unlocked ? T("bicycles") : T("bicyclesLocked");
-            labels["selected"].text = selectedResaleStore >= 0 ? T(selectedResaleStore == 0 ? "electronicsStore" : "furnishingsStore") : T(shop.titleKey) + (UsePortraitLayout && selectedShop == 0 ? "  •  Lv " + save.applianceRenovation.level : "");
+            labels["selected"].text = selectedResaleStore >= 0 ? T(selectedResaleStore == 0 ? "electronicsStore" : "furnishingsStore") : game.ShopDisplayName(selectedShop) + (UsePortraitLayout && selectedShop == 0 ? "  •  Lv " + save.applianceRenovation.level : "");
             if (selectedResaleStore >= 0)
             {
                 ResaleStoreSave selectedStore = selectedResaleStore == 0 ? save.city.electronics : save.city.furnishings;

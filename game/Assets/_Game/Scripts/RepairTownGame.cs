@@ -53,8 +53,8 @@ namespace RepairTown
         private readonly GameObject[,] resaleDetails = new GameObject[2, 3];
         private readonly GameObject[] renovationMarkers = new GameObject[BuildingInvestment.PartCount];
         private readonly Vector3[] renovationMarkerPoints = new Vector3[BuildingInvestment.PartCount];
-        private static readonly string[] TurkishShopSigns = { "EV", "TEL", "PC", "BİS" };
-        private static readonly string[] EnglishShopSigns = { "HOME", "PHONE", "PC", "BIKE" };
+        private static readonly string[] TurkishShopSigns = { "EV ALETLERİ", "TELEFON", "BİLGİSAYAR", "BİSİKLET" };
+        private static readonly string[] EnglishShopSigns = { "APPLIANCES", "PHONES", "COMPUTERS", "BIKES" };
         private Canvas canvas;
         private RectTransform safeRoot;
         private Rect lastSafeArea;
@@ -152,6 +152,7 @@ namespace RepairTown
         private bool renderRenovationCompleteMode;
         private bool investmentTestMode;
         private bool monetizationTestMode;
+        private bool routeTestMode;
         private bool UsePortraitLayout { get { return renderPortraitMode || Application.isMobilePlatform || Screen.height > Screen.width * 1.1f; } }
 
         private sealed class ShopRuntime
@@ -182,6 +183,8 @@ namespace RepairTown
             public GameObject[] helperWorkers;
             public GameObject[] masteryDetails;
             public GameObject[] futureStationMarkers;
+            public HelperAgent[] helpers;
+            public Renderer emblem;
         }
 
         private void Awake()
@@ -215,7 +218,8 @@ namespace RepairTown
             cityTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--city-test") >= 0;
             investmentTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--investment-test") >= 0;
             monetizationTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--monetization-test") >= 0;
-            smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || dailyTestMode || offlineTestMode || cityTestMode || investmentTestMode || monetizationTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
+            routeTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--route-test") >= 0;
+            smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || dailyTestMode || offlineTestMode || cityTestMode || investmentTestMode || monetizationTestMode || routeTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
             if (smokeMode) { Time.timeScale = 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
             symbolFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             font = Resources.Load<Font>("Fonts/RepairTownUI-Regular") ?? symbolFont;
@@ -271,14 +275,15 @@ namespace RepairTown
             }
             BuildWorld();
             if (!smokeMode && !renderMode) SeedOpeningQueue();
-            if (renderComputerMode) { selectedShop = 2; cameraController.FocusOn(22f); cameraController.Snap(); }
-            if (renderEndgameMode) { selectedShop = 1; cameraController.FocusOn(11f); cameraController.Snap(); }
-            if (renderResaleMode) { selectedResaleStore = 0; cameraController.FocusOn(44f); cameraController.Snap(); }
+            if (renderComputerMode) { selectedShop = 2; cameraController.FocusOn(ShopCenter(2)); cameraController.Snap(); }
+            if (renderEndgameMode) { selectedShop = 1; cameraController.FocusOn(ShopCenter(1)); cameraController.Snap(); }
+            if (renderResaleMode) { selectedResaleStore = 0; cameraController.FocusOn(ResaleCenter(0)); cameraController.Snap(); }
             BuildInterface();
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
             RefreshAll();
             if (!smokeMode && !renderMode) StartCoroutine(ShowBrandSplash());
             if (!smokeMode && !renderMode) StartMonetization(false);
+            if (!smokeMode && !renderMode && string.IsNullOrEmpty(save.companyName)) OpenCompanyPanel();
             if (!smokeMode && !renderMode && MonetizationRules.OfflineDoubleOffered(offlineEarned)) ShowWelcomeBack();
             else if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
             if (renderSettingsMode) ToggleSettings();
@@ -312,6 +317,7 @@ namespace RepairTown
             if (cityTestMode) { RunCityTest(); return; }
             if (investmentTestMode) { RunInvestmentTest(); return; }
             if (monetizationTestMode) { RunMonetizationTest(); return; }
+            if (routeTestMode) { RunRouteTest(); return; }
             if (!economyMode) return;
             bool initialButtonPassed = buttons["station"].interactable && !buttons["phone"].interactable;
             bool upgradePanelPassed = !upgradesPanel.activeSelf;
@@ -340,18 +346,18 @@ namespace RepairTown
             bool computerButtonPassed = buttons["phone"].interactable;
             buttons["phone"].onClick.Invoke();
             bool computerPassed = save.computers.unlocked && save.coins == 0 && selectedShop == 2;
-            bool cameraPassed = Mathf.Approximately(targetCameraX, 22f);
+            bool cameraPassed = CameraFocusedOn(shops[2].center);
             buttons["applianceTab"].onClick.Invoke();
-            cameraPassed &= selectedShop == 0 && Mathf.Approximately(targetCameraX, 0f);
+            cameraPassed &= selectedShop == 0 && CameraFocusedOn(shops[0].center);
             buttons["computerTab"].onClick.Invoke();
-            cameraPassed &= selectedShop == 2 && Mathf.Approximately(targetCameraX, 22f);
+            cameraPassed &= selectedShop == 2 && CameraFocusedOn(shops[2].center);
             save.computers.stations = 2;
             save.coins = 2500;
             RefreshAll();
             bool bicycleButtonPassed = buttons["phone"].interactable;
             buttons["phone"].onClick.Invoke();
             bool bicyclePassed = save.bicycles.unlocked && save.coins == 0 && selectedShop == 3;
-            cameraPassed &= Mathf.Approximately(targetCameraX, 33f);
+            cameraPassed &= CameraFocusedOn(shops[3].center);
             // A drag must keep the ground point under the finger: it moves exactly as far as the finger.
             cameraController.Snap();
             Vector2 middle = new Vector2(gameCamera.pixelWidth * 0.5f, gameCamera.pixelHeight * 0.5f);
@@ -362,12 +368,12 @@ namespace RepairTown
             cameraController.Snap();
             Vector3 anchorOnScreen = gameCamera.WorldToScreenPoint(anchor);
             cameraPassed &= Mathf.Abs(anchorOnScreen.x - middle.x - 60f) < 2f && Mathf.Abs(anchorOnScreen.y - middle.y) < 2f;
-            cameraController.FocusOn(33f);
+            cameraController.FocusOn(shops[3].center);
             cameraController.Pan(100f);
-            cameraPassed &= targetCameraX < 33f;
+            cameraPassed &= targetCameraX < shops[3].center.x;
             cameraController.Pan(-100000f);
-            cameraPassed &= Mathf.Approximately(targetCameraX, 58f);
-            targetCameraX = 33f;
+            cameraPassed &= Mathf.Approximately(targetCameraX, CameraController.MaxTargetX);
+            cameraController.FocusOn(shops[3].center);
             string before = save.language;
             buttons["language"].onClick.Invoke();
             bool languagePassed = save.language != before;
@@ -731,6 +737,13 @@ namespace RepairTown
         private static long CalculateOfflineReward(GameSave data, DateTime nowUtc)
         {
             if (data.lastSavedUtcTicks <= 0 || data.lastSavedUtcTicks > nowUtc.Ticks) return 0;
+            EnsureOfflineTuning();
+            double seconds = (nowUtc.Ticks - data.lastSavedUtcTicks) / (double)TimeSpan.TicksPerSecond;
+            return EconomyRules.OfflineReward(new[] { data.appliances, data.phones, data.computers, data.bicycles }, offlineTuning, seconds);
+        }
+
+        private static void EnsureOfflineTuning()
+        {
             if (offlineTuning == null)
             {
                 string[] keys = { "appliances", "phones", "computers", "bicycles" };
@@ -742,8 +755,6 @@ namespace RepairTown
                     offlineTuning[i] = definition.ToTuning();
                 }
             }
-            double seconds = (nowUtc.Ticks - data.lastSavedUtcTicks) / (double)TimeSpan.TicksPerSecond;
-            return EconomyRules.OfflineReward(new[] { data.appliances, data.phones, data.computers, data.bicycles }, offlineTuning, seconds);
         }
 
         private int CheckMissions()
@@ -920,6 +931,7 @@ namespace RepairTown
                     Spawn(shop);
                 }
                 UpdateStations(shop, dt);
+                UpdateHelpers(shop, dt);
                 AssignStations(shop);
             }
             UpdateCustomers(dt);
@@ -969,6 +981,7 @@ namespace RepairTown
         {
             if (rewardPopups != null) rewardPopups.Tick();
             TickMonetizationUi();
+            TickMiniGame(Time.unscaledDeltaTime);
             if (saveDirty && Time.unscaledTime >= nextAutoSave)
             {
                 nextAutoSave = Time.unscaledTime + 5f;
@@ -999,7 +1012,7 @@ namespace RepairTown
         {
             selectedResaleStore = -1;
             selectedShop = index;
-            cameraController.FocusOn(index * 11f);
+            cameraController.FocusOn(shops[index].center);
             if (upgradesPanel != null) upgradesPanel.SetActive(false);
             if (investmentPanel != null) investmentPanel.SetActive(false);
             if (workerPanel != null) workerPanel.SetActive(false);
@@ -1010,7 +1023,7 @@ namespace RepairTown
         private void FocusResaleStore(int index)
         {
             selectedResaleStore = index;
-            cameraController.FocusOn(44f + index * 11f);
+            cameraController.FocusOn(ResaleCenter(index));
             RefreshAll();
         }
 
@@ -1056,7 +1069,8 @@ namespace RepairTown
             }
             for (int store = 0; store < 2; store++)
             {
-                if (Mathf.Abs(point.x - (38.5f + store * 11f)) > 5f || Mathf.Abs(point.z - 1.4f) > 5f) continue;
+                Vector3 storeCenter = ResaleCenter(store);
+                if (Mathf.Abs(point.x - storeCenter.x) > 5f || Mathf.Abs(point.z - storeCenter.z) > 5f) continue;
                 FocusResaleStore(store);
                 if (!UsePortraitLayout) cityPanel.SetActive(true);
                 return;
@@ -1072,7 +1086,7 @@ namespace RepairTown
         // While the player pans, the bottom bar follows the workshop in the middle of the screen.
         private void SelectShopUnderCamera()
         {
-            int nearest = Mathf.Clamp(Mathf.RoundToInt(targetCameraX / 11f), 0, shops.Length + resaleBuildings.Length - 1);
+            int nearest = NearestPlaceToCamera();
             if (nearest < shops.Length)
             {
                 if (selectedShop == nearest && selectedResaleStore < 0) return;
@@ -1249,25 +1263,32 @@ namespace RepairTown
                 GameObject lightObject = new GameObject("Sun");
                 Light light = lightObject.AddComponent<Light>();
                 light.type = LightType.Directional;
-                light.intensity = 1.35f;
+                light.intensity = 1.3f;
+                light.color = new Color(1f, 0.95f, 0.86f);
                 light.shadows = LightShadows.Soft;
                 light.shadowStrength = 0.48f;
                 lightObject.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
             }
-            RenderSettings.ambientLight = new Color(0.68f, 0.73f, 0.78f);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
+            RenderSettings.ambientSkyColor = new Color(0.82f, 0.87f, 0.94f);
+            RenderSettings.ambientEquatorColor = new Color(0.69f, 0.72f, 0.72f);
+            RenderSettings.ambientGroundColor = new Color(0.47f, 0.44f, 0.40f);
             // Keep the portrait camera over terrain even at its minimum zoom.
-            Cube("Ground", new Vector3(16.5f, -0.22f, 0f), new Vector3(130f, 0.4f, 116f), new Color(0.84f, 0.85f, 0.74f));
-            Cube("Foreground green", new Vector3(16.5f, 0.005f, -20f), new Vector3(130f, 0.03f, 21f), new Color(0.52f, 0.68f, 0.49f));
-            Cube("Roadside verge", new Vector3(16.5f, 0.025f, -10.25f), new Vector3(130f, 0.025f, 1.4f), new Color(0.68f, 0.76f, 0.55f));
-            Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 17f), new Vector3(130f, 0.03f, 16f), new Color(0.52f, 0.68f, 0.49f));
-            Cube("Park walking path", new Vector3(16.5f, 0.027f, 15.3f), new Vector3(130f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f));
-            Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(130f, 0.07f, 3.3f), Road);
-            for (int i = -11; i <= 20; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream);
-            Cube("Walkway", new Vector3(16.5f, 0.02f, -4.7f), new Vector3(129f, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f));
+            // Flat ground pieces never move; they are static-batched into a few draw calls at the end of BuildWorld.
+            Transform ground = new GameObject("Static ground").transform;
+            Cube("Ground", new Vector3(16.5f, -0.22f, 0f), new Vector3(130f, 0.4f, 116f), new Color(0.84f, 0.85f, 0.74f), ground);
+            Cube("Foreground green", new Vector3(16.5f, 0.005f, -20f), new Vector3(130f, 0.03f, 21f), new Color(0.52f, 0.68f, 0.49f), ground);
+            Cube("Roadside verge", new Vector3(16.5f, 0.025f, -10.25f), new Vector3(130f, 0.025f, 1.4f), new Color(0.68f, 0.76f, 0.55f), ground);
+            Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 29f), new Vector3(130f, 0.03f, 16f), new Color(0.52f, 0.68f, 0.49f), ground);
+            Cube("Park walking path", new Vector3(16.5f, 0.027f, 22.6f), new Vector3(130f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f), ground);
+            Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(130f, 0.07f, 3.3f), Road, ground);
+            for (int i = -11; i <= 20; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream, ground);
+            Cube("Walkway", new Vector3(16.5f, 0.02f, -4.7f), new Vector3(129f, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f), ground);
             for (int i = -34; i < 58; i++)
-                Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, -4.7f), new Vector3(0.025f, 0.008f, 3.2f), new Color(0.76f, 0.67f, 0.54f));
+                Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, -4.7f), new Vector3(0.025f, 0.008f, 3.2f), new Color(0.76f, 0.67f, 0.54f), ground);
             for (int stripe = 0; stripe < 6; stripe++)
-                Cube("Workshop pedestrian crossing", new Vector3(-8.7f + stripe * 1.15f, 0.065f, -7.95f), new Vector3(0.58f, 0.012f, 2.8f), Cream);
+                Cube("Workshop pedestrian crossing", new Vector3(-8.7f + stripe * 1.15f, 0.065f, -7.95f), new Vector3(0.58f, 0.012f, 2.8f), Cream, ground);
+            BuildBackLane(ground);
             shops = new[]
             {
                 CreateShopRuntime(0, "appliances", save.appliances),
@@ -1281,16 +1302,16 @@ namespace RepairTown
             BuildWorkshopForecourt();
             BuildResaleStore(0);
             BuildResaleStore(1);
-            for (int i = -2; i <= 6; i++)
+            for (int i = -2; i <= 4; i++)
             {
-                Vector3 p = new Vector3(i * 5.5f, 0.1f, 9f);
+                Vector3 p = new Vector3(i * 5.5f, 0.1f, 7f);
                 Cylinder("Clay planter", p, new Vector3(0.55f, 0.25f, 0.55f), new Color(0.70f, 0.41f, 0.29f));
                 Cylinder("Tree trunk", p + new Vector3(0, 0.86f, 0), new Vector3(0.12f, 0.55f, 0.12f), new Color(0.43f, 0.30f, 0.22f));
                 Sphere("Tree crown", p + new Vector3(0, 1.73f, 0), new Vector3(1.06f, 0.70f, 0.96f), new Color(0.23f, 0.53f, 0.36f));
                 Sphere("Tree canopy left", p + new Vector3(-0.58f, 1.45f, -0.11f), new Vector3(0.65f, 0.59f, 0.69f), new Color(0.33f, 0.66f, 0.43f));
                 Sphere("Tree canopy right", p + new Vector3(0.52f, 1.54f, -0.16f), new Vector3(0.64f, 0.59f, 0.68f), new Color(0.27f, 0.60f, 0.38f));
                 Sphere("Tree canopy top", p + new Vector3(-0.06f, 2.16f, -0.04f), new Vector3(0.72f, 0.49f, 0.68f), new Color(0.36f, 0.70f, 0.47f));
-                Vector3 garden = p + new Vector3(2.45f, 0f, 2.2f);
+                Vector3 garden = p + new Vector3(2.45f, 0f, 0f);
                 Sphere("Flower bed foliage", garden + new Vector3(0, 0.20f, 0), new Vector3(0.78f, 0.35f, 0.60f), new Color(0.24f, 0.55f, 0.39f));
                 for (int flower = 0; flower < 5; flower++)
                 {
@@ -1307,6 +1328,7 @@ namespace RepairTown
                 Sphere("Streetlamp globe", lamp + new Vector3(0, 2.55f, 0), new Vector3(0.48f, 0.48f, 0.48f), new Color(1f, 0.91f, 0.62f));
             }
             BuildNeighbourhoodDressing();
+            StaticBatchingUtility.Combine(ground.gameObject);
         }
 
         private static ShopRuntime CreateShopRuntime(int index, string titleKey, ShopSave state)
@@ -1318,7 +1340,7 @@ namespace RepairTown
             {
                 index = index,
                 titleKey = definition.titleKey,
-                center = new Vector3(-5.5f + index * 11f, 0f, 1.4f),
+                center = ShopCenter(index),
                 color = definition.color,
                 arrivalInterval = definition.arrivalInterval,
                 baseRepairSeconds = definition.baseRepairSeconds,
@@ -1335,18 +1357,18 @@ namespace RepairTown
         private void BuildWorkshopForecourt()
         {
             // The arrival area reads as a working neighbourhood even before the first upgrade.
-            Vector3 drop = new Vector3(-9.6f, 0f, -4.65f);
+            Vector3 drop = new Vector3(-12.6f, 0f, -3.7f);
             Cube("Delivery bay painted pad", drop + new Vector3(0, 0.085f, 0), new Vector3(1.8f, 0.012f, 1.45f), new Color(0.34f, 0.68f, 0.66f));
             PlaceSizedModel("KenneyFurniture/cardboardBoxOpen", "Arriving repair parcel", drop + new Vector3(-0.36f, 0.35f, 0.15f), new Vector3(0.65f, 0.55f, 0.55f), -12f, null);
             PlaceSizedModel("KenneyFurniture/cardboardBoxClosed", "Parcel ready for collection", drop + new Vector3(0.42f, 0.26f, -0.22f), new Vector3(0.48f, 0.42f, 0.48f), 15f, null);
             Cylinder("Delivery bay bollard", drop + new Vector3(-1.1f, 0.35f, -0.85f), new Vector3(0.11f, 0.35f, 0.11f), Coral);
             Cylinder("Delivery bay bollard", drop + new Vector3(1.1f, 0.35f, -0.85f), new Vector3(0.11f, 0.35f, 0.11f), Coral);
-            Vector3 garden = new Vector3(-1.3f, 0f, -4.55f);
+            Vector3 garden = new Vector3(-1.0f, 0f, -5.85f);
             PlaceSizedModel("KenneyFurniture/pottedPlant", "Forecourt greenery", garden + new Vector3(0, 0.59f, 0), new Vector3(1.0f, 1.15f, 1.0f), 0f, null);
             for (int side = 0; side < 2; side++)
             {
-                float x = side == 0 ? -3.1f : 0.1f;
-                PlaceSizedModel("KenneyFurniture/bench", "Neighbourhood waiting bench", new Vector3(x, 0.44f, -4.55f), new Vector3(1.35f, 0.83f, 0.62f), 0f, null);
+                float x = side == 0 ? -3.1f : 2.4f;
+                PlaceSizedModel("KenneyFurniture/bench", "Neighbourhood waiting bench", new Vector3(x, 0.44f, -5.85f), new Vector3(1.35f, 0.83f, 0.62f), 0f, null);
             }
         }
 
@@ -1370,14 +1392,14 @@ namespace RepairTown
             {
                 Spawn(first);
                 CustomerAgent customer = customers[customers.Count - 1];
-                customer.body.transform.position = customer.target;
+                customer.PlaceAt(first.queuePoints[i]);
                 customer.phase = CustomerPhase.Queued;
             }
         }
 
         private void BuildResaleStore(int index)
         {
-            Vector3 c = new Vector3(38.5f + index * 11f, 0f, 1.4f);
+            Vector3 c = ResaleCenter(index);
             Color accent = index == 0 ? Teal : new Color(0.73f, 0.52f, 0.31f);
             GameObject building = new GameObject(index == 0 ? "Used electronics store" : "Used furnishings store");
             resaleBuildings[index] = building;
@@ -1496,11 +1518,11 @@ namespace RepairTown
                 Cube("Window reflection", c + new Vector3(x - 0.34f, 1.9f, 4.045f), new Vector3(0.08f, 0.95f, 0.025f), new Color(0.79f, 0.91f, 0.9f), shop.building.transform);
             }
             Color[] signColors = { new Color(1f, 0.87f, 0.42f), Coral, Teal, new Color(0.38f, 0.62f, 0.42f) };
-            SoftCube("Shop sign", c + new Vector3(0, 2.8f, 4.02f), new Vector3(3.4f, 0.65f, 0.18f), signColors[shop.index], shop.building.transform);
-            Sphere("Left sign fastener", c + new Vector3(-1.49f, 2.8f, 3.91f), new Vector3(0.08f, 0.08f, 0.05f), Cream, shop.building.transform);
-            Sphere("Right sign fastener", c + new Vector3(1.49f, 2.8f, 3.91f), new Vector3(0.08f, 0.08f, 0.05f), Cream, shop.building.transform);
+            SoftCube("Shop sign", c + new Vector3(0, 2.68f, 4.02f), new Vector3(3.6f, 0.9f, 0.18f), signColors[shop.index], shop.building.transform);
+            Sphere("Left sign fastener", c + new Vector3(-1.62f, 2.68f, 3.91f), new Vector3(0.08f, 0.08f, 0.05f), Cream, shop.building.transform);
+            Sphere("Right sign fastener", c + new Vector3(1.62f, 2.68f, 3.91f), new Vector3(0.08f, 0.08f, 0.05f), Cream, shop.building.transform);
             Sphere("Workshop emblem rim", c + new Vector3(-2.13f, 2.8f, 3.95f), new Vector3(0.68f, 0.68f, 0.12f), Navy, shop.building.transform);
-            Sphere("Workshop emblem enamel", c + new Vector3(-2.13f, 2.8f, 3.85f), new Vector3(0.53f, 0.53f, 0.08f), shop.color, shop.building.transform);
+            shop.emblem = Sphere("Workshop emblem enamel", c + new Vector3(-2.13f, 2.8f, 3.85f), new Vector3(0.53f, 0.53f, 0.08f), LogoColors[Mathf.Clamp(save.logoColor, 0, LogoColors.Length - 1)], shop.building.transform).GetComponentInChildren<Renderer>();
             Sphere("Workshop emblem gear", c + new Vector3(-2.13f, 2.8f, 3.77f), new Vector3(0.28f, 0.28f, 0.05f), Cream, shop.building.transform);
             for (int tooth = 0; tooth < 8; tooth++)
             {
@@ -1518,12 +1540,12 @@ namespace RepairTown
             }
             GameObject signNumber = new GameObject("Shop name", typeof(TextMesh));
             signNumber.transform.SetParent(shop.building.transform, false);
-            signNumber.transform.position = c + new Vector3(0, 2.8f, 3.88f);
+            signNumber.transform.position = c + new Vector3(0, 2.68f, 3.88f);
             TextMesh number = signNumber.GetComponent<TextMesh>();
             number.font = symbolFont;
             number.text = ShopSignText(shop.index);
             number.fontSize = 64;
-            number.characterSize = 0.10f;
+            FitSign(number);
             number.anchor = TextAnchor.MiddleCenter;
             number.alignment = TextAlignment.Center;
             number.color = shop.index == 0 ? Navy : Color.white;
@@ -1646,12 +1668,14 @@ namespace RepairTown
                 marker.SetActive(i >= shop.state.stations);
             }
             shop.helperWorkers = new GameObject[MaxWorkers - MaxStations];
+            shop.helpers = new HelperAgent[shop.helperWorkers.Length];
             for (int helper = 0; helper < shop.helperWorkers.Length; helper++)
             {
                 Vector3 spot = c + new Vector3(helper == 0 ? 3.5f : -3.5f, 0.08f, -0.9f);
                 GameObject assistant = CreatePerson("Workshop assistant", spot, shop.color, shop.building.transform, out _, out _, out _, out _);
                 assistant.transform.rotation = Quaternion.Euler(0f, helper == 0 ? 225f : 135f, 0f);
                 shop.helperWorkers[helper] = assistant;
+                shop.helpers[helper] = new HelperAgent { body = assistant, animator = assistant.GetComponentInChildren<Animator>(), home = spot, target = spot };
             }
             BuildShopIdentity(shop);
             RefreshHelperWorkers(shop);
@@ -1877,15 +1901,15 @@ namespace RepairTown
                 RequestRefresh();
                 return;
             }
-            Vector3 start = ShopEntrance(shop.index);
+            Vector3 start = ShopEntrance(shop);
             CustomerBody person = TakeCustomerBody(start);
             ItemKind itemKind = shop.index == 3 ? (UnityEngine.Random.value < 0.55f ? ItemKind.BicycleCity : ItemKind.BicycleSport) : shop.index == 2 ? (UnityEngine.Random.value < 0.65f ? ItemKind.Laptop : ItemKind.Monitor) : shop.index == 1 ? (UnityEngine.Random.value < 0.65f ? ItemKind.Phone : ItemKind.PhonePro) : ApplianceItems[UnityEngine.Random.Range(0, ApplianceItems.Length)];
             PooledItem item = TakeItem(itemKind, person.root.transform);
-            CustomerAgent customer = new CustomerAgent { body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=RewardForShop(shop) + ItemBonus(itemKind), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
+            CustomerAgent customer = new CustomerAgent { baseScale=person.baseScale, body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=RewardForShop(shop) + ItemBonus(itemKind), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
             customerBodies[customer] = person;
             customers.Add(customer);
             shop.queue.Enqueue(customer);
-            customer.target = shop.queuePoints[shop.queue.Count - 1];
+            RouteToQueue(customer, shop.queuePoints[shop.queue.Count - 1]);
             RequestRefresh();
         }
 
@@ -1895,6 +1919,7 @@ namespace RepairTown
             public GameObject root;
             public Transform leftArm, rightArm, leftLeg, rightLeg;
             public Animator animator;
+            public Vector3 baseScale;
         }
 
         private sealed class PooledItem
@@ -1909,6 +1934,7 @@ namespace RepairTown
             {
                 CustomerBody reused = customerBodyPool.Pop();
                 reused.root.transform.SetPositionAndRotation(start, Quaternion.identity);
+                reused.root.transform.localScale = reused.baseScale * 0.15f;
                 reused.leftArm.localRotation = Quaternion.identity;
                 reused.rightArm.localRotation = Quaternion.identity;
                 reused.leftLeg.localRotation = Quaternion.identity;
@@ -1920,7 +1946,9 @@ namespace RepairTown
             }
             Color shirt = UnityEngine.Random.value > 0.5f ? new Color(0.51f, 0.54f, 0.83f) : new Color(0.95f, 0.68f, 0.31f);
             GameObject person = CreatePerson("Customer", start, shirt, null, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg);
-            return new CustomerBody { root = person, leftArm = leftArm, rightArm = rightArm, leftLeg = leftLeg, rightLeg = rightLeg, animator = person.GetComponentInChildren<Animator>() };
+            CustomerBody created = new CustomerBody { root = person, leftArm = leftArm, rightArm = rightArm, leftLeg = leftLeg, rightLeg = rightLeg, animator = person.GetComponentInChildren<Animator>(), baseScale = person.transform.localScale };
+            person.transform.localScale = created.baseScale * 0.15f;
+            return created;
         }
 
         private PooledItem TakeItem(ItemKind kind, Transform carrier)
@@ -1961,14 +1989,6 @@ namespace RepairTown
             customerBodyPool.Push(body);
         }
 
-        private static Vector3 ShopEntrance(int index)
-        {
-            if (index == 0) return new Vector3(-14f, 0.12f, -4.4f);
-            if (index == 1) return new Vector3(14f, 0.12f, -4.4f);
-            if (index == 2) return new Vector3(25f, 0.12f, -4.4f);
-            return new Vector3(38f, 0.12f, -4.4f);
-        }
-
         private void AssignStations(ShopRuntime shop)
         {
             bool changed = false;
@@ -1978,7 +1998,7 @@ namespace RepairTown
                 if (!station.TryAssign(shop.queue.Peek())) continue;
                 shop.queue.Dequeue();
                 int slot = 0;
-                foreach (CustomerAgent waiting in shop.queue) waiting.target = shop.queuePoints[slot++];
+                foreach (CustomerAgent waiting in shop.queue) RouteToQueue(waiting, shop.queuePoints[slot++]);
                 changed = true;
             }
             if (changed) RequestRefresh();
@@ -2534,6 +2554,7 @@ namespace RepairTown
             noticeToast = WrapNoticeInToast(noticeText);
             BuildBoostButton();
             AddStoreEntryToDiamonds(diamondPill);
+            BuildHudLogo();
             if (UsePortraitLayout) BuildMobileNavigation();
             BuildUpgradesPanel();
             BuildSettingsPanel();
@@ -2546,6 +2567,8 @@ namespace RepairTown
             BuildInvestmentPanel();
             BuildStorePanel();
             BuildOfflinePanel();
+            BuildCompanyPanel();
+            BuildMiniGamePanel();
             if (UsePortraitLayout)
             {
                 ApplyPortraitLayout(titlePill, playerPill, coinPill, diamondPill, statusPill, objectiveCard);
@@ -2801,20 +2824,21 @@ namespace RepairTown
             card.transform.SetParent(workerPanel.transform, false);
             RectTransform rect = card.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(680f, 590f);
+            rect.sizeDelta = new Vector2(680f, 680f);
             Image workerBackground = card.GetComponent<Image>();
             workerBackground.sprite = RoundedUiSprite(); workerBackground.type = Image.Type.Sliced; workerBackground.color = Cream;
-            AddModalHeader(card.transform, new Vector2(0f, 238f), new Vector2(650f, 96f));
-            ModalLabel("workerTitle", new Vector2(-35, 238), new Vector2(480, 65), 35, Color.white, card.transform);
-            MakeButton("workerClose", "×", new Vector2(275, 240), new Vector2(65, 60), CloseWorkerPanel, false, Coral, false, card.transform);
-            ModalLabel("workerHint", new Vector2(0, 158), new Vector2(550, 65), 24, Road, card.transform);
-            MakeButton("workerHire", "", new Vector2(0, 62), new Vector2(540, 82), HireWorker, false, new Color(0.74f, 0.55f, 0.24f), false, card.transform);
-            MakeButton("workerSkill", "", new Vector2(0, -44), new Vector2(540, 76), UpgradeWorker, false, Teal, false, card.transform);
-            MakeButton("workerCoinSkill", "", new Vector2(0, -142), new Vector2(540, 76), TrainWorkerWithCoins, false, Coral, false, card.transform);
+            AddModalHeader(card.transform, new Vector2(0f, 283f), new Vector2(650f, 96f));
+            ModalLabel("workerTitle", new Vector2(-35, 283), new Vector2(480, 65), 35, Color.white, card.transform);
+            AddWorkerNameInput(card.transform);
+            MakeButton("workerClose", "×", new Vector2(275, 285), new Vector2(65, 60), CloseWorkerPanel, false, Coral, false, card.transform);
+            ModalLabel("workerHint", new Vector2(0, 128), new Vector2(550, 65), 24, Road, card.transform);
+            MakeButton("workerHire", "", new Vector2(0, 40), new Vector2(540, 82), HireWorker, false, new Color(0.74f, 0.55f, 0.24f), false, card.transform);
+            MakeButton("workerSkill", "", new Vector2(0, -60), new Vector2(540, 76), UpgradeWorker, false, Teal, false, card.transform);
+            MakeButton("workerCoinSkill", "", new Vector2(0, -158), new Vector2(540, 76), TrainWorkerWithCoins, false, Coral, false, card.transform);
             StyleUpgradeRow("workerHire", 2, new Color(0.77f, 0.59f, 0.27f));
             StyleUpgradeRow("workerSkill", 5, Teal);
             StyleUpgradeRow("workerCoinSkill", 8, Coral);
-            ModalLabel("workerHireHint", new Vector2(0, -233), new Vector2(550, 58), 21, Road, card.transform);
+            ModalLabel("workerHireHint", new Vector2(0, -250), new Vector2(550, 58), 21, Road, card.transform);
             workerPanel.SetActive(false);
         }
 
@@ -2825,21 +2849,23 @@ namespace RepairTown
             card.transform.SetParent(rewardsPanel.transform, false);
             RectTransform rect = card.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(730f, 720f);
+            rect.sizeDelta = new Vector2(730f, 820f);
             Image rewardsBackground = card.GetComponent<Image>();
             rewardsBackground.sprite = RoundedUiSprite(); rewardsBackground.type = Image.Type.Sliced; rewardsBackground.color = Cream;
-            AddModalHeader(card.transform, new Vector2(0f, 300f), new Vector2(700f, 92f));
-            ModalLabel("rewardsTitle", new Vector2(0, 300), new Vector2(630, 65), 37, Color.white, card.transform);
-            ModalLabel("rewardsHint", new Vector2(0, 225), new Vector2(630, 70), 23, Road, card.transform);
-            MakeButton("dailyDiamond", "", new Vector2(0, 135), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
-            MakeButton("adDiamonds", "", new Vector2(0, 40), new Vector2(570, 80), WatchDiamondAd, false, Gold, false, card.transform);
-            MakeButton("dailyRewardsLink", "", new Vector2(0, -55), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
-            MakeButton("cityRewardsLink", "", new Vector2(0, -150), new Vector2(570, 80), ToggleCityPanel, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
+            AddModalHeader(card.transform, new Vector2(0f, 350f), new Vector2(700f, 92f));
+            ModalLabel("rewardsTitle", new Vector2(0, 350), new Vector2(630, 65), 37, Color.white, card.transform);
+            ModalLabel("rewardsHint", new Vector2(0, 275), new Vector2(630, 70), 23, Road, card.transform);
+            MakeButton("miniGameLink", "", new Vector2(0, 185), new Vector2(570, 80), OpenMiniGame, false, Coral, false, card.transform);
+            StyleUpgradeRow("miniGameLink", 5, Coral);
+            MakeButton("dailyDiamond", "", new Vector2(0, 90), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
+            MakeButton("adDiamonds", "", new Vector2(0, -5), new Vector2(570, 80), WatchDiamondAd, false, Gold, false, card.transform);
+            MakeButton("dailyRewardsLink", "", new Vector2(0, -100), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
+            MakeButton("cityRewardsLink", "", new Vector2(0, -195), new Vector2(570, 80), ToggleCityPanel, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
             StyleUpgradeRow("dailyDiamond", 9, Teal);
             StyleUpgradeRow("adDiamonds", 9, Gold);
             StyleUpgradeRow("dailyRewardsLink", 1, new Color(0.38f, 0.58f, 0.77f));
             StyleUpgradeRow("cityRewardsLink", 0, new Color(0.50f, 0.48f, 0.72f));
-            MakeButton("rewardsClose", "", new Vector2(0, -265), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
+            MakeButton("rewardsClose", "", new Vector2(0, -310), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
             rewardsPanel.SetActive(false);
         }
 
@@ -3004,7 +3030,7 @@ namespace RepairTown
             upgradesCard.sizeDelta = new Vector2(770, 720);
             foreach (string key in new[] { "station", "speed", "queue", "phone" })
                 buttons[key].GetComponent<RectTransform>().sizeDelta = new Vector2(680, 82);
-            workerPanel.transform.GetChild(0).GetComponent<RectTransform>().sizeDelta = new Vector2(720, 590);
+            workerPanel.transform.GetChild(0).GetComponent<RectTransform>().sizeDelta = new Vector2(720, 680);
             settingsPanel.transform.GetChild(0).GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 120);
         }
 
@@ -3447,11 +3473,6 @@ namespace RepairTown
             return button;
         }
 
-        private string ShopSignText(int index)
-        {
-            return (save.language == "tr" ? TurkishShopSigns : EnglishShopSigns)[index];
-        }
-
         private string ResaleUpgradeLabel(ResaleStoreSave store, int index)
         {
             int factor = index + 1;
@@ -3468,6 +3489,8 @@ namespace RepairTown
             if (uiManager == null) uiManager = new UIManager(this);
             uiManager.RefreshAll();
             RefreshMonetizationUi();
+            RefreshCompanyUi();
+            RefreshMiniGameUi();
         }
         private void Notice(string message)
         {
@@ -3487,7 +3510,7 @@ namespace RepairTown
                 case "workersShort": return tr ? "Usta" : "Crew";
                 case "hireWorker": return tr ? "Yeni usta işe al" : "Hire a technician";
                 case "workerLimit": return tr ? "Usta sınırı 5/5" : "Crew limit 5/5";
-                case "workerHireHint": return tr ? "Her tezgâh kendi ustasıyla gelir. Ek usta tamirleri %8 hızlandırır ve inşaatı kısaltır." : "Every bench comes with its technician. Extra crew speed up repairs by 8% and shorten construction.";
+                case "workerHireHint": return tr ? "Her tezgâh kendi ustasıyla gelir. Ek usta boştaki tezgâha yardım eder: tamirler %25 hızlanır, inşaat kısalır." : "Every bench comes with its technician. Extra crew help at busy benches: repairs 25% faster, shorter construction.";
                 case "constructionPrepare": return tr ? "6 parçayı altınla tamamla; inşaat başlasın." : "Fund all 6 parts with gold to start construction.";
                 case "constructionStarted": return tr ? "İnşaat başladı!" : "Construction started!";
                 case "constructionInProgress": return tr ? "İnşaat sürüyor" : "Building in progress";
@@ -3629,6 +3652,19 @@ namespace RepairTown
                 case "offlineDouble": return tr ? "2 katına çıkar (reklam izle)" : "Double it (watch an ad)";
                 case "privacyRow": return tr ? "Gizlilik ve reklam seçenekleri" : "Privacy and ad choices";
                 case "lotOpen": return tr ? "Aç:" : "Open:";
+                case "companyTitle": return tr ? "ŞİRKETİN" : "YOUR COMPANY";
+                case "companyNameLabel": return tr ? "Şirket adı (dükkân tabelalarında görünür)" : "Company name (shown on shop signs)";
+                case "companyColorLabel": return tr ? "Logo rengi" : "Logo colour";
+                case "companyIconLabel": return tr ? "Logo simgesi" : "Logo emblem";
+                case "companyEmptyHint": return tr ? "Örnek: Çetintürk → Çetintürk Telefon Servisi" : "Example: Smith → Smith Phone Repair";
+                case "companyDone": return tr ? "Kaydet ve devam et" : "Save and continue";
+                case "miniGameRow": return tr ? "Mini oyun: Hızlı Tamir" : "Mini-game: Quick Fix";
+                case "miniTitle": return tr ? "HIZLI TAMİR" : "QUICK FIX";
+                case "miniHint": return tr ? "İbre yeşil alandayken TAMİR ET'e bas. 3 tur; her doğru vuruş ödülü büyütür." : "Tap FIX IT while the marker is in the green. 3 rounds; every hit grows the reward.";
+                case "miniTap": return tr ? "TAMİR ET!" : "FIX IT!";
+                case "miniPlayFree": return tr ? "Oyna" : "Play";
+                case "miniPlayAd": return tr ? "Reklam izle ve oyna" : "Watch an ad to play";
+                case "miniNoPlays": return tr ? "Bugünlük hakların bitti, yarın gel!" : "No plays left today, come back tomorrow!";
                 case "allShopsOpen": return tr ? "Tüm atölyeler açık" : "All workshops are open";
                 case "addStation": return tr ? "İstasyon ekle" : "Add station";
                 case "speed": return tr ? "Hızı artır" : "Faster repairs";
@@ -3754,7 +3790,9 @@ namespace RepairTown
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
             float maxDimension = Mathf.Max(bounds.size.x, bounds.size.y, bounds.size.z);
             if (maxDimension < 0.0001f) { Destroy(model); return false; }
-            model.transform.localScale *= (bicycle ? 1.35f : 0.68f) / maxDimension;
+            // Normalize in the item's local space. New customers start at 15% scale and grow;
+            // world-space bounds alone would make their carried models 6.7x too large after the fade-in.
+            model.transform.localScale *= (bicycle ? 1.35f : 0.68f) * root.lossyScale.x / maxDimension;
             bounds = renderers[0].bounds;
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
             model.transform.position += root.position - bounds.center;
@@ -3841,8 +3879,17 @@ namespace RepairTown
             if (parent != null) obj.transform.SetParent(parent);
             obj.transform.position = position; obj.transform.localScale = scale;
             ApplyMaterial(obj, color);
+            TuneShadow(obj, scale);
             Destroy(obj.GetComponent<Collider>());
             return obj;
+        }
+
+        // Flat ground marks and tiny details do not cast shadows; that keeps the phone's shadow pass light.
+        private static void TuneShadow(GameObject obj, Vector3 size)
+        {
+            if (size.y > 0.05f && Mathf.Max(size.x, Mathf.Max(size.y, size.z)) > 0.18f) return;
+            Renderer renderer = obj.GetComponent<Renderer>();
+            if (renderer != null) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         }
 
         private static GameObject SoftCube(string name, Vector3 position, Vector3 size, Color color, Transform parent = null)
@@ -3853,6 +3900,7 @@ namespace RepairTown
             obj.transform.position = position;
             obj.GetComponent<MeshFilter>().sharedMesh = StylizedGeometry.RoundedBox(size);
             obj.GetComponent<MeshRenderer>().sharedMaterial = MaterialFor(color);
+            TuneShadow(obj, size);
             return obj;
         }
 
@@ -3864,6 +3912,7 @@ namespace RepairTown
             if (parent != null) obj.transform.SetParent(parent);
             obj.transform.position = position; obj.transform.localScale = scale;
             ApplyMaterial(obj, color);
+            TuneShadow(obj, scale);
             Destroy(obj.GetComponent<Collider>());
             return obj;
         }
@@ -3886,6 +3935,7 @@ namespace RepairTown
             if (parent != null) obj.transform.SetParent(parent);
             obj.transform.position = position; obj.transform.localScale = scale;
             ApplyMaterial(obj, color);
+            TuneShadow(obj, new Vector3(scale.x, scale.y * 2f, scale.z));
             Destroy(obj.GetComponent<Collider>());
             return obj;
         }

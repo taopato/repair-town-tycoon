@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RepairTown
@@ -26,14 +27,32 @@ namespace RepairTown
             public CustomerPhase phase;
             public float queuedSeconds;
             public bool waitEmoteShown;
+            public Vector3 baseScale = Vector3.one;
+            private readonly Queue<Vector3> route = new Queue<Vector3>();
             private bool paid;
             private float age;
+
+            // Walks the points in order; arrival logic runs only after the last one.
+            public void SetRoute(params Vector3[] points)
+            {
+                route.Clear();
+                for (int i = 1; i < points.Length; i++) route.Enqueue(points[i]);
+                target = points[0];
+            }
+
+            public void PlaceAt(Vector3 point)
+            {
+                route.Clear();
+                target = point;
+                body.transform.position = point;
+                body.transform.localScale = baseScale;
+            }
 
             public void AssignToStation(StationController assigned)
             {
                 station = assigned;
                 phase = CustomerPhase.ToStation;
-                target = assigned.position + new Vector3(0f, 0.12f, -1.1f);
+                RouteToStation(this, assigned.position + new Vector3(0f, 0.12f, -1.1f));
             }
 
             public bool TryMarkPaid()
@@ -51,7 +70,7 @@ namespace RepairTown
                 carriedItem.localScale = Vector3.one;
                 itemStatus.sharedMaterial = MaterialFor(new Color(0.30f, 0.87f, 0.54f));
                 phase = CustomerPhase.Leaving;
-                target = ShopEntrance(shop.index);
+                RouteOut(this);
             }
 
             // True means the customer has reached the exit and can be removed.
@@ -64,6 +83,17 @@ namespace RepairTown
                 Vector3 direction = target - body.transform.position;
                 direction.y = 0f;
                 float distance = direction.magnitude;
+                if (distance <= 0.04f && route.Count > 0)
+                {
+                    target = route.Dequeue();
+                    direction = target - body.transform.position;
+                    direction.y = 0f;
+                    distance = direction.magnitude;
+                }
+                // Grow in on arrival and shrink away at the end of the pavement instead of popping.
+                float scale = Mathf.SmoothStep(0.15f, 1f, age / 0.35f);
+                if (phase == CustomerPhase.Leaving && route.Count == 0) scale = Mathf.Min(scale, Mathf.Clamp(distance / 1.4f, 0.05f, 1f));
+                body.transform.localScale = baseScale * scale;
                 if (distance > 0.04f)
                 {
                     SetAnimation(animator, "Walk");

@@ -1,0 +1,159 @@
+using UnityEngine;
+
+namespace RepairTown
+{
+    // Town layout: two rows of workshops (front street and back lane), all facing south (-z),
+    // and the walking routes that keep customers on pavements and through doors.
+    public sealed partial class RepairTownGame
+    {
+        public const float RowSpacing = 14f;
+        // Customers walk this far in front of a shop centre (on its pavement).
+        private const float WalkwayOffset = -6.3f;
+        // Just inside the open shop front.
+        private const float DoorOffset = -2.3f;
+        // Aisle between the front counter and the customer side of the benches.
+        private const float AisleOffset = -0.4f;
+
+        // Row A (street): appliances, phones, electronics resale. Row B (back lane): computers, bicycles, furnishings resale.
+        private static Vector3 ShopCenter(int index)
+        {
+            return new Vector3(index % 2 == 0 ? -5.5f : 5.5f, 0f, index < 2 ? 1.4f : 1.4f + RowSpacing);
+        }
+
+        private static Vector3 ResaleCenter(int index)
+        {
+            return new Vector3(16.5f, 0f, index == 0 ? 1.4f : 1.4f + RowSpacing);
+        }
+
+        private static float WalkwayZ(Vector3 center) { return center.z + WalkwayOffset; }
+
+        private static Vector3 DoorPoint(ShopRuntime shop) { return shop.center + new Vector3(0f, 0.12f, DoorOffset); }
+
+        // Customers appear at one end of the shop's pavement and leave towards the other end.
+        private static Vector3 ShopEntrance(ShopRuntime shop)
+        {
+            return new Vector3(shop.center.x + (shop.index % 2 == 0 ? -10f : 10f), 0.12f, WalkwayZ(shop.center));
+        }
+
+        private static Vector3 ShopExit(ShopRuntime shop)
+        {
+            return new Vector3(shop.center.x + (shop.index % 2 == 0 ? 10f : -10f), 0.12f, WalkwayZ(shop.center));
+        }
+
+        private static Vector3 OnWalkway(ShopRuntime shop, float x) { return new Vector3(x, 0.12f, WalkwayZ(shop.center)); }
+
+        // True while the customer is still on (or next to) the pavement, so routes first walk along it.
+        private static bool NearWalkway(ShopRuntime shop, Vector3 position) { return position.z < WalkwayZ(shop.center) + 1f; }
+
+        private static void RouteToQueue(CustomerAgent customer, Vector3 slot)
+        {
+            if (NearWalkway(customer.shop, customer.body.transform.position))
+                customer.SetRoute(OnWalkway(customer.shop, slot.x), slot);
+            else customer.SetRoute(slot);
+        }
+
+        private static void RouteToStation(CustomerAgent customer, Vector3 spot)
+        {
+            Vector3 door = DoorPoint(customer.shop);
+            if (NearWalkway(customer.shop, customer.body.transform.position))
+                customer.SetRoute(OnWalkway(customer.shop, door.x), door, spot);
+            else customer.SetRoute(door, spot);
+        }
+
+        private static void RouteOut(CustomerAgent customer)
+        {
+            Vector3 door = DoorPoint(customer.shop);
+            customer.SetRoute(door, OnWalkway(customer.shop, door.x), ShopExit(customer.shop));
+        }
+
+        // Second-row pavement, verge and lamps; the park now sits behind the second row.
+        private void BuildBackLane(Transform ground)
+        {
+            float laneZ = 1.4f + RowSpacing - 6.1f;
+            Cube("Back lane", new Vector3(5.5f, 0.02f, laneZ), new Vector3(46f, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f), ground);
+            for (int i = -11; i <= 19; i++)
+                Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, laneZ), new Vector3(0.025f, 0.008f, 3.2f), new Color(0.76f, 0.67f, 0.54f), ground);
+            Cube("Lane verge", new Vector3(5.5f, 0.025f, 7.0f), new Vector3(46f, 0.025f, 1.6f), new Color(0.68f, 0.76f, 0.55f), ground);
+            for (int i = 0; i <= 2; i++)
+            {
+                Vector3 lamp = new Vector3(-11f + i * 11f, 0f, laneZ - 1.75f);
+                Cylinder("Streetlamp post", lamp + new Vector3(0, 1.25f, 0), new Vector3(0.08f, 1.25f, 0.08f), Navy);
+                Sphere("Streetlamp globe", lamp + new Vector3(0, 2.55f, 0), new Vector3(0.48f, 0.48f, 0.48f), new Color(1f, 0.91f, 0.62f));
+            }
+        }
+
+        // Nearest workshop or resale store to the camera focus; resale stores come after the four workshops.
+        private int NearestPlaceToCamera()
+        {
+            Vector2 focus = new Vector2(cameraController.TargetX, cameraController.TargetZ - CameraController.ShopFocusOffset);
+            int best = 0;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < shops.Length + resaleBuildings.Length; i++)
+            {
+                Vector3 c = i < shops.Length ? shops[i].center : ResaleCenter(i - shops.Length);
+                float distance = (new Vector2(c.x, c.z) - focus).sqrMagnitude;
+                if (distance < bestDistance) { bestDistance = distance; best = i; }
+            }
+            return best;
+        }
+
+        // --route-test: walks one customer per shop through a full visit and fails if the path
+        // enters a side wall or the front counter, or crosses the shop front outside the doorway.
+        private void RunRouteTest()
+        {
+            try
+            {
+                bool passed = true;
+                string detail = "";
+                foreach (ShopRuntime shop in shops)
+                {
+                    shop.state.unlocked = true;
+                    shop.building.SetActive(true);
+                    shop.lockedCover.SetActive(false);
+                    Spawn(shop);
+                    CustomerAgent customer = customers[customers.Count - 1];
+                    StationController bench = shop.stations[shop.state.stations - 1];
+                    Vector3 c = shop.center;
+                    float frontZ = c.z - 2.6f;
+                    Vector3 previous = customer.body.transform.position;
+                    bool done = false;
+                    for (int step = 0; step < 6000 && !done; step++)
+                    {
+                        if (customer.phase == CustomerPhase.Queued && bench.customer == null)
+                        {
+                            shop.queue.Dequeue();
+                            bench.TryAssign(customer);
+                        }
+                        if (customer.phase == CustomerPhase.Repairing)
+                        {
+                            bench.FinishRepair(customer);
+                            customer.CompleteRepair();
+                        }
+                        done = customer.Tick(0.05f, save);
+                        Vector3 p = customer.body.transform.position;
+                        float dx = Mathf.Abs(p.x - c.x);
+                        bool inSideWall = dx > 4.25f && dx < 4.65f && p.z > c.z - 1.25f && p.z < c.z + 4.45f;
+                        bool inCounter = p.x > c.x - 4.14f && p.x < c.x - 3.26f && p.z > c.z - 1.74f && p.z < c.z - 0.46f;
+                        bool crossedFront = (previous.z - frontZ) * (p.z - frontZ) < 0f && Mathf.Abs(p.x - c.x) > 1.5f;
+                        if (inSideWall || inCounter || crossedFront)
+                        {
+                            passed = false;
+                            detail += " shop" + shop.index + (inSideWall ? ":wall" : inCounter ? ":counter" : ":front") + "@" + p.x.ToString("0.0") + "," + p.z.ToString("0.0");
+                            break;
+                        }
+                        previous = p;
+                    }
+                    if (!done) { passed = false; detail += " shop" + shop.index + ":unfinished(" + customer.phase + ")"; }
+                }
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity route test:" + (detail.Length == 0 ? " all shops walk through the door" : detail));
+                Application.Quit(passed ? 0 : 1);
+            }
+            catch (System.Exception error) { Debug.LogError("FAIL Unity route test: " + error); Application.Quit(1); }
+        }
+
+        private bool CameraFocusedOn(Vector3 center)
+        {
+            return Mathf.Approximately(cameraController.TargetX, center.x) && Mathf.Approximately(cameraController.TargetZ, center.z + CameraController.ShopFocusOffset);
+        }
+    }
+}

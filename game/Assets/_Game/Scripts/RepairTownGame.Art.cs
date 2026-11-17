@@ -156,17 +156,17 @@ namespace RepairTown
             Transform root = new GameObject("Neighbourhood dressing").transform;
             for (int k = -4; k <= 16; k++)
             {
-                Vector3 p = new Vector3(-13.75f + 5.5f * k, 0f, 12.2f);
+                Vector3 p = new Vector3(-13.75f + 5.5f * k, 0f, 24.0f);
                 PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Back park tree", p, new Vector3(2.3f, 3.0f, 2.3f), k * 37f, root, true, 0.02f);
             }
             for (int k = -10; k <= 41; k++)
             {
-                Vector3 p = new Vector3(-14f + 2.2f * k, 0f, 10.6f);
+                Vector3 p = new Vector3(-14f + 2.2f * k, 0f, 21.4f);
                 PlaceSizedModel(Bushes[Variant(p, Bushes.Length)], "Park shrub", p, new Vector3(1.1f, 0.8f, 0.9f), k * 53f, root, true, 0.02f);
             }
             for (int k = -4; k <= 15; k++)
             {
-                Vector3 p = new Vector3(-11f + 5.5f * k, 0f, 19.5f);
+                Vector3 p = new Vector3(-11f + 5.5f * k, 0f, 30.5f);
                 PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Deep park tree", p, new Vector3(2.6f, 3.4f, 2.6f), k * 29f, root, true, 0.02f);
             }
             for (int k = 0; k <= 17; k++)
@@ -177,7 +177,7 @@ namespace RepairTown
             float[] rockX = { -8f, 6f, 19f, 31f, 45f };
             foreach (float x in rockX)
             {
-                Vector3 p = new Vector3(x, 0f, 11.6f);
+                Vector3 p = new Vector3(x, 0f, 22.3f);
                 PlaceSizedModel(Rocks[Variant(p, Rocks.Length)], "Park rock", p, new Vector3(0.6f, 0.4f, 0.6f), x * 9f, root, true, 0.02f);
             }
             for (int k = -7; k <= 56; k++)

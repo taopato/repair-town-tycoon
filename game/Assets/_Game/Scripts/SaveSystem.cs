@@ -51,6 +51,13 @@ namespace RepairTown
         public long adDiamondDayUtcTicks;
         public int adDiamondsToday;
         public List<string> grantedOrders = new List<string>();
+        public string companyName = "";
+        public int logoColor;
+        public int logoIcon;
+        public List<string> workerNames = new List<string>();
+        public long miniGameDayUtcTicks;
+        public int miniGameFreeUsed;
+        public int miniGameAdUsed;
     }
 
     public static class SaveSystem
@@ -97,6 +104,8 @@ namespace RepairTown
                 if (loaded.dailyMissions == null) loaded.dailyMissions = new DailyMissionSave();
                 loaded.dailyMissions.claimedMask &= 7;
                 if (loaded.grantedOrders == null) loaded.grantedOrders = new List<string>();
+                if (loaded.workerNames == null) loaded.workerNames = new List<string>();
+                if (loaded.companyName == null) loaded.companyName = "";
                 loaded.adDiamondsToday = Mathf.Clamp(loaded.adDiamondsToday, 0, MonetizationRules.DiamondAdsPerDay);
                 loaded.version = 13;
                 return loaded;

@@ -241,7 +241,8 @@ namespace RepairTown
 
         private bool MonetizationPanelOpen()
         {
-            return (storePanel != null && storePanel.activeSelf) || (offlinePanel != null && offlinePanel.activeSelf);
+            return (storePanel != null && storePanel.activeSelf) || (offlinePanel != null && offlinePanel.activeSelf)
+                || (companyPanel != null && companyPanel.activeSelf) || (miniGamePanel != null && miniGamePanel.activeSelf);
         }
 
         private void RefreshMonetizationUi()
@@ -295,7 +296,7 @@ namespace RepairTown
                 if (i != next) line = T("unlockEarlier");
                 else if (shops[i - 1].state.stations < 2) line = T("needStation");
                 else { line = T("lotOpen") + "  " + shop.unlockCost.ToString("N0") + " " + T("coins"); ready = save.coins >= shop.unlockCost; }
-                labels["lotBubble" + i].text = T(shop.titleKey) + "\n" + line;
+                labels["lotBubble" + i].text = ShopDisplayName(i) + "\n" + line;
                 lotBubbles[i].GetComponent<Image>().color = ready ? Teal : new Color(0.25f, 0.33f, 0.40f, 0.92f);
             }
         }
@@ -377,7 +378,7 @@ namespace RepairTown
                 bool bubbles = true;
                 if (!save.phones.unlocked)
                 {
-                    cameraController.FocusOn(11f);
+                    cameraController.FocusOn(shops[1].center);
                     cameraController.Snap();
                     RefreshAll();
                     PositionLotBubbles();

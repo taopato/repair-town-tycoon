@@ -47,10 +47,13 @@ namespace RepairTown
                    DemandPerMasteryLevel * Math.Min(shop.masteryLevel, DemandMasteryCap);
         }
 
+        // Each extra crew member beyond the benches (they visibly work beside a busy bench).
+        public const float HelperSpeedBonus = 0.25f;
+
         public static float RepairSpeedFactor(ShopSave shop, int workerSkill)
         {
             int helpers = Math.Max(0, shop.workers - shop.stations);
-            return 1f + shop.speedLevel * 0.2f + workerSkill * 0.12f + helpers * 0.08f;
+            return 1f + shop.speedLevel * 0.2f + workerSkill * 0.12f + helpers * HelperSpeedBonus;
         }
 
         public static long MasteryRewardBonus(int shopIndex, int masteryLevel)

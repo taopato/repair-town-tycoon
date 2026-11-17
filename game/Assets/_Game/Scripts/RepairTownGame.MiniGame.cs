@@ -1,0 +1,163 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RepairTown
+{
+    // "Quick Fix": three taps against a sweeping marker; the reward is a time skip in coins.
+    public sealed partial class RepairTownGame
+    {
+        private const float MiniBarWidth = 600f;
+        private GameObject miniGamePanel;
+        private RectTransform miniZone;
+        private RectTransform miniMarker;
+        private readonly Image[] miniDots = new Image[MiniGameRules.Rounds];
+        private bool miniRunning;
+        private int miniRound;
+        private int miniHits;
+        private float miniTime;
+        private float miniZoneStart;
+        private float miniMarkerValue;
+        private string miniResult = "";
+
+        private void BuildMiniGamePanel()
+        {
+            miniGamePanel = ModalCard("Quick fix", new Vector2(760f, 800f), out Transform card);
+            AddModalHeader(card, new Vector2(0f, 330f), new Vector2(720f, 100f));
+            ModalLabel("miniTitle", new Vector2(0f, 330f), new Vector2(640f, 65f), 37, Color.white, card);
+            ModalLabel("miniHint", new Vector2(0f, 240f), new Vector2(680f, 70f), 23, Road, card);
+            RectTransform bar = UiBlock(card, "Quick fix bar", new Vector2(0.5f, 0.5f), new Vector2(0f, 130f), new Vector2(MiniBarWidth, 60f), Navy);
+            miniZone = UiBlock(bar, "Green zone", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(100f, 52f), new Color(0.30f, 0.80f, 0.52f));
+            miniZone.pivot = new Vector2(0f, 0.5f);
+            miniMarker = UiBlock(bar, "Marker", new Vector2(0f, 0.5f), Vector2.zero, new Vector2(14f, 86f), Color.white);
+            for (int i = 0; i < miniDots.Length; i++)
+            {
+                RectTransform dot = UiBlock(card, "Round dot", new Vector2(0.5f, 0.5f), new Vector2(-60f + i * 60f, 50f), new Vector2(38f, 38f), new Color(0.80f, 0.78f, 0.70f));
+                miniDots[i] = dot.GetComponent<Image>();
+                miniDots[i].sprite = MobileIconFactory.Circle();
+            }
+            MakeButton("miniTap", "", new Vector2(0f, -70f), new Vector2(480f, 110f), MiniTap, false, Gold, false, card);
+            ModalLabel("miniResult", new Vector2(0f, -170f), new Vector2(680f, 60f), 27, Navy, card);
+            MakeButton("miniPlay", "", new Vector2(0f, -250f), new Vector2(560f, 72f), StartMiniGame, false, Teal, false, card);
+            MakeButton("miniClose", "", new Vector2(0f, -340f), new Vector2(560f, 64f), () => { miniRunning = false; miniGamePanel.SetActive(false); }, false, Coral, false, card);
+        }
+
+        private static RectTransform UiBlock(Transform parent, string name, Vector2 anchor, Vector2 position, Vector2 size, Color color)
+        {
+            GameObject block = new GameObject(name, typeof(RectTransform), typeof(Image));
+            block.transform.SetParent(parent, false);
+            RectTransform rect = block.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = anchor;
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = size;
+            Image image = block.GetComponent<Image>();
+            image.sprite = RoundedUiSprite();
+            image.type = Image.Type.Sliced;
+            image.color = color;
+            image.raycastTarget = false;
+            return rect;
+        }
+
+        private void OpenMiniGame()
+        {
+            if (rewardsPanel != null) rewardsPanel.SetActive(false);
+            miniRunning = false;
+            miniResult = "";
+            miniGamePanel.SetActive(true);
+            RefreshAll();
+        }
+
+        private void StartMiniGame()
+        {
+            if (miniRunning) return;
+            DateTime now = DateTime.UtcNow;
+            if (MiniGameRules.UsePlay(save, now, false)) { BeginMiniRun(); return; }
+            if (MiniGameRules.AdPlaysLeft(save, now) <= 0) { Notice(T("miniNoPlays")); return; }
+            AdService.ShowRewarded(earned =>
+            {
+                if (!earned) { Notice(T("adNoReward")); return; }
+                if (MiniGameRules.UsePlay(save, DateTime.UtcNow, true)) BeginMiniRun();
+            });
+        }
+
+        private void BeginMiniRun()
+        {
+            miniRunning = true;
+            miniRound = 0;
+            miniHits = 0;
+            miniTime = 0f;
+            miniResult = "";
+            foreach (Image dot in miniDots) dot.color = new Color(0.80f, 0.78f, 0.70f);
+            NewMiniZone();
+            MarkSaveDirty();
+            RefreshAll();
+        }
+
+        private void NewMiniZone()
+        {
+            float width = MiniGameRules.ZoneWidth(miniRound);
+            miniZoneStart = UnityEngine.Random.Range(0.08f, 0.92f - width);
+            miniZone.anchoredPosition = new Vector2(miniZoneStart * MiniBarWidth, 0f);
+            miniZone.sizeDelta = new Vector2(width * MiniBarWidth, 52f);
+            miniTime = UnityEngine.Random.value;
+        }
+
+        private void MiniTap()
+        {
+            if (!miniRunning) return;
+            bool hit = MiniGameRules.Hit(miniMarkerValue, miniZoneStart, miniRound);
+            if (hit) { miniHits++; PlaySound(rewardSound); }
+            miniDots[miniRound].color = hit ? new Color(0.30f, 0.80f, 0.52f) : new Color(0.93f, 0.44f, 0.33f);
+            miniRound++;
+            if (miniRound >= MiniGameRules.Rounds) FinishMiniRun();
+            else NewMiniZone();
+        }
+
+        private void FinishMiniRun()
+        {
+            miniRunning = false;
+            long coins = Math.Max(25, TimeSkipCoins(MiniGameRules.RewardSeconds(miniHits)));
+            int diamonds = MiniGameRules.RewardDiamonds(miniHits);
+            PlayerProfileStats.CreditCoins(save, coins);
+            save.diamonds += diamonds;
+            PlaySound(purchaseSound);
+            miniResult = miniHits + "/" + MiniGameRules.Rounds + "  •  +" + coins.ToString("N0") + " " + T("coins") + (diamonds > 0 ? "  +" + diamonds + " " + T("diamonds") : "");
+            Save();
+            RefreshAll();
+        }
+
+        // Coins the shops would earn live in this many seconds (offline income without its efficiency cut).
+        private long TimeSkipCoins(double seconds)
+        {
+            EnsureOfflineTuning();
+            long offline = EconomyRules.OfflineReward(new[] { save.appliances, save.phones, save.computers, save.bicycles }, offlineTuning, seconds);
+            return (long)(offline / EconomyRules.OfflineEfficiency);
+        }
+
+        private void TickMiniGame(float dt)
+        {
+            if (!miniRunning || miniGamePanel == null || !miniGamePanel.activeSelf) return;
+            miniTime += dt * MiniGameRules.Speed(miniRound);
+            miniMarkerValue = Mathf.PingPong(miniTime, 1f);
+            miniMarker.anchoredPosition = new Vector2(miniMarkerValue * MiniBarWidth, 0f);
+        }
+
+        private void RefreshMiniGameUi()
+        {
+            if (miniGamePanel == null) return;
+            DateTime now = DateTime.UtcNow;
+            int free = MiniGameRules.FreePlaysLeft(save, now);
+            int ads = MiniGameRules.AdPlaysLeft(save, now);
+            labels["miniGameLink"].text = T("miniGameRow") + "  (" + free + "/" + MiniGameRules.FreePlaysPerDay + ")";
+            labels["miniTitle"].text = T("miniTitle");
+            labels["miniHint"].text = T("miniHint");
+            labels["miniTap"].text = T("miniTap");
+            buttons["miniTap"].interactable = miniRunning;
+            labels["miniResult"].text = miniResult;
+            labels["miniPlay"].text = free > 0 ? T("miniPlayFree") + "  (" + free + ")" : ads > 0 ? T("miniPlayAd") : T("miniNoPlays");
+            buttons["miniPlay"].interactable = !miniRunning && (free > 0 || (ads > 0 && AdService.RewardedReady));
+            labels["miniClose"].text = T("continue");
+        }
+    }
+}
