@@ -4,19 +4,40 @@ using UnityEngine.EventSystems;
 
 namespace RepairTown
 {
-    // Owns camera gestures and framing; the game resolves taps against its world objects.
+    // Tycoon-style isometric camera: fixed angle, drag to pan in any direction, pinch or wheel to zoom.
     public sealed class CameraController
     {
+        public const float Pitch = 52f;
+        public const float Yaw = 45f;
+        // Ground z of a workshop's floor centre; SelectShop frames this point.
+        public const float ShopFocusZ = 2.3f;
+        private const float Distance = 24f;
+        private const float MinTargetX = -2f;
+        private const float MaxTargetX = 58f;
+        private const float MinTargetZ = -6f;
+        private const float MaxTargetZ = 9f;
+        private const float TapSlop = 25f;
+        private const float MaxGlideSpeed = 40f;
+
         private readonly Camera camera;
         private readonly Action<Vector2> onWorldTap;
-        private bool mouseDragging;
-        private bool touchDragging;
-        private int draggedFingerId = -1;
-        private float lastMouseX;
-        private Vector2 touchStartPosition;
-        private Vector2 mouseStartPosition;
+        private int pointerId = NoPointer;
+        private const int NoPointer = -1;
+        private const int MousePointer = -2;
+        private Vector2 pressPosition;
+        private Vector2 lastPosition;
+        private bool dragging;
+        private bool tapAllowed;
+        private Vector2 glide;
+        private float targetSize;
+        private float minSize;
+        private float maxSize;
+        private bool portraitLimits;
 
+        // TargetX keeps the old meaning (shop index * 11) so the shop centre is TargetX - 5.5.
         public float TargetX { get; set; }
+        public float TargetZ { get; set; } = ShopFocusZ;
+        public bool UserPanning { get { return dragging || glide.sqrMagnitude > 0.04f; } }
 
         public CameraController(Camera camera, Action<Vector2> onWorldTap)
         {
@@ -24,74 +45,174 @@ namespace RepairTown
             this.onWorldTap = onWorldTap;
         }
 
+        public void Configure(bool portrait)
+        {
+            camera.orthographic = true;
+            camera.nearClipPlane = 0.3f;
+            camera.farClipPlane = 80f;
+            camera.transform.rotation = Quaternion.Euler(Pitch, Yaw, 0f);
+            SetLimits(portrait);
+            targetSize = portrait ? 12.5f : 9f;
+            camera.orthographicSize = targetSize;
+            Snap();
+        }
+
+        public void FocusOn(float targetX)
+        {
+            TargetX = Mathf.Clamp(targetX, MinTargetX, MaxTargetX);
+            TargetZ = ShopFocusZ;
+            glide = Vector2.zero;
+        }
+
+        public void Snap()
+        {
+            if (camera == null) return;
+            camera.orthographicSize = targetSize > 0f ? targetSize : camera.orthographicSize;
+            camera.transform.position = DesiredPosition();
+        }
+
         public void Tick(float dt, bool ignoreInput, bool portrait)
         {
             if (camera == null) return;
-            if (!ignoreInput && Input.touchCount >= 2)
+            if (portrait != portraitLimits) SetLimits(portrait);
+            if (!ignoreInput) ReadInput(dt);
+            if (!dragging && glide.sqrMagnitude > 0.0001f)
             {
-                Touch first = Input.GetTouch(0);
-                Touch second = Input.GetTouch(1);
-                float previous = Vector2.Distance(first.position - first.deltaPosition, second.position - second.deltaPosition);
-                float current = Vector2.Distance(first.position, second.position);
-                camera.orthographicSize = Mathf.Clamp(camera.orthographicSize - (current - previous) * 0.012f, 7.8f, 14f);
-                touchDragging = false;
-                draggedFingerId = -1;
+                MoveTarget(glide * dt);
+                glide = Vector2.Lerp(glide, Vector2.zero, Mathf.Min(1f, dt * 4.5f));
             }
-            else if (!ignoreInput && Input.touchCount > 0)
-            {
-                for (int i = 0; i < Input.touchCount; i++)
-                {
-                    Touch touch = Input.GetTouch(i);
-                    if (touch.phase == TouchPhase.Began && !touchDragging &&
-                        (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject(touch.fingerId)))
-                    {
-                        touchDragging = true;
-                        draggedFingerId = touch.fingerId;
-                        touchStartPosition = touch.position;
-                    }
-                    if (touch.fingerId != draggedFingerId) continue;
-                    if (touchDragging && touch.phase == TouchPhase.Moved) Pan(touch.deltaPosition.x);
-                    if (touch.phase == TouchPhase.Ended || touch.phase == TouchPhase.Canceled)
-                    {
-                        if (touch.phase == TouchPhase.Ended && Vector2.Distance(touch.position, touchStartPosition) < 25f)
-                            onWorldTap(touch.position);
-                        touchDragging = false;
-                        draggedFingerId = -1;
-                    }
-                }
-            }
-            else if (!ignoreInput)
-            {
-                if (Input.GetMouseButtonDown(0))
-                {
-                    mouseDragging = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
-                    lastMouseX = Input.mousePosition.x;
-                    mouseStartPosition = Input.mousePosition;
-                }
-                if (mouseDragging && Input.GetMouseButton(0))
-                {
-                    Pan(Input.mousePosition.x - lastMouseX);
-                    lastMouseX = Input.mousePosition.x;
-                }
-                if (Input.GetMouseButtonUp(0))
-                {
-                    if (mouseDragging && Vector2.Distance(Input.mousePosition, mouseStartPosition) < 25f)
-                        onWorldTap(Input.mousePosition);
-                    mouseDragging = false;
-                }
-                if (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject())
-                    camera.orthographicSize = Mathf.Clamp(camera.orthographicSize - Input.mouseScrollDelta.y * 0.65f, 7.8f, 14f);
-            }
-            Vector3 position = camera.transform.position;
-            position.x = Mathf.Lerp(position.x, TargetX - (portrait ? 9f : 16.5f), Mathf.Min(1f, dt * 4f));
-            camera.transform.position = position;
+            camera.orthographicSize = Mathf.Lerp(camera.orthographicSize, targetSize, Mathf.Min(1f, dt * 12f));
+            // A finger drag follows exactly; shop focus and glides ease in.
+            float follow = dragging ? 1f : Mathf.Min(1f, dt * 6f);
+            camera.transform.position = Vector3.Lerp(camera.transform.position, DesiredPosition(), follow);
         }
 
+        // Moves the view as if the finger slid right by deltaPixels.
         public void Pan(float deltaPixels)
         {
-            if (Screen.width <= 0) return;
-            float worldWidth = 2f * camera.orthographicSize * camera.aspect;
-            TargetX = Mathf.Clamp(TargetX - deltaPixels * worldWidth / Screen.width, -2f, 58f);
+            MoveTarget(-ScreenToGround(new Vector2(deltaPixels, 0f)));
+        }
+
+        private void SetLimits(bool portrait)
+        {
+            portraitLimits = portrait;
+            minSize = portrait ? 7f : 5.5f;
+            maxSize = portrait ? 17f : 13f;
+            targetSize = Mathf.Clamp(targetSize <= 0f ? (portrait ? 12.5f : 9f) : targetSize, minSize, maxSize);
+        }
+
+        private Vector3 DesiredPosition()
+        {
+            Vector3 forward = camera.transform.forward;
+            Vector3 ground = new Vector3(TargetX - 5.5f, 0f, TargetZ);
+            // In portrait the bottom bar is taller than the top HUD; lift the framed point a little.
+            Vector3 flatForward = new Vector3(forward.x, 0f, forward.z).normalized;
+            ground -= flatForward * (portraitLimits ? 1.6f : 0.4f);
+            return ground - forward * Distance;
+        }
+
+        private void ReadInput(float dt)
+        {
+            if (Input.touchCount >= 2) { Pinch(Input.GetTouch(0), Input.GetTouch(1)); return; }
+            if (Input.touchCount == 1) { HandleTouch(Input.GetTouch(0), dt); return; }
+            if (pointerId >= 0) { pointerId = NoPointer; dragging = false; }
+            HandleMouse(dt);
+        }
+
+        private void HandleTouch(Touch touch, float dt)
+        {
+            if (touch.phase == TouchPhase.Began)
+            {
+                if (OverUi(touch.fingerId)) { pointerId = NoPointer; return; }
+                Begin(touch.fingerId, touch.position, true);
+                return;
+            }
+            if (touch.fingerId != pointerId) return;
+            if (touch.phase == TouchPhase.Moved || touch.phase == TouchPhase.Stationary) Move(touch.position, dt);
+            else End(touch.position, touch.phase == TouchPhase.Ended);
+        }
+
+        private void Pinch(Touch a, Touch b)
+        {
+            // When one finger lifts, the other keeps panning but can no longer tap.
+            if (a.phase == TouchPhase.Ended || a.phase == TouchPhase.Canceled) { Begin(b.fingerId, b.position, false); return; }
+            if (b.phase == TouchPhase.Ended || b.phase == TouchPhase.Canceled) { Begin(a.fingerId, a.position, false); return; }
+            pointerId = NoPointer;
+            dragging = false;
+            tapAllowed = false;
+            glide = Vector2.zero;
+            if (OverUi(a.fingerId) || OverUi(b.fingerId)) return;
+            float previous = Vector2.Distance(a.position - a.deltaPosition, b.position - b.deltaPosition);
+            float current = Vector2.Distance(a.position, b.position);
+            if (previous < 1f || current < 1f) return;
+            targetSize = Mathf.Clamp(targetSize * previous / current, minSize, maxSize);
+            camera.orthographicSize = targetSize;
+        }
+
+        private void HandleMouse(float dt)
+        {
+            bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+            if (Input.GetMouseButtonDown(0) && !overUi) Begin(MousePointer, Input.mousePosition, true);
+            if (pointerId == MousePointer && Input.GetMouseButton(0)) Move(Input.mousePosition, dt);
+            if (pointerId == MousePointer && Input.GetMouseButtonUp(0)) End(Input.mousePosition, true);
+            if (!overUi && Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f)
+                targetSize = Mathf.Clamp(targetSize * (1f - Input.mouseScrollDelta.y * 0.1f), minSize, maxSize);
+        }
+
+        private void Begin(int id, Vector2 position, bool canTap)
+        {
+            pointerId = id;
+            pressPosition = position;
+            lastPosition = position;
+            dragging = !canTap;
+            tapAllowed = canTap;
+            glide = Vector2.zero;
+        }
+
+        private void Move(Vector2 position, float dt)
+        {
+            if (!dragging && (position - pressPosition).magnitude > TapSlop)
+            {
+                dragging = true;
+                tapAllowed = false;
+                lastPosition = position;
+            }
+            if (!dragging) return;
+            Vector2 step = -ScreenToGround(position - lastPosition);
+            lastPosition = position;
+            MoveTarget(step);
+            if (dt > 0f) glide = Vector2.ClampMagnitude(Vector2.Lerp(glide, step / dt, 0.35f), MaxGlideSpeed);
+        }
+
+        private void End(Vector2 position, bool completed)
+        {
+            if (completed && tapAllowed && !dragging) onWorldTap(position);
+            pointerId = NoPointer;
+            dragging = false;
+            tapAllowed = false;
+        }
+
+        // Ground (x, z) distance that a screen movement of the given pixels covers.
+        private Vector2 ScreenToGround(Vector2 pixels)
+        {
+            float height = camera.pixelHeight > 0 ? camera.pixelHeight : Screen.height;
+            if (height <= 0f) return Vector2.zero;
+            float unitsPerPixel = 2f * camera.orthographicSize / height;
+            float yaw = Yaw * Mathf.Deg2Rad;
+            Vector2 right = new Vector2(Mathf.Cos(yaw), -Mathf.Sin(yaw));
+            Vector2 forward = new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw));
+            return (right * pixels.x + forward * (pixels.y / Mathf.Sin(Pitch * Mathf.Deg2Rad))) * unitsPerPixel;
+        }
+
+        private void MoveTarget(Vector2 ground)
+        {
+            TargetX = Mathf.Clamp(TargetX + ground.x, MinTargetX, MaxTargetX);
+            TargetZ = Mathf.Clamp(TargetZ + ground.y, MinTargetZ, MaxTargetZ);
+        }
+
+        private static bool OverUi(int fingerId)
+        {
+            return EventSystem.current != null && EventSystem.current.IsPointerOverGameObject(fingerId);
         }
     }
 }

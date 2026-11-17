@@ -150,19 +150,60 @@ namespace RepairTown
                     DisplayPhoneAt(shop.center + new Vector3(2.95f + i * 0.6f, 1.23f, -1.45f), i == 1, 1.2f, parent);
         }
 
+        // Standing board on a locked lot: shop name and unlock price, turned towards the camera.
+        private void BuildForSaleSign(ShopRuntime shop, Transform lot)
+        {
+            Transform sign = new GameObject("For sale sign").transform;
+            sign.SetParent(lot, false);
+            sign.position = shop.center + new Vector3(0f, 0f, -0.9f);
+            Vector3 p = sign.position;
+            for (int side = 0; side < 2; side++)
+                Cylinder("Sale sign post", p + new Vector3(side == 0 ? -1.45f : 1.45f, 1.1f, 0.05f), new Vector3(0.08f, 1.0f, 0.08f), Navy, sign);
+            SoftCube("Sale sign board", p + new Vector3(0f, 1.55f, 0f), new Vector3(3.6f, 1.3f, 0.12f), Cream, sign);
+            SoftCube("Sale sign stripe", p + new Vector3(0f, 2.1f, -0.01f), new Vector3(3.6f, 0.22f, 0.14f), shop.color, sign);
+            SignText(sign, p + new Vector3(0f, 1.72f, -0.08f), ShopSignText(shop.index), 0.075f, Navy);
+            SignText(sign, p + new Vector3(0f, 1.22f, -0.08f), shop.unlockCost.ToString("N0") + " " + T("coins"), 0.06f, new Color(0.80f, 0.33f, 0.24f));
+            sign.rotation = Quaternion.Euler(0f, CameraController.Yaw, 0f);
+        }
+
+        private void SignText(Transform parent, Vector3 position, string text, float characterSize, Color color)
+        {
+            GameObject label = new GameObject("Sale sign text", typeof(TextMesh));
+            label.transform.SetParent(parent, false);
+            label.transform.position = position;
+            TextMesh mesh = label.GetComponent<TextMesh>();
+            mesh.font = symbolFont;
+            mesh.text = text;
+            mesh.fontSize = 64;
+            mesh.characterSize = characterSize;
+            mesh.anchor = TextAnchor.MiddleCenter;
+            mesh.alignment = TextAlignment.Center;
+            mesh.color = color;
+        }
+
         // Fills the park behind the workshops and the verge in front of the street, and starts light traffic.
         private void BuildNeighbourhoodDressing()
         {
             Transform root = new GameObject("Neighbourhood dressing").transform;
-            for (int k = 0; k <= 12; k++)
+            for (int k = -4; k <= 16; k++)
             {
                 Vector3 p = new Vector3(-13.75f + 5.5f * k, 0f, 12.2f);
                 PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Back park tree", p, new Vector3(2.3f, 3.0f, 2.3f), k * 37f, root, true, 0.02f);
             }
-            for (int k = 0; k <= 31; k++)
+            for (int k = -10; k <= 41; k++)
             {
                 Vector3 p = new Vector3(-14f + 2.2f * k, 0f, 10.6f);
                 PlaceSizedModel(Bushes[Variant(p, Bushes.Length)], "Park shrub", p, new Vector3(1.1f, 0.8f, 0.9f), k * 53f, root, true, 0.02f);
+            }
+            for (int k = -4; k <= 15; k++)
+            {
+                Vector3 p = new Vector3(-11f + 5.5f * k, 0f, 19.5f);
+                PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Deep park tree", p, new Vector3(2.6f, 3.4f, 2.6f), k * 29f, root, true, 0.02f);
+            }
+            for (int k = 0; k <= 17; k++)
+            {
+                Vector3 p = new Vector3(-40f + 6.5f * k, 0f, -15.5f);
+                PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Street-side tree", p, new Vector3(2.2f, 2.8f, 2.2f), k * 47f, root, true, 0.02f);
             }
             float[] rockX = { -8f, 6f, 19f, 31f, 45f };
             foreach (float x in rockX)
@@ -170,7 +211,7 @@ namespace RepairTown
                 Vector3 p = new Vector3(x, 0f, 11.6f);
                 PlaceSizedModel(Rocks[Variant(p, Rocks.Length)], "Park rock", p, new Vector3(0.6f, 0.4f, 0.6f), x * 9f, root, true, 0.02f);
             }
-            for (int k = 0; k <= 45; k++)
+            for (int k = -7; k <= 56; k++)
             {
                 Vector3 p = new Vector3(-24f + 1.8f * k, 0f, -11.0f);
                 PlaceSizedModel(Bushes[Variant(p, Bushes.Length)], "Verge hedge", p, new Vector3(1.4f, 0.9f, 1.0f), k * 41f, root, true, 0.03f);

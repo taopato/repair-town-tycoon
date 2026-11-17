@@ -66,6 +66,7 @@ namespace RepairTown
         private InputField cityInput;
         private InputField nicknameInput;
         private Text noticeText;
+        private GameObject noticeToast;
         private Text objectiveText;
         private RectTransform objectiveProgressFill;
         private Image cityProgressImage;
@@ -268,9 +269,9 @@ namespace RepairTown
             }
             BuildWorld();
             if (!smokeMode && !renderMode) SeedOpeningQueue();
-            if (renderComputerMode) { selectedShop = 2; targetCameraX = 22f; gameCamera.transform.position += new Vector3(22f, 0f, 0f); }
-            if (renderEndgameMode) { selectedShop = 1; targetCameraX = 11f; gameCamera.transform.position += new Vector3(11f, 0f, 0f); }
-            if (renderResaleMode) { selectedResaleStore = 0; targetCameraX = 44f; gameCamera.transform.position += new Vector3(44f, 0f, 0f); }
+            if (renderComputerMode) { selectedShop = 2; cameraController.FocusOn(22f); cameraController.Snap(); }
+            if (renderEndgameMode) { selectedShop = 1; cameraController.FocusOn(11f); cameraController.Snap(); }
+            if (renderResaleMode) { selectedResaleStore = 0; cameraController.FocusOn(44f); cameraController.Snap(); }
             BuildInterface();
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
             RefreshAll();
@@ -346,6 +347,17 @@ namespace RepairTown
             buttons["phone"].onClick.Invoke();
             bool bicyclePassed = save.bicycles.unlocked && save.coins == 0 && selectedShop == 3;
             cameraPassed &= Mathf.Approximately(targetCameraX, 33f);
+            // A drag must keep the ground point under the finger: it moves exactly as far as the finger.
+            cameraController.Snap();
+            Vector2 middle = new Vector2(gameCamera.pixelWidth * 0.5f, gameCamera.pixelHeight * 0.5f);
+            Ray middleRay = gameCamera.ScreenPointToRay(middle);
+            new Plane(Vector3.up, Vector3.zero).Raycast(middleRay, out float middleDistance);
+            Vector3 anchor = middleRay.GetPoint(middleDistance);
+            cameraController.Pan(60f);
+            cameraController.Snap();
+            Vector3 anchorOnScreen = gameCamera.WorldToScreenPoint(anchor);
+            cameraPassed &= Mathf.Abs(anchorOnScreen.x - middle.x - 60f) < 2f && Mathf.Abs(anchorOnScreen.y - middle.y) < 2f;
+            cameraController.FocusOn(33f);
             cameraController.Pan(100f);
             cameraPassed &= targetCameraX < 33f;
             cameraController.Pan(-100000f);
@@ -918,6 +930,7 @@ namespace RepairTown
             }
             UpdateCamera(dt);
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
+            if (noticeToast != null && noticeToast.activeSelf && Time.time > noticeUntil) noticeToast.SetActive(false);
             if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 45f)
             {
                 smokeChecked = true;
@@ -980,7 +993,7 @@ namespace RepairTown
         {
             selectedResaleStore = -1;
             selectedShop = index;
-            targetCameraX = index * 11f;
+            cameraController.FocusOn(index * 11f);
             if (upgradesPanel != null) upgradesPanel.SetActive(false);
             if (investmentPanel != null) investmentPanel.SetActive(false);
             if (workerPanel != null) workerPanel.SetActive(false);
@@ -991,7 +1004,7 @@ namespace RepairTown
         private void FocusResaleStore(int index)
         {
             selectedResaleStore = index;
-            targetCameraX = 44f + index * 11f;
+            cameraController.FocusOn(44f + index * 11f);
             RefreshAll();
         }
 
@@ -1019,7 +1032,7 @@ namespace RepairTown
                 if (!shop.state.unlocked)
                 {
                     int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4;
-                    if (shop.index == next && !UsePortraitLayout) upgradesPanel.SetActive(true);
+                    if (shop.index == next) { upgradesPanel.SetActive(true); RefreshAll(); }
                     else Notice(T("unlockEarlier"));
                     return;
                 }
@@ -1047,6 +1060,25 @@ namespace RepairTown
         private void UpdateCamera(float dt)
         {
             cameraController.Tick(dt, smokeMode, UsePortraitLayout);
+            if (cameraController.UserPanning) SelectShopUnderCamera();
+        }
+
+        // While the player pans, the bottom bar follows the workshop in the middle of the screen.
+        private void SelectShopUnderCamera()
+        {
+            int nearest = Mathf.Clamp(Mathf.RoundToInt(targetCameraX / 11f), 0, shops.Length + resaleBuildings.Length - 1);
+            if (nearest < shops.Length)
+            {
+                if (selectedShop == nearest && selectedResaleStore < 0) return;
+                selectedShop = nearest;
+                selectedResaleStore = -1;
+            }
+            else
+            {
+                if (selectedResaleStore == nearest - shops.Length) return;
+                selectedResaleStore = nearest - shops.Length;
+            }
+            RequestRefresh();
         }
         private void UpdateSafeArea()
         {
@@ -1192,11 +1224,7 @@ namespace RepairTown
                 GameObject cameraObject = new GameObject("Main Camera");
                 cameraObject.tag = "MainCamera";
                 gameCamera = cameraObject.AddComponent<Camera>();
-                gameCamera.orthographic = true;
-                gameCamera.orthographicSize = UsePortraitLayout ? 9.6f : 8.7f;
                 gameCamera.backgroundColor = new Color(0.73f, 0.85f, 0.85f);
-                cameraObject.transform.position = UsePortraitLayout ? new Vector3(-9f, 17f, -17f) : new Vector3(-16.5f, 22f, -19f);
-                cameraObject.transform.LookAt(new Vector3(-5.5f, 0f, UsePortraitLayout ? 0f : 1.7f));
             }
             else gameCamera = Camera.main;
             UniversalAdditionalCameraData cameraData = gameCamera.GetUniversalAdditionalCameraData();
@@ -1209,6 +1237,7 @@ namespace RepairTown
                 volume.sharedProfile = volumeProfile;
             }
             cameraController = new CameraController(gameCamera, OnWorldTap);
+            cameraController.Configure(UsePortraitLayout);
             if (FindAnyObjectByType<Light>() == null)
             {
                 GameObject lightObject = new GameObject("Sun");
@@ -1221,15 +1250,15 @@ namespace RepairTown
             }
             RenderSettings.ambientLight = new Color(0.68f, 0.73f, 0.78f);
             // Keep the portrait camera over terrain even at its minimum zoom.
-            Cube("Ground", new Vector3(16.5f, -0.22f, 0f), new Vector3(88, 0.4f, 116f), new Color(0.84f, 0.85f, 0.74f));
-            Cube("Foreground green", new Vector3(16.5f, 0.005f, -20f), new Vector3(88f, 0.03f, 21f), new Color(0.52f, 0.68f, 0.49f));
-            Cube("Roadside verge", new Vector3(16.5f, 0.025f, -10.25f), new Vector3(88f, 0.025f, 1.4f), new Color(0.68f, 0.76f, 0.55f));
-            Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 17f), new Vector3(88f, 0.03f, 16f), new Color(0.52f, 0.68f, 0.49f));
-            Cube("Park walking path", new Vector3(16.5f, 0.027f, 15.3f), new Vector3(88f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f));
-            Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(88, 0.07f, 3.3f), Road);
-            for (int i = -3; i <= 15; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream);
-            Cube("Walkway", new Vector3(16.5f, 0.02f, -4.7f), new Vector3(87, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f));
-            for (int i = -10; i < 53; i++)
+            Cube("Ground", new Vector3(16.5f, -0.22f, 0f), new Vector3(130f, 0.4f, 116f), new Color(0.84f, 0.85f, 0.74f));
+            Cube("Foreground green", new Vector3(16.5f, 0.005f, -20f), new Vector3(130f, 0.03f, 21f), new Color(0.52f, 0.68f, 0.49f));
+            Cube("Roadside verge", new Vector3(16.5f, 0.025f, -10.25f), new Vector3(130f, 0.025f, 1.4f), new Color(0.68f, 0.76f, 0.55f));
+            Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 17f), new Vector3(130f, 0.03f, 16f), new Color(0.52f, 0.68f, 0.49f));
+            Cube("Park walking path", new Vector3(16.5f, 0.027f, 15.3f), new Vector3(130f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f));
+            Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(130f, 0.07f, 3.3f), Road);
+            for (int i = -11; i <= 20; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream);
+            Cube("Walkway", new Vector3(16.5f, 0.02f, -4.7f), new Vector3(129f, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f));
+            for (int i = -34; i < 58; i++)
                 Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, -4.7f), new Vector3(0.025f, 0.008f, 3.2f), new Color(0.76f, 0.67f, 0.54f));
             for (int stripe = 0; stripe < 6; stripe++)
                 Cube("Workshop pedestrian crossing", new Vector3(-8.7f + stripe * 1.15f, 0.065f, -7.95f), new Vector3(0.58f, 0.012f, 2.8f), Cream);
@@ -1535,9 +1564,16 @@ namespace RepairTown
                 SoftCube("Counter front inset", c + new Vector3(-3.7f, 0.63f, -1.67f), new Vector3(0.51f, 0.72f, 0.035f), Color.Lerp(shop.color, Cream, 0.3f), shop.building.transform);
             }
             PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Service drawer unit", c + new Vector3(3.45f, 0.63f, 0.35f), new Vector3(1.05f, 0.85f, 0.75f), 0f, shop.building.transform);
-            PlaceSizedModel("KenneyFurniture/radio", "Radio awaiting repair", c + new Vector3(3.45f, 1.18f, 0.35f), new Vector3(0.55f, 0.35f, 0.35f), 15f, shop.building.transform);
-            PlaceSizedModel("KenneyFurniture/computerKeyboard", "Diagnostic keyboard", c + new Vector3(3.45f, 1.11f, -0.05f), new Vector3(0.48f, 0.08f, 0.20f), 0f, shop.building.transform);
-            PlaceSizedModel("KenneyFurniture/computerMouse", "Diagnostic mouse", c + new Vector3(3.82f, 1.11f, -0.02f), new Vector3(0.12f, 0.06f, 0.19f), 0f, shop.building.transform);
+            // The drawer top shows work that belongs to this shop, not an appliance-shop radio everywhere.
+            if (shop.index == 0)
+                PlaceSizedModel("KenneyFurniture/radio", "Radio awaiting repair", c + new Vector3(3.45f, 1.18f, 0.35f), new Vector3(0.55f, 0.35f, 0.35f), 15f, shop.building.transform);
+            else if (shop.index == 1)
+                DisplayPhoneAt(c + new Vector3(3.45f, 1.34f, 0.35f), false, 1.2f, shop.building.transform);
+            if (shop.index == 0 || shop.index == 2)
+            {
+                PlaceSizedModel("KenneyFurniture/computerKeyboard", "Diagnostic keyboard", c + new Vector3(3.45f, 1.11f, -0.05f), new Vector3(0.48f, 0.08f, 0.20f), 0f, shop.building.transform);
+                PlaceSizedModel("KenneyFurniture/computerMouse", "Diagnostic mouse", c + new Vector3(3.82f, 1.11f, -0.02f), new Vector3(0.12f, 0.06f, 0.19f), 0f, shop.building.transform);
+            }
             PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "Parts shelves", c + new Vector3(3.42f, 0.95f, 2.65f), new Vector3(1.55f, 1.45f, 0.7f), 0f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/books", "Repair manuals", c + new Vector3(3.42f, 1.44f, 2.58f), new Vector3(0.54f, 0.30f, 0.32f), 0f, shop.building.transform);
             if (shop.index == 0)
@@ -1545,7 +1581,8 @@ namespace RepairTown
                 PlaceSizedModel("KenneyFurniture/lampWall", "Left service wall lamp", c + new Vector3(-3.87f, 2.45f, 4.06f), new Vector3(0.42f, 0.57f, 0.30f), 0f, shop.building.transform);
                 PlaceSizedModel("KenneyFurniture/lampWall", "Right service wall lamp", c + new Vector3(3.87f, 2.45f, 4.06f), new Vector3(0.42f, 0.57f, 0.30f), 0f, shop.building.transform);
             }
-            PlaceSizedModel("KenneyFurniture/cardboardBoxClosed", "Stored repair parts", c + new Vector3(2.25f, 0.43f, 3.0f), new Vector3(0.7f, 0.53f, 0.6f), 15f, shop.building.transform);
+            if (shop.index == 0 || shop.index == 3)
+                PlaceSizedModel("KenneyFurniture/cardboardBoxClosed", "Stored repair parts", c + new Vector3(2.25f, 0.43f, 3.0f), new Vector3(0.7f, 0.53f, 0.6f), 15f, shop.building.transform);
             PlaceSizedModel("KenneyFurniture/trashcan", "Recycling bin", c + new Vector3(-3.65f, 0.49f, 2.75f), new Vector3(0.52f, 0.62f, 0.52f), 0f, shop.building.transform);
             for (int pot = 0; pot < 2; pot++)
             {
@@ -1580,6 +1617,7 @@ namespace RepairTown
                 Cube("Stacked building material", c + new Vector3(-1.9f, 0.49f + plank * 0.13f, 2.9f), new Vector3(1.72f, 0.12f, 0.85f), futureWall, lot);
             Cylinder("Paint tin", c + new Vector3(2.1f, 0.42f, 2.6f), new Vector3(0.38f, 0.3f, 0.38f), shop.color, lot);
             Cylinder("Paint tin lid", c + new Vector3(2.1f, 0.74f, 2.6f), new Vector3(0.4f, 0.025f, 0.4f), Cream, lot);
+            BuildForSaleSign(shop, lot);
             shop.lockedCover.SetActive(!shop.state.unlocked);
             shop.building.SetActive(shop.state.unlocked);
             for (int i = 0; i < shop.baseQueueLimit + MaxQueueLevel * 2; i++)
@@ -1963,7 +2001,6 @@ namespace RepairTown
                     else if (shop.index == 1) save.phoneJobs++;
                     else if (shop.index == 2) save.computerJobs++;
                     else save.bicycleJobs++;
-                    Notice("+" + reward + " " + T("coins"));
                     if (rewardPopups != null) rewardPopups.Show(station.position + new Vector3(0f, 2.1f, 0f), "+" + reward);
                     EmoteBubble.Show(customer.body, UnityEngine.Random.value < 0.3f ? "emote_heart" : "emote_faceHappy", 1.6f);
                     CheckMissions();
@@ -2481,6 +2518,7 @@ namespace RepairTown
                 progressImage.raycastTarget = false;
             }
             noticeText = Label("notice", "", new Vector2(-1030, -179), new Vector2(610, 68), 28, TextAnchor.MiddleCenter, Navy, true);
+            noticeToast = WrapNoticeInToast(noticeText);
             if (UsePortraitLayout) BuildMobileNavigation();
             BuildUpgradesPanel();
             BuildSettingsPanel();
@@ -2497,6 +2535,35 @@ namespace RepairTown
                 // World taps and the upgrade button are the primary actions; the tutorial stays in the settings help.
             }
             BuildBrandSplash();
+        }
+
+        // Dark rounded pill behind the notice text; shown only while a message is up.
+        private GameObject WrapNoticeInToast(Text text)
+        {
+            RectTransform source = text.rectTransform;
+            GameObject toast = new GameObject("Notice toast", typeof(RectTransform), typeof(Image));
+            RectTransform rect = toast.GetComponent<RectTransform>();
+            rect.SetParent(source.parent, false);
+            rect.anchorMin = source.anchorMin;
+            rect.anchorMax = source.anchorMax;
+            rect.pivot = source.pivot;
+            rect.anchoredPosition = source.anchoredPosition;
+            rect.sizeDelta = source.sizeDelta;
+            Image image = toast.GetComponent<Image>();
+            image.sprite = RoundedUiSprite();
+            image.type = Image.Type.Sliced;
+            image.color = new Color(0.10f, 0.18f, 0.25f, 0.92f);
+            image.raycastTarget = false;
+            source.SetParent(rect, false);
+            source.anchorMin = Vector2.zero;
+            source.anchorMax = Vector2.one;
+            source.pivot = new Vector2(0.5f, 0.5f);
+            source.offsetMin = new Vector2(20f, 4f);
+            source.offsetMax = new Vector2(-20f, -4f);
+            text.color = Color.white;
+            text.raycastTarget = false;
+            toast.SetActive(false);
+            return toast;
         }
 
         private Image CreateBrandImage(Transform parent, Vector2 position, Vector2 size)
@@ -2887,7 +2954,9 @@ namespace RepairTown
             SetUiRect(objectiveCard.GetComponent<RectTransform>(), new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -70), new Vector2(485, 46));
             SetUiRect(objectiveText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(53, -72), new Vector2(433, 42));
             objectiveText.alignment = TextAnchor.MiddleLeft;
-            SetUiRect(noticeText.rectTransform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(15, -125), new Vector2(580, 48));
+            SetUiRect(noticeToast.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -128f), new Vector2(600f, 54f));
+            noticeText.fontSize = 24;
+            noticeText.resizeTextMaxSize = 24;
             // Some Android system navigation bars overlay the Unity surface without
             // appearing in Screen.safeArea. Keep every bottom action above that bar.
             float bottomInset = Application.platform == RuntimePlatform.Android
@@ -3382,6 +3451,7 @@ namespace RepairTown
             if (noticeText == null) return;
             noticeText.text = message;
             noticeUntil = Time.time + 2.2f;
+            if (noticeToast != null) noticeToast.SetActive(true);
         }
 
         private string T(string key)
@@ -3399,7 +3469,7 @@ namespace RepairTown
                 case "constructionStarted": return tr ? "İnşaat başladı!" : "Construction started!";
                 case "constructionInProgress": return tr ? "İnşaat sürüyor" : "Building in progress";
                 case "stationBenefit": return tr ? "Ustasıyla gelir · daha çok müşteri çeker" : "Comes with its technician · draws more customers";
-                case "speedBenefit": return tr ? "Tamirler hızlanır · dükkân daha çok müşteri çeker" : "Faster repairs · the shop draws more customers";
+                case "speedBenefit": return tr ? "Tamir süresi kısalır · daha çok müşteri gelir" : "Shorter repair time · more customers";
                 case "queueBenefit": return tr ? "Daha fazla müşteri sırada bekler" : "More customers can wait in line";
                 case "newShopBenefit": return tr ? "Mahallene yeni bir atölye ekle" : "Open another workshop in your town";
                 case "mobileMap": return tr ? "Şehir" : "Town";
@@ -3510,6 +3580,7 @@ namespace RepairTown
                 case "queueFull": return tr ? "Kuyruk dolu, müşteri gitti" : "Queue full, customer left";
                 case "locked": return tr ? "Dükkan kilitli" : "Shop locked";
                 case "max": return "MAX";
+                case "allShopsOpen": return tr ? "Tüm atölyeler açık" : "All workshops are open";
                 case "addStation": return tr ? "İstasyon ekle" : "Add station";
                 case "speed": return tr ? "Hızı artır" : "Faster repairs";
                 case "select": return tr ? "Dükkanı seç" : "Select shop";

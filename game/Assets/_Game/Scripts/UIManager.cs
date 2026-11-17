@@ -186,11 +186,11 @@ namespace RepairTown
             long stationCost = shop.state.stations >= MaxStations ? MasteryCost(shop) : shop.stationCosts[shop.state.stations - 1];
             long speedCost = shop.state.speedLevel >= EconomyRules.MaxSpeedLevel ? 0 : EconomyRules.SpeedCost(shop.speedCosts, shop.state.speedLevel);
             labels["station"].text = shop.state.stations >= MaxStations ? T("mastery") + " " + (shop.state.masteryLevel + 1) + "  " + stationCost + " " + T("coins") : T("addStation") + "  " + stationCost + " " + T("coins") + "\n" + T("stationBenefit");
-            labels["speed"].text = shop.state.speedLevel >= EconomyRules.MaxSpeedLevel ? T("max") : T("speed") + " " + (shop.state.speedLevel + 1) + "/" + EconomyRules.MaxSpeedLevel + "  " + speedCost + " " + T("coins") + "\n" + T("speedBenefit");
+            labels["speed"].text = shop.state.speedLevel >= EconomyRules.MaxSpeedLevel ? T("speed") + "  " + T("max") : T("speed") + " " + (shop.state.speedLevel + 1) + "/" + EconomyRules.MaxSpeedLevel + "  " + speedCost + " " + T("coins") + "\n" + T("speedBenefit");
             int queueCost = shop.state.queueLevel >= MaxQueueLevel ? 0 : shop.queueCosts[shop.state.queueLevel];
-            labels["queue"].text = shop.state.queueLevel >= MaxQueueLevel ? T("max") : T("queueUpgrade") + "  " + queueCost + " " + T("coins") + "\n" + T("queueBenefit");
+            labels["queue"].text = shop.state.queueLevel >= MaxQueueLevel ? T("queueUpgrade") + "  " + T("max") : T("queueUpgrade") + "  " + queueCost + " " + T("coins") + "\n" + T("queueBenefit");
             int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : 3;
-            labels["phone"].text = save.bicycles.unlocked ? T("max") : (next == 1 ? T("unlockPhone") : next == 2 ? T("unlockComputer") : T("unlockBike")) + "  " + shops[next].unlockCost + " " + T("coins") + "\n" + T("newShopBenefit");
+            labels["phone"].text = save.bicycles.unlocked ? T("allShopsOpen") : (next == 1 ? T("unlockPhone") : next == 2 ? T("unlockComputer") : T("unlockBike")) + "  " + shops[next].unlockCost + " " + T("coins") + "\n" + T("newShopBenefit");
             buttons["station"].interactable = shop.state.unlocked && shop.state.masteryLevel < 1000000 && save.coins >= stationCost;
             buttons["speed"].interactable = shop.state.unlocked && shop.state.speedLevel < EconomyRules.MaxSpeedLevel && save.coins >= speedCost;
             buttons["queue"].interactable = shop.state.unlocked && shop.state.queueLevel < MaxQueueLevel && save.coins >= queueCost;

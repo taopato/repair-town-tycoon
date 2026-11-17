@@ -6,8 +6,8 @@ namespace RepairTown
     // Drives a few cars along the street and wraps them around, so the town never looks frozen.
     public sealed class TrafficLoop : MonoBehaviour
     {
-        private const float MinX = -26f;
-        private const float MaxX = 64f;
+        private const float MinX = -40f;
+        private const float MaxX = 78f;
         private readonly List<Transform> cars = new List<Transform>();
         private readonly List<float> speeds = new List<float>();
 
