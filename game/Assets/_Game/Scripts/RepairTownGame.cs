@@ -135,6 +135,14 @@ namespace RepairTown
         private float smokeStartedAt;
         private float nextMobileDiagnostic;
         private float resaleClock;
+        private bool saveDirty;
+        private float nextAutoSave;
+        private bool uiRefreshPending;
+        private float nextUiRefresh;
+        private readonly Stack<CustomerBody> customerBodyPool = new Stack<CustomerBody>();
+        private readonly Dictionary<ItemKind, Stack<PooledItem>> itemPool = new Dictionary<ItemKind, Stack<PooledItem>>();
+        private readonly Dictionary<CustomerAgent, CustomerBody> customerBodies = new Dictionary<CustomerAgent, CustomerBody>();
+        private Transform poolRoot;
         private bool cityTestMode;
         private bool renderCelebrationMode;
         private bool renderRenovationMode;
@@ -174,6 +182,7 @@ namespace RepairTown
 
         private void Awake()
         {
+            if (Debug.isDebugBuild && Application.isMobilePlatform) gameObject.AddComponent<DebugFpsOverlay>();
             economyMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--economy-test") >= 0;
             phoneSmokeMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--phone-smoke-test") >= 0;
             computerSmokeMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--computer-smoke-test") >= 0;
@@ -864,7 +873,7 @@ namespace RepairTown
                     Notice(T("renovationComplete"));
                     Save();
                 }
-                RefreshAll();
+                RequestRefresh();
             }
             if (!smokeMode && !renderMode && Time.realtimeSinceStartup >= nextDailyCheck)
             {
@@ -903,7 +912,7 @@ namespace RepairTown
                 {
                     resaleClock -= 20f;
                     long income = ResaleIncome(save.city.electronics, 8) + ResaleIncome(save.city.furnishings, 12);
-                    if (income > 0) { PlayerProfileStats.CreditCoins(save, income); Save(); RefreshAll(); }
+                    if (income > 0) { PlayerProfileStats.CreditCoins(save, income); MarkSaveDirty(); RequestRefresh(); }
                 }
             }
             UpdateCamera(dt);
@@ -934,6 +943,35 @@ namespace RepairTown
                 Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", lost=" + shops[0].lostCustomers + ", queuesSafe=" + queuesSafe + ", assignedUnique=" + assignedUnique + ", applianceVariety=" + distinctAppliances + ", phones=" + phones + ", computers=" + laptops + ", repairFx=" + repairEffectFrames + ", successFx=" + successEffectFrames);
                 Application.Quit(passed ? 0 : 1);
             }
+        }
+
+        // Frequent gameplay events only mark state; disk and UI work is batched here.
+        private void LateUpdate()
+        {
+            if (saveDirty && Time.unscaledTime >= nextAutoSave)
+            {
+                nextAutoSave = Time.unscaledTime + 5f;
+                Save();
+            }
+            if (uiRefreshPending && Time.unscaledTime >= nextUiRefresh)
+            {
+                nextUiRefresh = Time.unscaledTime + 0.25f;
+                uiRefreshPending = false;
+                RefreshAll();
+            }
+        }
+
+        private void MarkSaveDirty() { saveDirty = true; }
+
+        private void RequestRefresh() { uiRefreshPending = true; }
+
+        // High-DPI phones render the 3D world near 1080p; the UI canvas stays at native resolution.
+        private static void ApplyMobileRenderScale()
+        {
+            if (Application.isEditor || !Application.isMobilePlatform) return;
+            if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)) return;
+            int longSide = Mathf.Max(Screen.width, Screen.height);
+            urp.renderScale = longSide > 1920 ? Mathf.Clamp(1920f / longSide, 0.7f, 1f) : 1f;
         }
 
         private void SelectShop(int index)
@@ -1121,6 +1159,7 @@ namespace RepairTown
 
         private void Save()
         {
+            saveDirty = false;
             if (smokeMode || renderMode) return;
             try
             {
@@ -1145,6 +1184,7 @@ namespace RepairTown
         {
             Application.targetFrameRate = 60;
             Screen.orientation = Application.isMobilePlatform ? ScreenOrientation.Portrait : ScreenOrientation.LandscapeLeft;
+            ApplyMobileRenderScale();
             if (Camera.main == null)
             {
                 GameObject cameraObject = new GameObject("Main Camera");
@@ -1788,19 +1828,90 @@ namespace RepairTown
                     Notice(T("queueFull") + " (" + shop.lostCustomers + ")");
                     shop.lastQueueNotice = Time.time;
                 }
-                RefreshAll();
+                RequestRefresh();
                 return;
             }
             Vector3 start = ShopEntrance(shop.index);
-            Color shirt = UnityEngine.Random.value > 0.5f ? new Color(0.51f, 0.54f, 0.83f) : new Color(0.95f, 0.68f, 0.31f);
-            GameObject person = CreatePerson("Customer", start, shirt, null, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg);
+            CustomerBody person = TakeCustomerBody(start);
             ItemKind itemKind = shop.index == 3 ? (UnityEngine.Random.value < 0.55f ? ItemKind.BicycleCity : ItemKind.BicycleSport) : shop.index == 2 ? (UnityEngine.Random.value < 0.65f ? ItemKind.Laptop : ItemKind.Monitor) : shop.index == 1 ? (UnityEngine.Random.value < 0.65f ? ItemKind.Phone : ItemKind.PhonePro) : ApplianceItems[UnityEngine.Random.Range(0, ApplianceItems.Length)];
-            GameObject item = CreateItem(itemKind, person.transform, out Renderer status);
-            CustomerAgent customer = new CustomerAgent { body=person, carriedItem=item.transform, itemStatus=status, itemKind=itemKind, reward=RewardForShop(shop) + ItemBonus(itemKind), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=leftArm, rightArm=rightArm, leftLeg=leftLeg, rightLeg=rightLeg, animator=person.GetComponentInChildren<Animator>(), shop=shop, phase=CustomerPhase.Arriving };
+            PooledItem item = TakeItem(itemKind, person.root.transform);
+            CustomerAgent customer = new CustomerAgent { body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=RewardForShop(shop) + ItemBonus(itemKind), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
+            customerBodies[customer] = person;
             customers.Add(customer);
             shop.queue.Enqueue(customer);
             customer.target = shop.queuePoints[shop.queue.Count - 1];
-            RefreshAll();
+            RequestRefresh();
+        }
+
+        // Customers and their items are reused instead of instantiated and destroyed for every visit.
+        private sealed class CustomerBody
+        {
+            public GameObject root;
+            public Transform leftArm, rightArm, leftLeg, rightLeg;
+            public Animator animator;
+        }
+
+        private sealed class PooledItem
+        {
+            public Transform root;
+            public Renderer status;
+        }
+
+        private CustomerBody TakeCustomerBody(Vector3 start)
+        {
+            if (customerBodyPool.Count > 0)
+            {
+                CustomerBody reused = customerBodyPool.Pop();
+                reused.root.transform.SetPositionAndRotation(start, Quaternion.identity);
+                reused.leftArm.localRotation = Quaternion.identity;
+                reused.rightArm.localRotation = Quaternion.identity;
+                reused.leftLeg.localRotation = Quaternion.identity;
+                reused.rightLeg.localRotation = Quaternion.identity;
+                reused.root.SetActive(true);
+                if (reused.animator != null) reused.animator.Play("Idle", 0, 0f);
+                return reused;
+            }
+            Color shirt = UnityEngine.Random.value > 0.5f ? new Color(0.51f, 0.54f, 0.83f) : new Color(0.95f, 0.68f, 0.31f);
+            GameObject person = CreatePerson("Customer", start, shirt, null, out Transform leftArm, out Transform rightArm, out Transform leftLeg, out Transform rightLeg);
+            return new CustomerBody { root = person, leftArm = leftArm, rightArm = rightArm, leftLeg = leftLeg, rightLeg = rightLeg, animator = person.GetComponentInChildren<Animator>() };
+        }
+
+        private PooledItem TakeItem(ItemKind kind, Transform carrier)
+        {
+            if (itemPool.TryGetValue(kind, out Stack<PooledItem> pool) && pool.Count > 0)
+            {
+                PooledItem reused = pool.Pop();
+                reused.root.SetParent(carrier, false);
+                reused.root.localPosition = new Vector3(0.4f, 1.05f, 0f);
+                reused.root.localRotation = Quaternion.identity;
+                reused.root.localScale = Vector3.one;
+                reused.status.sharedMaterial = MaterialFor(new Color(0.94f, 0.33f, 0.27f));
+                reused.root.gameObject.SetActive(true);
+                return reused;
+            }
+            GameObject created = CreateItem(kind, carrier, out Renderer status);
+            return new PooledItem { root = created.transform, status = status };
+        }
+
+        private void RecycleCustomer(CustomerAgent customer)
+        {
+            if (!customerBodies.TryGetValue(customer, out CustomerBody body))
+            {
+                Destroy(customer.body);
+                return;
+            }
+            customerBodies.Remove(customer);
+            if (!itemPool.TryGetValue(customer.itemKind, out Stack<PooledItem> pool))
+            {
+                pool = new Stack<PooledItem>();
+                itemPool.Add(customer.itemKind, pool);
+            }
+            if (poolRoot == null) poolRoot = new GameObject("Customer item pool").transform;
+            customer.carriedItem.gameObject.SetActive(false);
+            customer.carriedItem.SetParent(poolRoot, false);
+            pool.Push(new PooledItem { root = customer.carriedItem, status = customer.itemStatus });
+            body.root.SetActive(false);
+            customerBodyPool.Push(body);
         }
 
         private static Vector3 ShopEntrance(int index)
@@ -1823,7 +1934,7 @@ namespace RepairTown
                 foreach (CustomerAgent waiting in shop.queue) waiting.target = shop.queuePoints[slot++];
                 changed = true;
             }
-            if (changed) RefreshAll();
+            if (changed) RequestRefresh();
         }
 
         private void UpdateStations(ShopRuntime shop, float dt)
@@ -1850,8 +1961,8 @@ namespace RepairTown
                     else save.bicycleJobs++;
                     Notice("+" + reward + " " + T("coins"));
                     CheckMissions();
-                    Save();
-                    RefreshAll();
+                    MarkSaveDirty();
+                    RequestRefresh();
                 }
                 customer.CompleteRepair();
                 station.FinishRepair(customer);
@@ -1864,7 +1975,7 @@ namespace RepairTown
             {
                 CustomerAgent customer = customers[i];
                 if (!customer.Tick(dt, save)) continue;
-                Destroy(customer.body);
+                RecycleCustomer(customer);
                 customers.RemoveAt(i);
             }
         }
@@ -3703,7 +3814,7 @@ namespace RepairTown
                     if (animator == null) animator = model.AddComponent<Animator>();
                     animator.runtimeAnimatorController = controller;
                     animator.applyRootMotion = false;
-                    animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+                    animator.cullingMode = AnimatorCullingMode.CullUpdateTransforms;
                     animator.Play("Idle", 0, 0f);
                     leftArm = new GameObject("Animation left arm proxy").transform;
                     rightArm = new GameObject("Animation right arm proxy").transform;

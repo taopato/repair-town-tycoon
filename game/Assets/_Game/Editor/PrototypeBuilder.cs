@@ -96,6 +96,39 @@ namespace RepairTown.EditorTools
             BuildAndroidForArchitecture(AndroidArchitecture.ARMv7, "RepairTown-0.11.8-armv7-emulator-dev.apk");
         }
 
+        // Play Store bundle: both ARM ABIs, Unity's default Vulkan/GLES list and frame pacing; needs an upload keystore.
+        [MenuItem("Repair Town/Build Android Store Bundle (AAB)")]
+        public static void BuildAndroidStoreBundle()
+        {
+            if (!PlayerSettings.Android.useCustomKeystore || string.IsNullOrEmpty(PlayerSettings.Android.keystoreName))
+                throw new Exception("Select an upload keystore in Player Settings > Publishing Settings before building the store bundle.");
+            EnsureScene();
+            EnsureCharacterController();
+            ApplyIcon(NamedBuildTarget.Android);
+#if UNITY_EDITOR_WIN
+            ApplyAndroidPlatformIcons();
+#endif
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
+            PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+            PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, true);
+            PlayerSettings.Android.optimizedFramePacing = true;
+            PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
+            EditorUserBuildSettings.buildAppBundle = true;
+            string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
+            Directory.CreateDirectory(root);
+            string path = Path.Combine(root, "RepairTown-" + PlayerSettings.bundleVersion + "-" + PlayerSettings.Android.bundleVersionCode + ".aab");
+            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = path,
+                target = BuildTarget.Android,
+                options = BuildOptions.None
+            });
+            EditorUserBuildSettings.buildAppBundle = false;
+            if (report.summary.result != BuildResult.Succeeded) throw new Exception("Android store bundle failed: " + report.summary.result);
+            Debug.Log("Android store bundle ready: " + path);
+        }
+
         private static void BuildAndroidForArchitecture(AndroidArchitecture architecture, string fileName, bool development = true)
         {
             EnsureScene();
