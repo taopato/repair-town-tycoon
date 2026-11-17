@@ -22,12 +22,12 @@ namespace RepairTown
             public Animator animator;
             public Vector3 target;
             public ShopRuntime shop;
-            public Station station;
+            public StationController station;
             public CustomerPhase phase;
             private bool paid;
             private float age;
 
-            public void AssignToStation(Station assigned)
+            public void AssignToStation(StationController assigned)
             {
                 station = assigned;
                 phase = CustomerPhase.ToStation;

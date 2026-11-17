@@ -163,7 +163,7 @@ namespace RepairTown
             public GameObject building;
             public GameObject lockedCover;
             public readonly Queue<CustomerAgent> queue = new Queue<CustomerAgent>();
-            public readonly List<Station> stations = new List<Station>();
+            public readonly List<StationController> stations = new List<StationController>();
             public readonly List<Vector3> queuePoints = new List<Vector3>();
             public float arrivalClock;
             public int lostCustomers;
@@ -172,25 +172,6 @@ namespace RepairTown
             public GameObject[] helperWorkers;
             public GameObject[] masteryDetails;
             public GameObject[] futureStationMarkers;
-        }
-
-        private sealed class Station
-        {
-            public Vector3 position;
-            public GameObject workerBody;
-            public Transform workerArm;
-            public Animator workerAnimator;
-            public Transform itemAnchor;
-            public GameObject progressTrack;
-            public Transform progressFill;
-            public GameObject repairEffect;
-            public GameObject[] coinBurst;
-            public Renderer[] repairSparks;
-            public bool effectSuccess;
-            public float successUntil;
-            public CustomerAgent customer;
-            public float remaining;
-            public float total;
         }
 
         private void Awake()
@@ -932,12 +913,20 @@ namespace RepairTown
                 foreach (ItemKind kind in ApplianceItems) if (completedByKind[(int)kind] > 0) seenAppliances.Add(kind);
                 int distinctAppliances = seenAppliances.Count;
                 bool queuesSafe = true;
-                foreach (ShopRuntime shop in shops) queuesSafe &= shop.queue.Count <= shop.queueLimit;
-                bool passed = completedJobs >= 10 && customers.Count <= MaxCustomers && queuesSafe && shops[0].lostCustomers > 0 && shops[0].lostCustomers < appliances && appliances > 0 && distinctAppliances >= 2;
+                bool assignedUnique = true;
+                HashSet<CustomerAgent> assignedCustomers = new HashSet<CustomerAgent>();
+                foreach (ShopRuntime shop in shops)
+                {
+                    queuesSafe &= shop.queue.Count <= shop.queueLimit;
+                    foreach (CustomerAgent waiting in shop.queue) assignedUnique &= waiting.station == null;
+                    foreach (StationController station in shop.stations)
+                        if (station.customer != null) assignedUnique &= assignedCustomers.Add(station.customer) && station.customer.station == station;
+                }
+                bool passed = completedJobs >= 10 && customers.Count <= MaxCustomers && queuesSafe && assignedUnique && shops[0].lostCustomers > 0 && shops[0].lostCustomers < appliances && appliances > 0 && distinctAppliances >= 2;
                 passed &= repairEffectFrames > 0 && successEffectFrames > 0;
                 passed &= computerSmokeMode ? laptops > 0 && phones > 0 : phoneSmokeMode ? phones > 0 && laptops == 0 : phones == 0 && laptops == 0;
                 passed &= completedJobs == appliances + phones + laptops && save.coins == 80 + completedJobIncome;
-                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", lost=" + shops[0].lostCustomers + ", queuesSafe=" + queuesSafe + ", applianceVariety=" + distinctAppliances + ", phones=" + phones + ", computers=" + laptops + ", repairFx=" + repairEffectFrames + ", successFx=" + successEffectFrames);
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", lost=" + shops[0].lostCustomers + ", queuesSafe=" + queuesSafe + ", assignedUnique=" + assignedUnique + ", applianceVariety=" + distinctAppliances + ", phones=" + phones + ", computers=" + laptops + ", repairFx=" + repairEffectFrames + ", successFx=" + successEffectFrames);
                 Application.Quit(passed ? 0 : 1);
             }
         }
@@ -1618,7 +1607,7 @@ namespace RepairTown
                 shop.queuePoints.Add(c + new Vector3(-3.65f + (i % 5) * 1.35f, 0.15f, -3.15f - (i / 5) * 1.15f));
             for (int i = 0; i < MaxStations; i++)
             {
-                Station station = new Station { position = c + new Vector3(-2.7f + i * 2.7f, 0f, 1.45f) };
+                StationController station = new StationController { position = c + new Vector3(-2.7f + i * 2.7f, 0f, 1.45f) };
                 shop.stations.Add(station);
                 CreateStation(shop, station, i);
             }
@@ -1777,7 +1766,7 @@ namespace RepairTown
                 shop.masteryDetails[i].SetActive(shop.state.masteryLevel >= thresholds[i]);
         }
 
-        private void CreateStation(ShopRuntime shop, Station station, int index)
+        private void CreateStation(ShopRuntime shop, StationController station, int index)
         {
             GameObject stationRoot = new GameObject(shop.titleKey + " station " + (index + 1));
             stationRoot.transform.SetParent(shop.building.transform);
@@ -1876,11 +1865,9 @@ namespace RepairTown
             bool changed = false;
             for (int i = 0; i < Mathf.Min(shop.state.stations, shop.state.workers) && shop.queue.Count > 0; i++)
             {
-                Station station = shop.stations[i];
-                if (station.customer != null) continue;
-                CustomerAgent customer = shop.queue.Dequeue();
-                station.customer = customer;
-                customer.AssignToStation(station);
+                StationController station = shop.stations[i];
+                if (!station.TryAssign(shop.queue.Peek())) continue;
+                shop.queue.Dequeue();
                 int slot = 0;
                 foreach (CustomerAgent waiting in shop.queue) waiting.target = shop.queuePoints[slot++];
                 changed = true;
@@ -1892,39 +1879,11 @@ namespace RepairTown
         {
             for (int i = 0; i < shop.state.stations; i++)
             {
-                Station station = shop.stations[i];
-                if (station.workerArm != null) station.workerArm.localRotation = station.customer != null && station.customer.phase == CustomerPhase.Repairing ? Quaternion.Euler(Mathf.Sin(Time.time * 9f) * 30f, 0, 0) : Quaternion.identity;
-                SetAnimation(station.workerAnimator, station.customer != null && station.customer.phase == CustomerPhase.Repairing ? "Repair" : "Idle");
-                bool repairing = station.customer != null && station.customer.phase == CustomerPhase.Repairing;
-                bool visibleEffect = repairing || Time.time < station.successUntil;
-                float goldProgress = 1f - (station.successUntil - Time.time) / 1.15f;
-                for (int gold = 0; gold < station.coinBurst.Length; gold++)
-                {
-                    bool showGold = station.effectSuccess && goldProgress >= 0f && goldProgress < 1f;
-                    station.coinBurst[gold].SetActive(showGold);
-                    if (!showGold) continue;
-                    float angle = gold * Mathf.PI * 2f / station.coinBurst.Length;
-                    station.coinBurst[gold].transform.position = station.position + new Vector3(Mathf.Cos(angle) * goldProgress * 0.9f, 1.3f + 1.8f * goldProgress - 1.6f * goldProgress * goldProgress, Mathf.Sin(angle) * goldProgress * 0.7f);
-                }
+                StationController station = shop.stations[i];
+                station.UpdateVisuals(dt, out bool repairing, out bool successVisible);
                 if (repairing) repairEffectFrames++;
-                else if (visibleEffect) successEffectFrames++;
-                if (station.repairEffect.activeSelf != visibleEffect) station.repairEffect.SetActive(visibleEffect);
-                if (visibleEffect)
-                {
-                    if (repairing && station.effectSuccess)
-                    {
-                        foreach (Renderer spark in station.repairSparks) spark.sharedMaterial = MaterialFor(new Color(1f, 0.73f, 0.25f));
-                        station.effectSuccess = false;
-                    }
-                    station.repairEffect.transform.Rotate(0f, dt * 240f, 0f);
-                    station.repairEffect.transform.localScale = Vector3.one * (0.92f + 0.12f * Mathf.Sin(Time.time * 11f));
-                }
-                if (station.customer == null || station.customer.phase != CustomerPhase.Repairing) continue;
-                station.remaining -= dt;
-                float progress = Mathf.Clamp01(1f - station.remaining / station.total);
-                station.progressFill.localScale = new Vector3(Mathf.Max(0.08f, 1.32f * progress), 0.09f, 0.16f);
-                station.progressFill.localPosition = station.position + new Vector3(-0.66f + 0.66f * progress, 1.56f, -0.02f);
-                if (station.remaining > 0) continue;
+                else if (successVisible) successEffectFrames++;
+                if (!station.AdvanceRepair(dt)) continue;
                 CustomerAgent customer = station.customer;
                 if (customer.TryMarkPaid())
                 {
@@ -1944,11 +1903,7 @@ namespace RepairTown
                     RefreshAll();
                 }
                 customer.CompleteRepair();
-                foreach (Renderer spark in station.repairSparks) spark.sharedMaterial = MaterialFor(new Color(0.30f, 0.87f, 0.54f));
-                station.effectSuccess = true;
-                station.successUntil = Time.time + 1.15f;
-                station.progressTrack.SetActive(false);
-                station.customer = null;
+                station.FinishRepair(customer);
             }
         }
 
