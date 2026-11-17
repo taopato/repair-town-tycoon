@@ -22,6 +22,28 @@ namespace RepairTown.EditorTools
             Material wood = Material("Warm walnut", new Color(0.46f, 0.29f, 0.20f));
             Material charcoal = Material("Charcoal", new Color(0.12f, 0.23f, 0.27f));
             Material gold = Material("Brass", new Color(0.91f, 0.68f, 0.27f));
+            Material stone = Material("Foundation stone", new Color(0.70f, 0.65f, 0.57f));
+            Material sage = Material("Workshop sage floor", new Color(0.68f, 0.75f, 0.71f));
+
+            GameObject shell = new GameObject("Appliance workshop - modular shell");
+            Box(shell.transform, "Raised foundation", new Vector3(0f, 0.01f, 0.9f), new Vector3(9.5f, 0.26f, 7.3f), stone);
+            Box(shell.transform, "Starter floor", new Vector3(0f, 0.15f, 0.9f), new Vector3(9.2f, 0.08f, 7f), sage);
+            for (int side = 0; side < 2; side++)
+            {
+                float x = side == 0 ? -2.3f : 2.3f;
+                Model(shell.transform, "KenneyBuilding/wall-window-wide-square-detailed", "Modular window facade " + side,
+                    new Vector3(x, 1.6f, 4.4f), new Vector3(0.32f, 3.2f, 4.6f), 90f);
+                float edgeX = side == 0 ? -4.5f : 4.5f;
+                Model(shell.transform, "KenneyBuilding/column", "Facade corner column " + side,
+                    new Vector3(edgeX, 1.6f, 4.36f), new Vector3(0.42f, 3.2f, 0.42f), 0f);
+                for (int segment = 0; segment < 3; segment++)
+                    Model(shell.transform, "KenneyBuilding/wall-low", "Cutaway side wall " + side + "-" + segment,
+                        new Vector3(side == 0 ? -4.45f : 4.45f, 0.75f, -0.3f + segment * 1.9f),
+                        new Vector3(1.9f, 1.5f, 0.3f), 90f);
+                Model(shell.transform, "KenneyBuilding/column", "Entry column " + side,
+                    new Vector3(side == 0 ? -4.45f : 4.45f, 0.75f, -1.23f), new Vector3(0.4f, 1.5f, 0.4f), 0f);
+            }
+            Save(shell, "ApplianceShell");
 
             GameObject starter = new GameObject("Appliance workshop - starter fittings");
             Model(starter.transform, "KenneyFurniture/cardboardBoxOpen", "Unsorted parts crate", new Vector3(-3.4f, 0.46f, 2.0f), new Vector3(0.76f, 0.68f, 0.72f), 15f);

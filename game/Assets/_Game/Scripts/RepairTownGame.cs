@@ -1360,37 +1360,21 @@ namespace RepairTown
             shop.building = new GameObject(shop.titleKey + " workshop");
             Color wall = Color.Lerp(shop.color, Cream, 0.48f);
             Color trim = Color.Lerp(shop.color, Color.white, 0.22f);
-            SoftCube("Raised foundation", c + new Vector3(0, 0.01f, 0.9f), new Vector3(9.5f, 0.26f, 7.3f), new Color(0.72f, 0.67f, 0.59f), shop.building.transform);
-            Cube("Floor", c + new Vector3(0, 0.15f, 0.9f), new Vector3(9.2f, 0.08f, 7f), new Color(0.69f, 0.76f, 0.72f), shop.building.transform);
-            bool modularBackWall = shop.index == 0 && Resources.Load<GameObject>("KenneyBuilding/wall-window-wide-square-detailed") != null;
-            if (modularBackWall)
+            if (shop.index == 0) PlaceWorkshopArtPrefab("ApplianceShell", c, shop.building.transform);
+            else
             {
-                PlaceModularBuilding("wall-window-wide-square-detailed", "Left modular window wall", c + new Vector3(-2.3f, 1.6f, 4.4f), new Vector3(0.32f, 3.2f, 4.6f), 90f, shop.building.transform);
-                PlaceModularBuilding("wall-window-wide-square-detailed", "Right modular window wall", c + new Vector3(2.3f, 1.6f, 4.4f), new Vector3(0.32f, 3.2f, 4.6f), 90f, shop.building.transform);
-                PlaceModularBuilding("column", "Left facade column", c + new Vector3(-4.5f, 1.6f, 4.36f), new Vector3(0.42f, 3.2f, 0.42f), 0f, shop.building.transform);
-                PlaceModularBuilding("column", "Right facade column", c + new Vector3(4.5f, 1.6f, 4.36f), new Vector3(0.42f, 3.2f, 0.42f), 0f, shop.building.transform);
+                SoftCube("Raised foundation", c + new Vector3(0, 0.01f, 0.9f), new Vector3(9.5f, 0.26f, 7.3f), new Color(0.72f, 0.67f, 0.59f), shop.building.transform);
+                Cube("Floor", c + new Vector3(0, 0.15f, 0.9f), new Vector3(9.2f, 0.08f, 7f), new Color(0.69f, 0.76f, 0.72f), shop.building.transform);
             }
-            else if (shop.index == 3)
+            if (shop.index == 3)
             {
                 for (int rail = 0; rail < 3; rail++)
                     Cube("Open workshop rear rail", c + new Vector3(0, 0.55f + rail * 0.55f, 4.4f), new Vector3(9.2f, 0.08f, 0.10f), Navy, shop.building.transform);
                 for (int post = 0; post < 5; post++)
                     Cylinder("Open workshop rear post", c + new Vector3(-4.4f + post * 2.2f, 1.35f, 4.4f), new Vector3(0.07f, 1.35f, 0.07f), Navy, shop.building.transform);
             }
-            else Cube("Back wall", c + new Vector3(0, 1.6f, 4.4f), new Vector3(9.2f, 3.2f, 0.32f), wall, shop.building.transform);
-            bool modularSideWalls = shop.index == 0 && Resources.Load<GameObject>("KenneyBuilding/wall-low") != null;
-            if (modularSideWalls)
-            {
-                for (int segment = 0; segment < 3; segment++)
-                {
-                    float z = -0.3f + segment * 1.9f;
-                    PlaceSizedModel("KenneyBuilding/wall-low", "Left modular side wall", c + new Vector3(-4.45f, 0.75f, z), new Vector3(1.9f, 1.5f, 0.3f), 90f, shop.building.transform);
-                    PlaceSizedModel("KenneyBuilding/wall-low", "Right modular side wall", c + new Vector3(4.45f, 0.75f, z), new Vector3(1.9f, 1.5f, 0.3f), 90f, shop.building.transform);
-                }
-                PlaceModularBuilding("column", "Left entrance pillar", c + new Vector3(-4.45f, 0.75f, -1.23f), new Vector3(0.4f, 1.5f, 0.4f), 0f, shop.building.transform);
-                PlaceModularBuilding("column", "Right entrance pillar", c + new Vector3(4.45f, 0.75f, -1.23f), new Vector3(0.4f, 1.5f, 0.4f), 0f, shop.building.transform);
-            }
-            else if (shop.index == 3)
+            else if (shop.index != 0) Cube("Back wall", c + new Vector3(0, 1.6f, 4.4f), new Vector3(9.2f, 3.2f, 0.32f), wall, shop.building.transform);
+            if (shop.index == 3)
             {
                 for (int side = 0; side < 2; side++)
                 {
@@ -1399,7 +1383,7 @@ namespace RepairTown
                         Cube("Open side rail", new Vector3(x, 0.6f + rail * 0.65f, c.z + 1.6f), new Vector3(0.1f, 0.08f, 5.7f), Navy, shop.building.transform);
                 }
             }
-            else
+            else if (shop.index != 0)
             {
                 Cube("Left cutaway wall", c + new Vector3(-4.45f, 0.75f, 1.6f), new Vector3(0.3f, 1.5f, 5.7f), wall, shop.building.transform);
                 Cube("Right cutaway wall", c + new Vector3(4.45f, 0.75f, 1.6f), new Vector3(0.3f, 1.5f, 5.7f), wall, shop.building.transform);
@@ -1427,7 +1411,7 @@ namespace RepairTown
             SoftCube("Back wall accent", c + new Vector3(0, 2.55f, 4.17f), new Vector3(9.2f, 0.12f, 0.08f), Cream, shop.building.transform);
             Cylinder("Warm service area inset", c + new Vector3(0, 0.199f, 1.12f), new Vector3(3.90f, 0.006f, 2.22f), new Color(0.84f, 0.81f, 0.70f), shop.building.transform);
             SoftCube("Entrance welcome mat", c + new Vector3(0, 0.206f, -2.02f), new Vector3(2.35f, 0.022f, 0.68f), Color.Lerp(shop.color, Navy, 0.54f), shop.building.transform);
-            for (int window = 0; window < (modularBackWall || shop.index == 3 ? 0 : 2); window++)
+            for (int window = 0; window < (shop.index == 0 || shop.index == 3 ? 0 : 2); window++)
             {
                 float x = window == 0 ? -2.8f : 2.8f;
                 Cube("Display window frame", c + new Vector3(x, 1.88f, 4.19f), new Vector3(1.62f, 1.48f, 0.1f), Navy, shop.building.transform);
