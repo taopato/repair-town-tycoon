@@ -27,6 +27,7 @@ namespace RepairTown
             public CustomerPhase phase;
             public float queuedSeconds;
             public bool waitEmoteShown;
+            public bool vip;
             public Vector3 baseScale = Vector3.one;
             private readonly Queue<Vector3> route = new Queue<Vector3>();
             private bool paid;
@@ -65,9 +66,8 @@ namespace RepairTown
             public void CompleteRepair()
             {
                 carriedItem.SetParent(body.transform, false);
-                carriedItem.localPosition = new Vector3(0.4f, 1.05f, 0f);
-                carriedItem.localRotation = Quaternion.identity;
-                carriedItem.localScale = Vector3.one * HeldItemScale(itemKind);
+                HoldItem(carriedItem, itemKind);
+                SetItemScreen(carriedItem, true);
                 itemStatus.sharedMaterial = MaterialFor(new Color(0.30f, 0.87f, 0.54f));
                 SetBrokenSmoke(carriedItem, false);
                 phase = CustomerPhase.Leaving;
@@ -91,10 +91,6 @@ namespace RepairTown
                     direction.y = 0f;
                     distance = direction.magnitude;
                 }
-                // Grow in on arrival and shrink away at the end of the pavement instead of popping.
-                float scale = Mathf.SmoothStep(0.15f, 1f, age / 0.35f);
-                if (phase == CustomerPhase.Leaving && route.Count == 0) scale = Mathf.Min(scale, Mathf.Clamp(distance / 1.4f, 0.05f, 1f));
-                body.transform.localScale = baseScale * scale;
                 if (distance > 0.04f)
                 {
                     SetAnimation(animator, "Walk");
@@ -124,12 +120,10 @@ namespace RepairTown
                 int workerIndex = shop.stations.IndexOf(station);
                 int skill = workerIndex >= 0 && workerIndex < MaxStations ? shop.state.workerSkills[workerIndex] : 0;
                 float renovationSpeed = shop.index == 0 ? BuildingInvestment.RepairFactor(save.applianceRenovation) : 1f;
-                station.total = repairSeconds / (EconomyRules.RepairSpeedFactor(shop.state, skill) * renovationSpeed);
+                station.total = repairSeconds / (EconomyRules.RepairSpeedFactor(shop.state, skill) * renovationSpeed * PartsBoostFactor());
                 station.remaining = station.total;
                 carriedItem.SetParent(station.itemAnchor, false);
-                carriedItem.localPosition = Vector3.zero;
-                carriedItem.localRotation = Quaternion.identity;
-                carriedItem.localScale = Vector3.one * (1.35f * HeldItemScale(itemKind));
+                PlaceOnBench(carriedItem, itemKind);
                 station.progressTrack.SetActive(true);
             }
         }

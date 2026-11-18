@@ -129,6 +129,7 @@ namespace RepairTown
             buttons["settingsEnglish"].GetComponent<Image>().color = save.language == "en" ? Teal : Road;
             labels["settingsSound"].text = T("soundSetting") + ": " + (save.soundEnabled ? T("on") : T("off"));
             labels["settingsProfile"].text = T("profileOpen");
+            labels["settingsPhoto"].text = T("photoMode");
             labels["settingsClose"].text = T("continue");
             string profileName = string.IsNullOrEmpty(save.nickname) ? T("defaultPlayer") : save.nickname;
             labels["profileTitle"].text = T("profileTitle");

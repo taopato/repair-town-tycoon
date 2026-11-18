@@ -5,17 +5,20 @@ using UnityEngine.EventSystems;
 namespace RepairTown
 {
     // Tycoon-style isometric camera: fixed angle, drag to pan in any direction, pinch or wheel to zoom.
+    // It opens high over the town; tapping a shop glides down into it, the town button or a pinch goes back up.
     public sealed class CameraController
     {
-        public const float Pitch = 52f;
+        public const float Pitch = 55f;
         public const float Yaw = 45f;
         // A workshop's floor centre sits this far behind its centre point; FocusOn frames the floor centre.
         public const float ShopFocusOffset = 0.9f;
-        private const float Distance = 24f;
+        // Far enough that 56 m towers stay in front of the near plane at any zoom.
+        private const float Distance = 50f;
         // The town block: two rows of three plots plus the street in front and the park behind.
         public const float MinTargetX = -12f;
         public const float MaxTargetX = 22f;
-        public const float MinTargetZ = -6f;
+        // Low enough to look at the district south of the main street.
+        public const float MinTargetZ = -34f;
         public const float MaxTargetZ = 26f;
         private const float TapSlop = 25f;
         private const float MaxGlideSpeed = 40f;
@@ -42,6 +45,10 @@ namespace RepairTown
         private float minX = MinTargetX;
         private float maxX = MaxTargetX;
         public float MaxX { get { return maxX; } }
+        // Town overview and shop close-up sizes; ZoomedIn tells the game a shop fills the view.
+        public float OverviewSize { get { return portraitLimits ? 21f : 15f; } }
+        public float ShopSize { get { return portraitLimits ? 10.5f : 8f; } }
+        public bool ZoomedIn { get { return targetSize < (OverviewSize + ShopSize) * 0.5f; } }
 
         // Bigger cities have more to look at on both sides of the block.
         public void SetBounds(float min, float max)
@@ -61,12 +68,26 @@ namespace RepairTown
         {
             camera.orthographic = true;
             camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 80f;
+            camera.farClipPlane = 130f;
             camera.transform.rotation = Quaternion.Euler(Pitch, Yaw, 0f);
             SetLimits(portrait);
-            targetSize = portrait ? 12.5f : 9f;
+            targetSize = portrait ? 21f : 15f;
             camera.orthographicSize = targetSize;
             Snap();
+        }
+
+        // Glides down into a shop.
+        public void ZoomToShop(Vector3 shopCenter)
+        {
+            FocusOn(shopCenter);
+            targetSize = ShopSize;
+        }
+
+        // Back up to the whole town around the current point.
+        public void ZoomOut()
+        {
+            targetSize = OverviewSize;
+            glide = Vector2.zero;
         }
 
         public void FocusOn(Vector3 shopCenter)
@@ -93,7 +114,7 @@ namespace RepairTown
                 MoveTarget(glide * dt);
                 glide = Vector2.Lerp(glide, Vector2.zero, Mathf.Min(1f, dt * 4.5f));
             }
-            camera.orthographicSize = Mathf.Lerp(camera.orthographicSize, targetSize, Mathf.Min(1f, dt * 12f));
+            camera.orthographicSize = Mathf.Lerp(camera.orthographicSize, targetSize, Mathf.Min(1f, dt * 5f));
             // A finger drag follows exactly; shop focus and glides ease in.
             float follow = dragging ? 1f : Mathf.Min(1f, dt * 6f);
             camera.transform.position = Vector3.Lerp(camera.transform.position, DesiredPosition(), follow);
@@ -107,10 +128,12 @@ namespace RepairTown
 
         private void SetLimits(bool portrait)
         {
+            bool overview = targetSize > 0f && !ZoomedIn;
             portraitLimits = portrait;
-            minSize = portrait ? 7f : 5.5f;
-            maxSize = portrait ? 17f : 13f;
-            targetSize = Mathf.Clamp(targetSize <= 0f ? (portrait ? 12.5f : 9f) : targetSize, minSize, maxSize);
+            if (overview) targetSize = OverviewSize;
+            minSize = portrait ? 8f : 6f;
+            maxSize = portrait ? 26f : 18f;
+            targetSize = Mathf.Clamp(targetSize <= 0f ? (portrait ? 21f : 15f) : targetSize, minSize, maxSize);
         }
 
         private Vector3 DesiredPosition()

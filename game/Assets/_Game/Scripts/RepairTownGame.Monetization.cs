@@ -218,16 +218,6 @@ namespace RepairTown
             MakeButton("storeClose", "", new Vector2(0f, -385f), new Vector2(570f, 64f), () => storePanel.SetActive(false), false, Coral, false, card);
         }
 
-        private void BuildOfflinePanel()
-        {
-            offlinePanel = ModalCard("Welcome back", new Vector2(700f, 520f), out Transform card);
-            AddModalHeader(card, new Vector2(0f, 190f), new Vector2(660f, 100f));
-            ModalLabel("welcomeBack", new Vector2(0f, 190f), new Vector2(600f, 65f), 37, Color.white, card);
-            ModalLabel("offlineBody", new Vector2(0f, 70f), new Vector2(620f, 110f), 28, Navy, card);
-            MakeButton("offlineDouble", "", new Vector2(0f, -60f), new Vector2(560f, 84f), DoubleOfflineReward, false, Gold, false, card);
-            MakeButton("offlineCollect", "", new Vector2(0f, -165f), new Vector2(560f, 72f), () => offlinePanel.SetActive(false), false, Teal, false, card);
-        }
-
         private bool MonetizationPanelOpen()
         {
             return (storePanel != null && storePanel.activeSelf) || (offlinePanel != null && offlinePanel.activeSelf)
@@ -262,7 +252,8 @@ namespace RepairTown
             labels["storeClose"].text = T("continue");
 
             labels["welcomeBack"].text = T("welcomeBack");
-            labels["offlineBody"].text = T("offlineEarned") + "\n+" + offlineEarned + " " + T("coins");
+            labels["offlineBody"].text = T("offlineEarned");
+            labels["offlineAmount"].text = "+" + offlineEarned.ToString("N0") + " " + T("coins");
             labels["offlineDouble"].text = AdService.RewardedReady ? T("offlineDouble") : T("adLoading");
             buttons["offlineDouble"].interactable = AdService.RewardedReady && !offlineDoubled;
             labels["offlineCollect"].text = T("offlineCollect");

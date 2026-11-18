@@ -1,5 +1,7 @@
 using System;
 using System.IO;
+using System.IO.Compression;
+using System.Text.RegularExpressions;
 using RepairTown;
 using UnityEditor;
 using UnityEditor.Build;
@@ -126,6 +128,7 @@ namespace RepairTown.EditorTools
 #endif
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+            KeepAndroidUnityLibraries();
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, true);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             EditorUserBuildSettings.buildAppBundle = true;
@@ -166,6 +169,7 @@ namespace RepairTown.EditorTools
             ApplyStoreIdentity();
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = architecture;
+            KeepAndroidUnityLibraries();
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, false);
             PlayerSettings.SetGraphicsAPIs(BuildTarget.Android, new[] { GraphicsDeviceType.OpenGLES3 });
             Debug.Log("Android graphics APIs: " + string.Join(", ", PlayerSettings.GetGraphicsAPIs(BuildTarget.Android)));
@@ -183,7 +187,27 @@ namespace RepairTown.EditorTools
             };
             BuildReport report = BuildPipeline.BuildPlayer(options);
             if (report.summary.result != BuildResult.Succeeded) throw new Exception("Android build failed: " + report.summary.result);
+            VerifyAndroidUnityLibrary(path, architecture);
             Debug.Log("Android build ready: " + path);
+        }
+
+        // Android Resolver can leave an ABI exclusion from the previous build target in the Gradle template.
+        // It must never exclude Unity's own libgame.so for either supported phone architecture.
+        private static void KeepAndroidUnityLibraries()
+        {
+            string template = Path.Combine(Application.dataPath, "Plugins/Android/mainTemplate.gradle");
+            if (!File.Exists(template)) return;
+            string original = File.ReadAllText(template);
+            string updated = Regex.Replace(original, @"(?m)^[ \t]*exclude \('/lib/(?:armeabi-v7a|arm64-v8a)/\*' \+ '\*'\)\r?\n", "");
+            if (updated != original) File.WriteAllText(template, updated);
+        }
+
+        private static void VerifyAndroidUnityLibrary(string apkPath, AndroidArchitecture architecture)
+        {
+            string abi = architecture == AndroidArchitecture.ARMv7 ? "armeabi-v7a" : "arm64-v8a";
+            using (ZipArchive apk = ZipFile.OpenRead(apkPath))
+                if (apk.GetEntry("lib/" + abi + "/libgame.so") == null)
+                    throw new Exception("Android APK missing Unity native library for " + abi + ": " + apkPath);
         }
 
         private static void EnsureCharacterController()

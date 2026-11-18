@@ -143,12 +143,12 @@ namespace RepairTown
             if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
             {
                 urp.msaaSampleCount = 1;
-                urp.shadowDistance = 22f;
                 urp.renderScale = Mathf.Min(urp.renderScale, 0.8f);
             }
             Light sun = FindAnyObjectByType<Light>();
-            if (sun != null) sun.shadows = LightShadows.Hard;
-            for (int i = 1; i < walkers.Count; i += 2) walkers[i].root.gameObject.SetActive(false);
+            if (sun != null) sun.shadows = LightShadows.None;
+            // Half the townspeople stop coming back once they leave.
+            for (int i = 1; i < walkers.Count; i += 2) walkers[i].retired = true;
         }
     }
 }

@@ -3,13 +3,23 @@ using UnityEngine;
 
 namespace RepairTown
 {
-    // Passers-by that make the town feel lived in: shoppers with bags, children, older people and
-    // skateboarders. They walk a pavement network (both sides of the main street, the side streets,
-    // the back lane, the park path and a loop round the fountain), wait for cars at zebra crossings,
-    // go into neighbour shops and come out with a bag. They never enter the player's shops.
+    // Townspeople with a little plan for their day. They arrive on foot from beyond the view, step off a
+    // bus or out of a taxi, or park their car; then they visit one or two neighbour shops (going inside and
+    // coming out with a bag) or stroll round the fountain, and leave the same natural ways: walking out of
+    // view, boarding the bus or driving off. Nobody appears or vanishes in plain sight.
     public sealed partial class RepairTownGame
     {
         private enum WalkerKind { Shopper, Child, Elder, Skater }
+        private enum WalkerState { Walking, InShop, WaitingBus, Offstage, Reserved }
+        private enum GoalKind { Door, Plaza, BusStop, Car, Edge }
+        private enum AfterPath { None, EnterShop, WaitBus, BoardBus, EnterCar, LeaveEdge, Deliver, BackToVan }
+        private enum Arrival { Initial, Walk, Bus, Taxi, Car }
+
+        private struct Goal
+        {
+            public GoalKind kind;
+            public int node;
+        }
 
         private sealed class Walker
         {
@@ -18,12 +28,25 @@ namespace RepairTown
             public GameObject bag;
             public WalkerKind kind;
             public float speed;
-            public Vector3 baseScale;
             public Vector3 position;
             public Vector3 side;
-            public int from;
-            public int to;
+            public readonly List<Vector3> path = new List<Vector3>();
+            public int step;
+            public int node = -1;
+            public readonly List<Goal> goals = new List<Goal>();
+            public int goal;
+            public AfterPath after;
+            public WalkerState state;
+            public float timer;
             public bool waiting;
+            public bool retired;
+            public Vehicle car;
+            public Vector3 inside;
+            public int door = -1;
+            public GameObject umbrella;
+            public GameObject box;
+            // Path step on which this walker has started a crossing (-1: none); they finish it whatever the lights do.
+            public int committed = -1;
         }
 
         private static readonly WalkerKind[] WalkerMix =
@@ -39,85 +62,102 @@ namespace RepairTown
         private readonly List<Walker> walkers = new List<Walker>();
         private readonly List<Vector3> walkNodes = new List<Vector3>();
         private readonly List<List<int>> walkLinks = new List<List<int>>();
-        private readonly List<int> walkSinks = new List<int>();
-        private readonly HashSet<int> doorSinks = new HashSet<int>();
+        private readonly List<int> edgeNodes = new List<int>();
+        private readonly List<int> doorNodes = new List<int>();
+        private readonly List<Vector3> doorInsides = new List<Vector3>();
+        private readonly List<int> northNodes = new List<int>();
+        private readonly int[] bayNodes = new int[ParkingBays.Length];
+        private readonly int[] ringNodes = new int[8];
+        private int plazaNode;
+        private int busNode;
+        private float nextArrival;
 
-        private int WalkNode(float x, float z, bool sink = false, bool door = false)
+        private int WalkNode(float x, float z)
         {
             walkNodes.Add(new Vector3(x, 0.08f, z));
             walkLinks.Add(new List<int>());
-            int id = walkNodes.Count - 1;
-            if (sink) walkSinks.Add(id);
-            if (door) doorSinks.Add(id);
-            return id;
-        }
-
-        private void WalkLink(int a, int b)
-        {
-            walkLinks[a].Add(b);
-            walkLinks[b].Add(a);
+            return walkNodes.Count - 1;
         }
 
         private void WalkChain(params int[] nodes)
         {
-            for (int i = 0; i + 1 < nodes.Length; i++) WalkLink(nodes[i], nodes[i + 1]);
+            for (int i = 0; i + 1 < nodes.Length; i++) { walkLinks[nodes[i]].Add(nodes[i + 1]); walkLinks[nodes[i + 1]].Add(nodes[i]); }
         }
 
-        // Pavement graph. Sinks are where walkers appear and disappear: the map edges and neighbour shop doors.
+        // Pavement graph: both sides of the main street (joined by the signal crossings), the side streets,
+        // the back lane, the park path, neighbour shop doors, the bus stop, the parking bays and the fountain loop.
         private void BuildWalkGraph()
         {
             float westW = WestStreetX - SidewalkOffset, westE = WestStreetX + SidewalkOffset;
             float eastW = EastStreetX - SidewalkOffset, eastE = EastStreetX + SidewalkOffset;
             const float doorWest = -13.9f, doorEast = 30.1f, zebraWest = -5.8f, zebraEast = 22f;
-            // Front pavement, crossing both side streets on their zebras.
-            int nWestEdge = WalkNode(MapWestX, NorthWalkZ, true);
-            int nWestW = WalkNode(westW, NorthWalkZ), nWestE = WalkNode(westE, NorthWalkZ);
-            int nDoorW = WalkNode(doorWest, NorthWalkZ), nZebraW = WalkNode(zebraWest, NorthWalkZ);
-            int nZebraE = WalkNode(zebraEast, NorthWalkZ), nDoorE = WalkNode(doorEast, NorthWalkZ);
-            int nEastW = WalkNode(eastW, NorthWalkZ), nEastE = WalkNode(eastE, NorthWalkZ);
-            int nEastEdge = WalkNode(MapEastX, NorthWalkZ, true);
-            WalkChain(nWestEdge, nWestW, nWestE, nDoorW, nZebraW, nZebraE, nDoorE, nEastW, nEastE, nEastEdge);
-            // South pavement, reached over the two main-street zebras.
-            int sWestEdge = WalkNode(MapWestX, SouthWalkZ, true), sZebraW = WalkNode(zebraWest, SouthWalkZ);
-            int sZebraE = WalkNode(zebraEast, SouthWalkZ), sEastEdge = WalkNode(MapEastX, SouthWalkZ, true);
-            WalkChain(sWestEdge, sZebraW, sZebraE, sEastEdge);
-            WalkLink(nZebraW, sZebraW);
-            WalkLink(nZebraE, sZebraE);
-            // Neighbour shop doors on the front street.
-            WalkLink(nDoorW, WalkNode(doorWest, -0.2f, true, true));
-            WalkLink(nDoorE, WalkNode(doorEast, -0.2f, true, true));
-            // Back lane between the side streets, with the back-row neighbour doors.
-            int bWest = WalkNode(westE, BackWalkZ), bDoorW = WalkNode(doorWest, BackWalkZ);
-            int bDoorE = WalkNode(doorEast, BackWalkZ), bEast = WalkNode(eastW, BackWalkZ);
+            int nWestEdge = WalkNode(MapWestX, NorthWalkZ), nWestW = WalkNode(westW, NorthWalkZ), nWestE = WalkNode(westE, NorthWalkZ);
+            int nDoorW = WalkNode(doorWest, NorthWalkZ), nZebraW = WalkNode(zebraWest, NorthWalkZ), nZebraE = WalkNode(zebraEast, NorthWalkZ);
+            busNode = WalkNode(BusDoorX, NorthWalkZ);
+            int nDoorE = WalkNode(doorEast, NorthWalkZ), nEastW = WalkNode(eastW, NorthWalkZ), nEastE = WalkNode(eastE, NorthWalkZ);
+            int nEastEdge = WalkNode(MapEastX, NorthWalkZ);
+            WalkChain(nWestEdge, nWestW, nWestE, nDoorW, nZebraW, nZebraE, busNode, nDoorE, nEastW, nEastE, nEastEdge);
+            northNodes.AddRange(new[] { nWestW, nWestE, nDoorW, nZebraW, nZebraE, busNode, nDoorE, nEastW, nEastE });
+            // Far pavement: map edges, the crossings and one node behind every parking bay, in x order.
+            List<float> southX = new List<float>(ParkingBays) { MapWestX, zebraWest, zebraEast, MapEastX };
+            southX.Sort();
+            List<int> south = new List<int>();
+            int sZebraW = -1, sZebraE = -1;
+            foreach (float x in southX)
+            {
+                int id = WalkNode(x, SouthWalkZ);
+                south.Add(id);
+                if (Mathf.Approximately(x, zebraWest)) sZebraW = id;
+                if (Mathf.Approximately(x, zebraEast)) sZebraE = id;
+                int bay = System.Array.IndexOf(ParkingBays, x);
+                if (bay >= 0) bayNodes[bay] = id;
+            }
+            WalkChain(south.ToArray());
+            WalkChain(nZebraW, sZebraW);
+            WalkChain(nZebraE, sZebraE);
+            // Back lane between the side streets.
+            int bWest = WalkNode(westE, BackWalkZ), bDoorW = WalkNode(doorWest, BackWalkZ), bDoorE = WalkNode(doorEast, BackWalkZ), bEast = WalkNode(eastW, BackWalkZ);
             WalkChain(bWest, bDoorW, bDoorE, bEast);
-            WalkLink(bDoorW, WalkNode(doorWest, 1.4f + RowSpacing - 1.6f, true, true));
-            WalkLink(bDoorE, WalkNode(doorEast, 1.4f + RowSpacing - 1.6f, true, true));
-            // Park path along the top, joined by the four side-street pavements.
-            int pWestEdge = WalkNode(MapWestX, ParkWalkZ, true), pWestW = WalkNode(westW, ParkWalkZ), pWestE = WalkNode(westE, ParkWalkZ);
-            int pPlaza = WalkNode(PlazaCenter.x, ParkWalkZ);
-            // In the metropolis the airport terminal stands on the far end of the park path, so walkers leave before it.
-            float parkEastEnd = cityTier >= 2 ? 44f : MapEastX;
-            int pEastW = WalkNode(eastW, ParkWalkZ), pEastE = WalkNode(eastE, ParkWalkZ), pEastEdge = WalkNode(parkEastEnd, ParkWalkZ, true);
-            WalkChain(pWestEdge, pWestW, pWestE, pPlaza, pEastW, pEastE, pEastEdge);
-            WalkLink(nWestW, pWestW);
+            // Neighbour shop doors: the node is just outside, people disappear inside under the roof.
+            float frontRow = 1.4f, backRow = 1.4f + RowSpacing;
+            AddDoor(nDoorW, doorWest, frontRow);
+            AddDoor(nDoorE, doorEast, frontRow);
+            AddDoor(bDoorW, doorWest, backRow);
+            AddDoor(bDoorE, doorEast, backRow);
+            // Park path along the top, joined by the four side-street pavements. In the metropolis the airport
+            // stands at its east end, so there the path has no exit east.
+            int pWestEdge = WalkNode(MapWestX, ParkWalkZ), pWestW = WalkNode(westW, ParkWalkZ), pWestE = WalkNode(westE, ParkWalkZ);
+            plazaNode = WalkNode(PlazaCenter.x, ParkWalkZ);
+            int pEastW = WalkNode(eastW, ParkWalkZ), pEastE = WalkNode(eastE, ParkWalkZ);
+            WalkChain(pWestEdge, pWestW, pWestE, plazaNode, pEastW, pEastE);
+            if (cityTier < 2) { int pEastEdge = WalkNode(MapEastX, ParkWalkZ); WalkChain(pEastE, pEastEdge); edgeNodes.Add(pEastEdge); }
+            WalkChain(nWestW, pWestW);
             WalkChain(nWestE, bWest, pWestE);
             WalkChain(nEastW, bEast, pEastW);
-            WalkLink(nEastE, pEastE);
+            WalkChain(nEastE, pEastE);
+            edgeNodes.AddRange(new[] { nWestEdge, nEastEdge, south[0], south[south.Count - 1], pWestEdge });
             // A loop round the fountain, clear of the basin and the plaza benches.
-            int[] ring = new int[8];
-            for (int i = 0; i < ring.Length; i++)
+            for (int i = 0; i < ringNodes.Length; i++)
             {
                 float angle = -Mathf.PI * 0.5f + i * Mathf.PI / 4f;
-                ring[i] = WalkNode(PlazaCenter.x + Mathf.Cos(angle) * 2.2f, PlazaCenter.z + Mathf.Sin(angle) * 2.2f);
+                ringNodes[i] = WalkNode(PlazaCenter.x + Mathf.Cos(angle) * 2.2f, PlazaCenter.z + Mathf.Sin(angle) * 2.2f);
             }
-            for (int i = 0; i < ring.Length; i++) WalkLink(ring[i], ring[(i + 1) % ring.Length]);
-            WalkLink(pPlaza, ring[0]);
+            for (int i = 0; i < ringNodes.Length; i++) WalkChain(ringNodes[i], ringNodes[(i + 1) % ringNodes.Length]);
+            WalkChain(plazaNode, ringNodes[0]);
+        }
+
+        private void AddDoor(int pavementNode, float x, float rowZ)
+        {
+            int door = WalkNode(x, rowZ - 2.0f);
+            WalkChain(pavementNode, door);
+            doorNodes.Add(door);
+            doorInsides.Add(new Vector3(x, 0.08f, rowZ + 0.4f));
         }
 
         private void BuildWalkers()
         {
             BuildWalkGraph();
-            int count = cityTier == 0 ? 10 : cityTier == 1 ? 14 : 18;
+            int count = cityTier == 0 ? 16 : cityTier == 1 ? 20 : 24;
             Transform holder = new GameObject("City walkers").transform;
             for (int i = 0; i < count; i++)
             {
@@ -125,13 +165,11 @@ namespace RepairTown
                 Walker walker = new Walker
                 {
                     kind = kind,
-                    speed = kind == WalkerKind.Skater ? 2.6f : kind == WalkerKind.Child ? 1.7f : kind == WalkerKind.Elder ? 0.8f : 1.3f
+                    speed = (kind == WalkerKind.Skater ? 2.6f : kind == WalkerKind.Child ? 1.7f : kind == WalkerKind.Elder ? 0.8f : 1.3f) * Random.Range(0.9f, 1.1f)
                 };
-                walker.speed *= Random.Range(0.9f, 1.1f);
                 walker.root = new GameObject("Passer-by " + kind).transform;
                 walker.root.SetParent(holder);
-                Color shirt = BagColors[(i + 2) % BagColors.Length];
-                GameObject person = CreatePerson("Passer-by", Vector3.zero, shirt, walker.root, out _, out _, out _, out _);
+                GameObject person = CreatePerson("Passer-by", Vector3.zero, BagColors[(i + 2) % BagColors.Length], walker.root, out _, out _, out _, out _);
                 walker.animator = person.GetComponentInChildren<Animator>();
                 if (kind == WalkerKind.Skater)
                 {
@@ -147,86 +185,330 @@ namespace RepairTown
                     walker.bag.transform.SetParent(walker.root, false);
                     SoftCube("Shopping bag", new Vector3(0.34f, 0.55f, 0f), new Vector3(0.24f, 0.30f, 0.13f), bag, walker.bag.transform);
                     SoftCube("Shopping bag handle", new Vector3(0.34f, 0.75f, 0f), new Vector3(0.16f, 0.08f, 0.02f), Color.Lerp(bag, Navy, 0.4f), walker.bag.transform);
+                    walker.bag.SetActive(Random.value < 0.35f);
+                    AddUmbrella(walker, BagColors[(i + 1) % BagColors.Length]);
                 }
                 if (kind == WalkerKind.Child) walker.root.localScale = Vector3.one * 0.72f;
-                walker.baseScale = walker.root.localScale;
-                // Start part-way along a random pavement so the town is busy from the first frame.
-                int from = Random.Range(0, walkNodes.Count);
-                List<int> links = walkLinks[from];
-                walker.from = from;
-                walker.to = links[Random.Range(0, links.Count)];
-                walker.position = Vector3.Lerp(walkNodes[walker.from], walkNodes[walker.to], Random.Range(0.1f, 0.9f));
-                if (walker.bag != null) walker.bag.SetActive(kind == WalkerKind.Shopper);
-                walker.root.position = walker.position;
                 walkers.Add(walker);
+                // Two thirds start somewhere in town (the scene is just loading), the rest arrive later.
+                if (i % 3 == 2) { walker.state = WalkerState.Offstage; walker.root.gameObject.SetActive(false); continue; }
+                int start;
+                do start = Random.Range(0, walkNodes.Count); while (edgeNodes.Contains(start) || doorNodes.Contains(start));
+                Appear(walker, walkNodes[start]);
+                walker.node = start;
+                Plan(walker, Arrival.Initial);
             }
         }
 
-        // Back in at a random sink (map edge or neighbour door). Coming out of a shop means carrying a bag.
-        private void RespawnWalker(Walker walker)
+        private void Appear(Walker walker, Vector3 at)
         {
-            int sink = walkSinks[Random.Range(0, walkSinks.Count)];
-            walker.from = sink;
-            walker.to = walkLinks[sink][0];
-            walker.position = walkNodes[sink];
-            if (walker.bag != null) walker.bag.SetActive(doorSinks.Contains(sink) || (walker.kind == WalkerKind.Shopper && Random.value < 0.5f));
+            walker.position = at;
+            walker.side = Vector3.zero;
+            walker.root.position = at;
+            walker.root.gameObject.SetActive(true);
+            walker.state = WalkerState.Walking;
+            walker.waiting = false;
+            walker.committed = -1;
+        }
+
+        private void Disappear(Walker walker, WalkerState state)
+        {
+            walker.root.gameObject.SetActive(false);
+            walker.state = state;
+            walker.path.Clear();
+        }
+
+        // A short visit: one or two shops or the fountain, then home the natural way.
+        private void Plan(Walker walker, Arrival arrival)
+        {
+            walker.goals.Clear();
+            int visits = Random.value < 0.4f ? 2 : 1;
+            for (int v = 0; v < visits; v++)
+            {
+                if (Random.value < 0.28f) walker.goals.Add(new Goal { kind = GoalKind.Plaza, node = plazaNode });
+                else walker.goals.Add(new Goal { kind = GoalKind.Door, node = doorNodes[Random.Range(0, doorNodes.Count)] });
+            }
+            if (arrival == Arrival.Car && walker.car != null) walker.goals.Add(new Goal { kind = GoalKind.Car, node = bayNodes[walker.car.bay] });
+            else if (vehicles.Count > 0 && Random.value < 0.4f) walker.goals.Add(new Goal { kind = GoalKind.BusStop, node = busNode });
+            else walker.goals.Add(new Goal { kind = GoalKind.Edge, node = edgeNodes[Random.Range(0, edgeNodes.Count)] });
+            walker.goal = 0;
+            PlanLeg(walker);
+        }
+
+        private void PlanLeg(Walker walker)
+        {
+            walker.path.Clear();
+            walker.step = 0;
+            walker.committed = -1;
+            walker.after = AfterPath.None;
+            if (walker.goal >= walker.goals.Count) walker.goals.Add(new Goal { kind = GoalKind.Edge, node = edgeNodes[Random.Range(0, edgeNodes.Count)] });
+            Goal goal = walker.goals[walker.goal];
+            AppendRoute(walker, walker.node, goal.node);
+            walker.node = goal.node;
+            switch (goal.kind)
+            {
+                case GoalKind.Door:
+                    walker.door = doorNodes.IndexOf(goal.node);
+                    walker.inside = doorInsides[walker.door];
+                    walker.path.Add(walker.inside);
+                    walker.after = AfterPath.EnterShop;
+                    break;
+                case GoalKind.Plaza:
+                    // Once round the fountain.
+                    for (int i = 0; i <= ringNodes.Length; i++) walker.path.Add(walkNodes[ringNodes[i % ringNodes.Length]]);
+                    walker.path.Add(walkNodes[plazaNode]);
+                    break;
+                case GoalKind.BusStop:
+                    int waiting = 0;
+                    foreach (Walker other in walkers) if (other != walker && (other.state == WalkerState.WaitingBus || other.after == AfterPath.WaitBus)) waiting++;
+                    walker.path.Add(new Vector3(BusStopX - 1.2f + (waiting % 4) * 0.8f, 0.08f, -4.3f));
+                    walker.after = AfterPath.WaitBus;
+                    break;
+                case GoalKind.Car:
+                    walker.path.Add(walker.car.root.position + new Vector3(0.2f, 0.08f, -0.95f));
+                    walker.after = AfterPath.EnterCar;
+                    break;
+                case GoalKind.Edge:
+                    walker.after = AfterPath.LeaveEdge;
+                    break;
+            }
+        }
+
+        // Breadth-first route through the pavement graph; appends node positions after `from`.
+        private void AppendRoute(Walker walker, int from, int to)
+        {
+            if (from < 0 || from == to) { if (to >= 0 && from < 0) walker.path.Add(walkNodes[to]); return; }
+            int[] previous = new int[walkNodes.Count];
+            for (int i = 0; i < previous.Length; i++) previous[i] = -1;
+            Queue<int> open = new Queue<int>();
+            open.Enqueue(from);
+            previous[from] = from;
+            while (open.Count > 0)
+            {
+                int n = open.Dequeue();
+                if (n == to) break;
+                foreach (int m in walkLinks[n])
+                    if (previous[m] < 0) { previous[m] = n; open.Enqueue(m); }
+            }
+            if (previous[to] < 0) return;
+            int start = walker.path.Count;
+            for (int n = to; n != from; n = previous[n]) walker.path.Insert(start, walkNodes[n]);
+        }
+
+        // Out of a vehicle onto the pavement: taxi passengers step onto the north kerb, drivers walk to their bay.
+        private void WalkerLeavesVehicle(Walker walker, Vector3 at, bool northKerb)
+        {
+            Appear(walker, at);
+            walker.path.Clear();
+            walker.step = 0;
+            if (northKerb)
+            {
+                int nearest = northNodes[0];
+                foreach (int n in northNodes) if (Mathf.Abs(walkNodes[n].x - at.x) < Mathf.Abs(walkNodes[nearest].x - at.x)) nearest = n;
+                walker.path.Add(new Vector3(at.x, 0.08f, NorthWalkZ));
+                walker.node = nearest;
+                walker.path.Add(walkNodes[nearest]);
+                PlanWithLeadIn(walker, Arrival.Taxi);
+            }
+            else
+            {
+                walker.node = bayNodes[walker.car.bay];
+                walker.path.Add(walkNodes[walker.node]);
+                PlanWithLeadIn(walker, Arrival.Car);
+            }
+        }
+
+        // Keeps the walk to the pavement already in the path, then adds the planned route after it.
+        private void PlanWithLeadIn(Walker walker, Arrival arrival)
+        {
+            List<Vector3> leadIn = new List<Vector3>(walker.path);
+            Plan(walker, arrival);
+            walker.path.InsertRange(0, leadIn);
+        }
+
+        // The bus has stopped: people waiting board it, and a few passengers get off.
+        private void OnBusAtStop(Vector3 door)
+        {
+            foreach (Walker walker in walkers)
+            {
+                if (walker.state != WalkerState.WaitingBus) continue;
+                walker.state = WalkerState.Walking;
+                walker.path.Clear();
+                walker.step = 0;
+                walker.committed = -1;
+                walker.path.Add(door);
+                walker.after = AfterPath.BoardBus;
+            }
+            int alight = Random.Range(1, 4);
+            for (int i = 0; i < alight; i++)
+            {
+                Walker rider = ReserveOffstageWalker();
+                if (rider == null) break;
+                Appear(rider, door + new Vector3(i * 0.45f, 0f, 0f));
+                rider.path.Clear();
+                rider.step = 0;
+                rider.path.Add(walkNodes[busNode]);
+                rider.node = busNode;
+                PlanWithLeadIn(rider, Arrival.Bus);
+            }
+        }
+
+        private bool SomeoneBoarding()
+        {
+            foreach (Walker walker in walkers) if (walker.state == WalkerState.Walking && walker.after == AfterPath.BoardBus) return true;
+            return false;
+        }
+
+        private Walker ReserveOffstageWalker()
+        {
+            int start = Random.Range(0, Mathf.Max(1, walkers.Count));
+            for (int i = 0; i < walkers.Count; i++)
+            {
+                Walker walker = walkers[(start + i) % walkers.Count];
+                if (walker.state != WalkerState.Offstage || walker.retired) continue;
+                walker.state = WalkerState.Reserved;
+                if (walker.bag != null) walker.bag.SetActive(false);
+                return walker;
+            }
+            return null;
         }
 
         private void TickWalkers(float dt)
         {
             for (int c = 0; c < crosswalkWanted.Count; c++) crosswalkWanted[c] = false;
+            // Someone walks in from beyond the view every few seconds while the town is quiet.
+            if (Time.time >= nextArrival)
+            {
+                nextArrival = Time.time + Random.Range(2.5f, 5f);
+                int active = 0;
+                foreach (Walker w in walkers) if (w.state != WalkerState.Offstage && w.state != WalkerState.Reserved) active++;
+                if (active < walkers.Count * 0.65f)
+                {
+                    Walker walker = ReserveOffstageWalker();
+                    if (walker != null)
+                    {
+                        int edge = edgeNodes[Random.Range(0, edgeNodes.Count)];
+                        Appear(walker, walkNodes[edge]);
+                        walker.node = edge;
+                        Plan(walker, Arrival.Walk);
+                    }
+                }
+            }
             foreach (Walker walker in walkers)
             {
-                if (!walker.root.gameObject.activeSelf) continue;
-                Vector3 target = walkNodes[walker.to];
-                Vector3 toTarget = target - walker.position;
-                float distance = toTarget.magnitude;
-                Vector3 direction = distance > 0.001f ? toTarget / distance : walker.root.forward;
-                walker.waiting = CrossingUnsafe(walker.position, target);
-                if (!walker.waiting)
+                switch (walker.state)
                 {
-                    float step = walker.speed * dt;
-                    if (step >= distance)
-                    {
-                        walker.position = target;
-                        List<int> links = walkLinks[walker.to];
-                        if (walkSinks.Contains(walker.to)) { RespawnWalker(walker); continue; }
-                        // Pick any next pavement except straight back, unless it is a dead end.
-                        int next = links[Random.Range(0, links.Count)];
-                        if (next == walker.from && links.Count > 1)
-                            next = links[(links.IndexOf(next) + 1 + Random.Range(0, links.Count - 1)) % links.Count];
-                        walker.from = walker.to;
-                        walker.to = next;
-                    }
-                    else walker.position += direction * step;
+                    case WalkerState.Offstage:
+                    case WalkerState.Reserved:
+                        continue;
+                    case WalkerState.InShop:
+                        walker.timer -= dt;
+                        if (walker.timer > 0f) continue;
+                        // Out of the shop with a bag, on to the next stop.
+                        Appear(walker, walker.inside);
+                        if (walker.bag != null) walker.bag.SetActive(true);
+                        walker.path.Clear();
+                        walker.step = 0;
+                        walker.path.Add(walkNodes[doorNodes[walker.door]]);
+                        walker.after = AfterPath.None;
+                        walker.goal++;
+                        walker.timer = -1f;
+                        continue;
+                    case WalkerState.WaitingBus:
+                        SetAnimation(walker.animator, "Idle");
+                        walker.root.rotation = Quaternion.Slerp(walker.root.rotation, Quaternion.LookRotation(Vector3.back), Mathf.Min(1f, dt * 4f));
+                        continue;
                 }
-                // Keep right of the pavement centre so people walking the other way pass each other. The front
-                // pavement is only one person wide between the customers' line and the benches, so it stays centred.
-                bool frontPavement = Mathf.Abs(walker.position.z - NorthWalkZ) < 0.05f && Mathf.Abs(direction.z) < 0.1f;
-                Vector3 right = frontPavement ? Vector3.zero : new Vector3(direction.z, 0f, -direction.x) * 0.3f;
-                walker.side = Vector3.Lerp(walker.side, right, Mathf.Min(1f, dt * 4f));
-                walker.root.position = walker.position + walker.side;
-                if (direction.sqrMagnitude > 0.5f)
-                    walker.root.rotation = Quaternion.Slerp(walker.root.rotation, Quaternion.LookRotation(direction), Mathf.Min(1f, dt * 8f));
-                // Grow out of / shrink into a sink instead of popping in and out.
-                float edge = 1.5f;
-                if (walkSinks.Contains(walker.from)) edge = Mathf.Min(edge, (walker.position - walkNodes[walker.from]).magnitude);
-                if (walkSinks.Contains(walker.to)) edge = Mathf.Min(edge, (walkNodes[walker.to] - walker.position).magnitude);
-                walker.root.localScale = walker.baseScale * Mathf.Clamp(edge / 1.5f, 0.05f, 1f);
-                SetAnimation(walker.animator, walker.waiting || walker.kind == WalkerKind.Skater ? "Idle" : "Walk");
+                StepWalker(walker, dt);
             }
         }
 
-        // A walker about to step onto a zebra waits while a car will drive over it, and asks cars that can
-        // still stop in time to do so. Once on the zebra the walker keeps going.
+        private void StepWalker(Walker walker, float dt)
+        {
+            if (walker.step >= walker.path.Count) { PathDone(walker); return; }
+            Vector3 target = walker.path[walker.step];
+            Vector3 toTarget = target - walker.position;
+            toTarget.y = 0f;
+            float distance = toTarget.magnitude;
+            Vector3 direction = distance > 0.001f ? toTarget / distance : walker.root.forward;
+            walker.waiting = walker.committed != walker.step && CrossingUnsafe(walker.position, target);
+            if (!walker.waiting && walker.committed != walker.step && CrossesStreet(walker.position, target)) walker.committed = walker.step;
+            if (!walker.waiting)
+            {
+                float move = walker.speed * dt;
+                if (move >= distance) { walker.position = target; walker.step++; walker.committed = -1; }
+                else walker.position += direction * move;
+            }
+            // Keep right of the pavement centre so people walking the other way pass each other. The front
+            // pavement is only one person wide between the customers' line and the benches, so it stays centred.
+            bool frontPavement = Mathf.Abs(walker.position.z - NorthWalkZ) < 0.05f && Mathf.Abs(direction.z) < 0.1f;
+            bool onGraph = walker.after == AfterPath.None || walker.step < walker.path.Count - 1;
+            Vector3 right = frontPavement || !onGraph ? Vector3.zero : new Vector3(direction.z, 0f, -direction.x) * 0.3f;
+            walker.side = Vector3.Lerp(walker.side, right, Mathf.Min(1f, dt * 4f));
+            walker.root.position = walker.position + walker.side;
+            if (direction.sqrMagnitude > 0.5f)
+                walker.root.rotation = Quaternion.Slerp(walker.root.rotation, Quaternion.LookRotation(direction), Mathf.Min(1f, dt * 8f));
+            SetAnimation(walker.animator, walker.waiting || walker.kind == WalkerKind.Skater ? "Idle" : "Walk");
+        }
+
+        private void PathDone(Walker walker)
+        {
+            switch (walker.after)
+            {
+                case AfterPath.EnterShop:
+                    Disappear(walker, WalkerState.InShop);
+                    walker.timer = Random.Range(5f, 12f);
+                    return;
+                case AfterPath.WaitBus:
+                    walker.state = WalkerState.WaitingBus;
+                    return;
+                case AfterPath.BoardBus:
+                case AfterPath.LeaveEdge:
+                    Disappear(walker, WalkerState.Offstage);
+                    return;
+                case AfterPath.Deliver:
+                    CourierDelivered(walker);
+                    return;
+                case AfterPath.BackToVan:
+                    CourierBack(walker);
+                    return;
+                case AfterPath.EnterCar:
+                    Vehicle car = walker.car;
+                    walker.car = null;
+                    Disappear(walker, WalkerState.Offstage);
+                    if (car != null) LeaveBay(car);
+                    return;
+            }
+            // Arrived at a plaza loop end or back outside a shop: the next goal (InShop already advanced it).
+            if (walker.timer < 0f) walker.timer = 0f;
+            else walker.goal++;
+            PlanLeg(walker);
+        }
+
+        private bool CrossesStreet(Vector3 position, Vector3 target)
+        {
+            Vector3 middle = (position + target) * 0.5f;
+            foreach (Rect area in crosswalks) if (Contains(area, middle)) return true;
+            return false;
+        }
+
+        // A walker about to step onto a zebra waits for the green man at lights, or for cars to stop or pass
+        // elsewhere (and asks cars that can still stop in time to do so). Once on the zebra they keep going.
         private bool CrossingUnsafe(Vector3 position, Vector3 target)
         {
-            if (vehicles.Count == 0) return false;
             Vector3 middle = (position + target) * 0.5f;
             for (int c = 0; c < crosswalks.Count; c++)
             {
                 Rect area = crosswalks[c];
                 if (!Contains(area, middle) || Contains(area, position)) continue;
+                TrafficSignal signal = crosswalkSignals[c];
+                if (signal != null)
+                {
+                    if (PhaseOf(signal) != SignalPhase.Walk || WalkTimeLeft(signal) < 2f) return true;
+                    foreach (Vehicle vehicle in vehicles)
+                        if (BodyInside(vehicle, area) || (vehicle.current >= 0.3f && !vehicle.parked && PathEnters(vehicle, area, ThreatProbes))) return true;
+                    return false;
+                }
                 foreach (Vehicle vehicle in vehicles)
                     if (Threatens(vehicle, area)) { crosswalkWanted[c] = true; return true; }
                 return false;

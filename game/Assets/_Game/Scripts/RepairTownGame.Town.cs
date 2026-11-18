@@ -29,16 +29,22 @@ namespace RepairTown
 
         private static Vector3 DoorPoint(ShopRuntime shop) { return shop.center + new Vector3(0f, 0.12f, DoorOffset); }
 
-        // Customers appear at one end of the shop's pavement and leave towards the other end.
-        private static Vector3 ShopEntrance(ShopRuntime shop)
+        // Customers step out of a neighbour shop on their row (the west one is nearer for the west workshops)
+        // and leave into one, so nobody pops up on the pavement. Inside points are hidden under the neighbour's roof.
+        private static readonly float[] NeighbourDoorX = { -13.9f, 30.1f };
+
+        private static float PickNeighbourDoor(ShopRuntime shop)
         {
-            return new Vector3(shop.center.x + (shop.index % 2 == 0 ? -10f : 10f), 0.12f, WalkwayZ(shop.center));
+            return UnityEngine.Random.value < (shop.center.x < 0f ? 0.75f : 0.5f) ? NeighbourDoorX[0] : NeighbourDoorX[1];
         }
 
-        private static Vector3 ShopExit(ShopRuntime shop)
-        {
-            return new Vector3(shop.center.x + (shop.index % 2 == 0 ? 10f : -10f), 0.12f, WalkwayZ(shop.center));
-        }
+        private static Vector3 DoorInsidePoint(ShopRuntime shop, float x) { return new Vector3(x, 0.12f, shop.center.z + 0.4f); }
+
+        private static Vector3 DoorOutsidePoint(ShopRuntime shop, float x) { return new Vector3(x, 0.12f, shop.center.z - 2.0f); }
+
+        private static Vector3 ShopEntrance(ShopRuntime shop) { return DoorInsidePoint(shop, PickNeighbourDoor(shop)); }
+
+        private static Vector3 ShopExit(ShopRuntime shop) { return DoorInsidePoint(shop, PickNeighbourDoor(shop)); }
 
         private static Vector3 OnWalkway(ShopRuntime shop, float x) { return new Vector3(x, 0.12f, WalkwayZ(shop.center)); }
 
@@ -47,7 +53,14 @@ namespace RepairTown
 
         private static void RouteToQueue(CustomerAgent customer, Vector3 slot)
         {
-            if (NearWalkway(customer.shop, customer.body.transform.position))
+            Vector3 p = customer.body.transform.position;
+            bool besideShop = Mathf.Abs(p.x - customer.shop.center.x) > 4.7f;
+            // Still in (or at) a neighbour's doorway: out of the door first, then along the pavement.
+            if (besideShop && p.z > customer.shop.center.z - 2.1f)
+                customer.SetRoute(DoorOutsidePoint(customer.shop, p.x), OnWalkway(customer.shop, p.x), OnWalkway(customer.shop, slot.x), slot);
+            else if (besideShop)
+                customer.SetRoute(OnWalkway(customer.shop, p.x), OnWalkway(customer.shop, slot.x), slot);
+            else if (NearWalkway(customer.shop, p))
                 customer.SetRoute(OnWalkway(customer.shop, slot.x), slot);
             else customer.SetRoute(slot);
         }
@@ -63,7 +76,8 @@ namespace RepairTown
         private static void RouteOut(CustomerAgent customer)
         {
             Vector3 door = DoorPoint(customer.shop);
-            customer.SetRoute(door, OnWalkway(customer.shop, door.x), ShopExit(customer.shop));
+            Vector3 exit = ShopExit(customer.shop);
+            customer.SetRoute(door, OnWalkway(customer.shop, door.x), OnWalkway(customer.shop, exit.x), DoorOutsidePoint(customer.shop, exit.x), exit);
         }
 
         // Second-row pavement, verge and lamps; the park now sits behind the second row.
@@ -134,7 +148,7 @@ namespace RepairTown
                         float dx = Mathf.Abs(p.x - c.x);
                         bool inSideWall = dx > 4.25f && dx < 4.65f && p.z > c.z - 1.25f && p.z < c.z + 4.45f;
                         bool inCounter = p.x > c.x - 4.14f && p.x < c.x - 3.26f && p.z > c.z - 1.74f && p.z < c.z - 0.46f;
-                        bool crossedFront = (previous.z - frontZ) * (p.z - frontZ) < 0f && Mathf.Abs(p.x - c.x) > 1.5f;
+                        bool crossedFront = (previous.z - frontZ) * (p.z - frontZ) < 0f && Mathf.Abs(p.x - c.x) > 1.5f && Mathf.Abs(p.x - c.x) < 4.8f;
                         if (inSideWall || inCounter || crossedFront)
                         {
                             passed = false;

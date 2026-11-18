@@ -3,9 +3,9 @@ using UnityEngine;
 
 namespace RepairTown
 {
-    // Street network around the workshop block: two side streets with junctions and zebra crossings,
-    // a pavement on both sides of the main street, a plaza with a fountain, and traffic that keeps
-    // to its lane, turns into side streets, follows the car ahead and stops for people on crossings.
+    // Street network around the workshop block. Two side streets end in a turning bulb by the park, the
+    // main street has a parking strip and a pavement on its far side, a bus stop, and two crossings with
+    // traffic lights. Street lamps line every pavement and light up at night. The park has a fountain plaza.
     public sealed partial class RepairTownGame
     {
         private const float WestStreetX = -24.5f;
@@ -14,41 +14,59 @@ namespace RepairTown
         private const float SidewalkOffset = 2.45f;
         private const float SidewalkWidth = 1.6f;
         private const float StreetNorthEnd = 21.9f;
+        private const float TurnBulbZ = 19.6f;
         private const float NorthWalkZ = -5.3f;
-        private const float SouthWalkZ = -10.45f;
+        private const float ParkingZ = -10.65f;
+        private const float SouthWalkZ = -12.45f;
         private const float BackWalkZ = 8.2f;
         private const float ParkWalkZ = 22.6f;
-        private const float MapWestX = -48f;
-        private const float MapEastX = 81f;
+        // Far outside the widest view, so people and cars come and go out of sight.
+        private const float MapWestX = -75f;
+        private const float MapEastX = 105f;
+        private const float BusStopX = 27.4f;
+        private const float BusDoorX = 25.0f;
         private static readonly Vector3 PlazaCenter = new Vector3(5.5f, 0f, 26f);
         private static readonly Color Pavement = new Color(0.91f, 0.82f, 0.66f);
+        // Parallel parking bays on the far side of the main street, clear of both crossings.
+        private static readonly float[] ParkingBays = { -19.6f, -16.0f, 2.2f, 5.8f, 9.4f, 13.0f, 28.6f, 32.2f };
+        private static readonly Color SignalOff = new Color(0.16f, 0.20f, 0.24f);
 
         private readonly List<Rect> crosswalks = new List<Rect>();
         // Busy: someone is on the zebra. Wanted: someone waits at the kerb, so cars that can still stop in time do.
         private readonly List<bool> crosswalkBusy = new List<bool>();
         private readonly List<bool> crosswalkWanted = new List<bool>();
+        private readonly List<TrafficSignal> crosswalkSignals = new List<TrafficSignal>();
         private readonly List<Rect> junctions = new List<Rect>();
-        private readonly List<Vehicle> vehicles = new List<Vehicle>();
-        private static readonly float[] CrossingProbes = { 1.2f, 2.2f, 3.2f, 4.2f };
-        private static readonly float[] FollowProbes = { 1.6f, 2.8f, 4.0f };
-        private static readonly float[] ThreatProbes = { 1f, 2f, 3f, 4f, 5f, 6f };
-        private Vector3[][] carRoutes;
         private Transform fountainSpray;
 
-        private sealed class Vehicle
+        // Lights at a crossing: cars get green, amber, then red while people walk.
+        private sealed class TrafficSignal
         {
-            public int id;
-            public Transform root;
-            public Vector3[] route;
-            public int leg;
-            public float speed;
-            public float current;
-            public Vector3 heading;
-            public Vehicle waitingFor;
-            public bool waiting;
-            public bool bicycle;
-            public Animator rider;
-            public Vector3 baseScale = Vector3.one;
+            public float offset;
+            public readonly List<Renderer> carRed = new List<Renderer>();
+            public readonly List<Renderer> carAmber = new List<Renderer>();
+            public readonly List<Renderer> carGreen = new List<Renderer>();
+            public readonly List<Renderer> walkRed = new List<Renderer>();
+            public readonly List<Renderer> walkGreen = new List<Renderer>();
+            public int shown = -1;
+        }
+
+        private enum SignalPhase { CarGreen, CarAmber, AllRed, Walk, WalkEnding }
+        private const float SignalCycle = 24f;
+
+        private static SignalPhase PhaseOf(TrafficSignal signal)
+        {
+            float t = Mathf.Repeat(Time.time + signal.offset, SignalCycle);
+            if (t < 13f) return SignalPhase.CarGreen;
+            if (t < 15f) return SignalPhase.CarAmber;
+            if (t < 16f) return SignalPhase.AllRed;
+            if (t < 21f) return SignalPhase.Walk;
+            return SignalPhase.WalkEnding;
+        }
+
+        private static float WalkTimeLeft(TrafficSignal signal)
+        {
+            return 21f - Mathf.Repeat(Time.time + signal.offset, SignalCycle);
         }
 
         // Flat street pieces go under the static ground root; the fountain spray stays live.
@@ -59,7 +77,8 @@ namespace RepairTown
                 float length = StreetNorthEnd + 9.65f;
                 // Sits a little above the main street so its markings never flicker at the junction.
                 Cube("Side street", new Vector3(street, 0.045f, (StreetNorthEnd - 9.65f) * 0.5f), new Vector3(SideStreetWidth, 0.07f, length), Road, ground);
-                for (float z = -2f; z < StreetNorthEnd - 1.5f; z += 4f)
+                Cylinder("Side street turning bulb", new Vector3(street, 0.045f, TurnBulbZ), new Vector3(4.2f, 0.035f, 4.2f), Road, ground);
+                for (float z = -2f; z < TurnBulbZ - 3f; z += 4f)
                     Cube("Side street marking", new Vector3(street, 0.087f, z), new Vector3(0.07f, 0.01f, 1.8f), Cream, ground);
                 for (int side = -1; side <= 1; side += 2)
                     Cube("Side sidewalk", new Vector3(street + side * SidewalkOffset, 0.02f, (StreetNorthEnd - 3.1f) * 0.5f), new Vector3(SidewalkWidth, 0.08f, StreetNorthEnd + 3.1f), Pavement, ground);
@@ -67,14 +86,27 @@ namespace RepairTown
                 for (int stripe = 0; stripe < 4; stripe++)
                     Cube("Side zebra", new Vector3(street, 0.088f, -6.0f + stripe * 0.48f), new Vector3(2.9f, 0.012f, 0.3f), Cream, ground);
                 crosswalks.Add(new Rect(street - SideStreetWidth * 0.5f, -6.3f, SideStreetWidth, 2.0f));
+                crosswalkSignals.Add(null);
                 junctions.Add(new Rect(street - SideStreetWidth * 0.5f - 0.3f, -9.65f, SideStreetWidth + 0.6f, 3.3f));
+                // Stop line before the zebra for cars leaving the side street.
+                Cube("Side street stop line", new Vector3(street - 0.8f, 0.088f, -3.05f), new Vector3(1.5f, 0.012f, 0.18f), Cream, ground);
             }
-            // A second zebra across the main street, between the electronics store and the east neighbour.
+            BuildParkingStrip(ground);
+            // Two signal-controlled crossings over the main street; the stripes continue over the parking strip.
             for (int stripe = 0; stripe < 3; stripe++)
+            {
                 Cube("Workshop pedestrian crossing", new Vector3(21.2f + stripe * 0.8f, 0.065f, -7.95f), new Vector3(0.5f, 0.012f, 2.8f), Cream, ground);
+                Cube("Parking strip crossing", new Vector3(21.2f + stripe * 0.8f, 0.075f, ParkingZ), new Vector3(0.5f, 0.012f, 1.8f), Cream, ground);
+            }
+            for (int stripe = 0; stripe < 6; stripe++)
+                Cube("Parking strip crossing", new Vector3(-8.7f + stripe * 1.15f, 0.075f, ParkingZ), new Vector3(0.58f, 0.012f, 1.8f), Cream, ground);
             crosswalks.Add(new Rect(20.8f, -9.65f, 2.4f, 3.3f));
+            crosswalkSignals.Add(BuildSignal(20.8f, 23.2f, 0f, ground));
             crosswalks.Add(new Rect(-9.0f, -9.65f, 6.4f, 3.3f));
+            crosswalkSignals.Add(BuildSignal(-9.0f, -2.6f, 9f, ground));
             for (int c = 0; c < crosswalks.Count; c++) { crosswalkBusy.Add(false); crosswalkWanted.Add(false); }
+            BuildBusStop(ground);
+            BuildStreetLamps(ground);
 
             // Plaza with a fountain in the park, reached from the park path.
             Color stone = new Color(0.80f, 0.78f, 0.72f), water = new Color(0.45f, 0.72f, 0.86f);
@@ -98,6 +130,110 @@ namespace RepairTown
                 if (p.z < PlazaCenter.z - 3f) continue; // keep the entrance from the park path open
                 PlaceSizedModel(flowers[i % flowers.Length], "Plaza flowers", p, new Vector3(0.7f, 0.5f, 0.7f), i * 45f, live, true, 0.02f);
             }
+        }
+
+        // Parking strip with painted bays between the main street and the far pavement.
+        private static void BuildParkingStrip(Transform ground)
+        {
+            Color asphalt = Color.Lerp(Road, Cream, 0.12f), line = new Color(0.96f, 0.95f, 0.90f);
+            Cube("Parking strip", new Vector3(16.5f, 0.03f, ParkingZ), new Vector3(229f, 0.07f, 2.0f), asphalt, ground);
+            Cube("Parking kerb", new Vector3(16.5f, 0.07f, ParkingZ - 1.02f), new Vector3(229f, 0.1f, 0.12f), new Color(0.80f, 0.79f, 0.75f), ground);
+            foreach (float bay in ParkingBays)
+                for (int end = -1; end <= 1; end += 2)
+                    Cube("Parking bay line", new Vector3(bay + end * 1.8f, 0.07f, ParkingZ - 0.05f), new Vector3(0.08f, 0.01f, 1.7f), line, ground);
+            foreach (float x in new[] { -17.8f, 7.6f, 30.4f })
+            {
+                Cylinder("Parking sign post", new Vector3(x, 0.9f, SouthWalkZ - 0.65f), new Vector3(0.07f, 0.9f, 0.07f), Navy, ground);
+                SoftCube("Parking sign", new Vector3(x, 1.95f, SouthWalkZ - 0.65f), new Vector3(0.55f, 0.55f, 0.06f), new Color(0.22f, 0.45f, 0.80f), ground);
+                SoftCube("Parking sign letter", new Vector3(x, 1.95f, SouthWalkZ - 0.69f), new Vector3(0.16f, 0.34f, 0.02f), Color.white, ground);
+            }
+        }
+
+        // Traffic lights on both kerbs: a car head facing each lane and a small walk/stop head for people.
+        private TrafficSignal BuildSignal(float xMin, float xMax, float offset, Transform ground)
+        {
+            TrafficSignal signal = new TrafficSignal { offset = offset };
+            Color pole = new Color(0.30f, 0.33f, 0.36f);
+            // North kerb serves westbound cars (they arrive from the east), south kerb eastbound ones.
+            Vector3[] feet = { new Vector3(xMax + 0.45f, 0f, -6.05f), new Vector3(xMin - 0.45f, 0f, -9.95f) };
+            for (int k = 0; k < feet.Length; k++)
+            {
+                Vector3 f = feet[k];
+                float face = k == 0 ? 1f : -1f; // the car head faces the oncoming lane along x
+                Cylinder("Signal pole", f + new Vector3(0f, 1.55f, 0f), new Vector3(0.1f, 1.55f, 0.1f), pole, ground);
+                Vector3 head = f + new Vector3(face * 0.2f, 2.75f, 0f);
+                SoftCube("Signal head", head, new Vector3(0.2f, 0.78f, 0.3f), Navy, ground);
+                signal.carRed.Add(Sphere("Signal red", head + new Vector3(face * 0.11f, 0.24f, 0f), new Vector3(0.05f, 0.17f, 0.17f), SignalOff, ground).GetComponent<Renderer>());
+                signal.carAmber.Add(Sphere("Signal amber", head + new Vector3(face * 0.11f, 0f, 0f), new Vector3(0.05f, 0.17f, 0.17f), SignalOff, ground).GetComponent<Renderer>());
+                signal.carGreen.Add(Sphere("Signal green", head + new Vector3(face * 0.11f, -0.24f, 0f), new Vector3(0.05f, 0.17f, 0.17f), SignalOff, ground).GetComponent<Renderer>());
+                // Walk head faces across the street, toward people waiting on the other kerb.
+                float across = k == 0 ? -1f : 1f;
+                Vector3 walk = f + new Vector3(0f, 1.75f, across * 0.16f);
+                SoftCube("Walk signal head", walk, new Vector3(0.24f, 0.42f, 0.16f), Navy, ground);
+                signal.walkRed.Add(SoftCube("Walk signal stop", walk + new Vector3(0f, 0.09f, across * 0.085f), new Vector3(0.14f, 0.14f, 0.02f), SignalOff, ground).GetComponent<Renderer>());
+                signal.walkGreen.Add(SoftCube("Walk signal go", walk + new Vector3(0f, -0.09f, across * 0.085f), new Vector3(0.14f, 0.14f, 0.02f), SignalOff, ground).GetComponent<Renderer>());
+            }
+            return signal;
+        }
+
+        private static void ShowSignal(TrafficSignal signal)
+        {
+            SignalPhase phase = PhaseOf(signal);
+            bool walkBlink = phase == SignalPhase.WalkEnding && Mathf.Repeat(Time.time, 0.6f) < 0.3f;
+            int state = (int)phase * 2 + (walkBlink ? 1 : 0);
+            if (state == signal.shown) return;
+            signal.shown = state;
+            SetSignalLamps(signal.carRed, phase == SignalPhase.AllRed || phase == SignalPhase.Walk || phase == SignalPhase.WalkEnding, new Color(0.95f, 0.22f, 0.20f));
+            SetSignalLamps(signal.carAmber, phase == SignalPhase.CarAmber, new Color(1f, 0.72f, 0.15f));
+            SetSignalLamps(signal.carGreen, phase == SignalPhase.CarGreen, new Color(0.25f, 0.88f, 0.45f));
+            SetSignalLamps(signal.walkGreen, phase == SignalPhase.Walk || walkBlink, new Color(0.25f, 0.88f, 0.45f));
+            SetSignalLamps(signal.walkRed, phase != SignalPhase.Walk && !walkBlink, new Color(0.95f, 0.22f, 0.20f));
+        }
+
+        private static void SetSignalLamps(List<Renderer> lamps, bool on, Color color)
+        {
+            Material material = on ? GlowMaterial(color) : MaterialFor(SignalOff);
+            foreach (Renderer lamp in lamps) lamp.sharedMaterial = material;
+        }
+
+        // Shelter with a bench and an ad panel that shows the company logo during flyer and billboard campaigns.
+        private void BuildBusStop(Transform ground)
+        {
+            Vector3 c = new Vector3(BusStopX, 0f, -3.45f);
+            Color frame = new Color(0.22f, 0.45f, 0.55f);
+            for (int side = -1; side <= 1; side += 2)
+                Cylinder("Bus shelter post", c + new Vector3(side * 1.45f, 1.15f, -0.35f), new Vector3(0.07f, 1.15f, 0.07f), frame, ground);
+            SoftCube("Bus shelter roof", c + new Vector3(0f, 2.36f, -0.1f), new Vector3(3.3f, 0.12f, 1.15f), frame, ground);
+            SoftCube("Bus shelter back", c + new Vector3(0f, 1.25f, 0.32f), new Vector3(3.0f, 1.9f, 0.06f), new Color(0.70f, 0.84f, 0.90f), ground);
+            PlaceSizedModel("KenneyFurniture/bench", "Bus shelter bench", c + new Vector3(0.4f, 0.44f, 0.05f), new Vector3(1.35f, 0.83f, 0.5f), 0f, null);
+            // The ad face, text and pulsing logo change at runtime, so they stay out of the static batch.
+            Transform live = new GameObject("Bus stop live").transform;
+            AdBoard(c + new Vector3(-0.85f, 1.35f, 0.26f), new Vector2(1.1f, 1.3f), ground, live, CampaignKind.Flyers, CampaignKind.RoadBillboards);
+            Vector3 sign = new Vector3(BusDoorX - 0.6f, 0f, -6.0f);
+            Cylinder("Bus stop pole", sign + new Vector3(0f, 1.2f, 0f), new Vector3(0.06f, 1.2f, 0.06f), new Color(0.75f, 0.76f, 0.78f), ground);
+            Cylinder("Bus stop sign", sign + new Vector3(0f, 2.45f, 0f), new Vector3(0.55f, 0.03f, 0.55f), new Color(0.22f, 0.62f, 0.38f), ground).transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            SoftCube("Bus stop kerb paint", new Vector3(BusStopX, 0.067f, -6.6f), new Vector3(7.0f, 0.012f, 0.18f), new Color(0.98f, 0.80f, 0.25f), ground);
+        }
+
+        // Lamps along the far pavement, the outer side-street pavements and the park path.
+        private static void BuildStreetLamps(Transform ground)
+        {
+            for (float x = -60f; x <= 90f; x += 12f)
+                if (Mathf.Abs(x + 5.8f) > 3.5f && Mathf.Abs(x - 22f) > 2.5f) StreetLamp(new Vector3(x, 0f, SouthWalkZ - 0.65f), ground);
+            foreach (float street in new[] { WestStreetX, EastStreetX })
+                for (float z = 1f; z < 20f; z += 7f)
+                {
+                    float x = street < 0f ? street - SidewalkOffset - 0.6f : street + SidewalkOffset + 0.6f;
+                    StreetLamp(new Vector3(x, 0f, z), ground);
+                }
+            for (float x = -60f; x <= 90f; x += 14f)
+                if (Mathf.Abs(x - PlazaCenter.x) > 5f && !OnSideStreet(x, 4f)) StreetLamp(new Vector3(x, 0f, ParkWalkZ + 0.85f), ground);
+        }
+
+        private static void StreetLamp(Vector3 foot, Transform parent)
+        {
+            Cylinder("Streetlamp post", foot + new Vector3(0, 1.25f, 0), new Vector3(0.08f, 1.25f, 0.08f), Navy, parent);
+            Sphere("Streetlamp globe", foot + new Vector3(0, 2.55f, 0), new Vector3(0.48f, 0.48f, 0.48f), new Color(1f, 0.91f, 0.62f), parent);
         }
 
         private static bool NearPlaza(Vector3 p)
@@ -134,238 +270,9 @@ namespace RepairTown
             StaticBatchingUtility.Combine(fence.gameObject);
         }
 
-        // ---------- traffic ----------
-
-        private void BuildTraffic()
+        private static bool Contains(Rect area, Vector3 point)
         {
-            if (smokeMode) return;
-            float westIn = WestStreetX + 0.8f, westOut = WestStreetX - 0.8f, eastIn = EastStreetX + 0.8f, eastOut = EastStreetX - 0.8f;
-            // Right-hand traffic: eastbound on the south lane, westbound on the north lane;
-            // northbound side-street traffic on the east lane of each side street.
-            carRoutes = new[]
-            {
-                new[] { new Vector3(MapWestX, 0f, -8.75f), new Vector3(MapEastX, 0f, -8.75f) },
-                new[] { new Vector3(MapEastX, 0f, -7.25f), new Vector3(MapWestX, 0f, -7.25f) },
-                new[] { new Vector3(MapWestX, 0f, -8.75f), new Vector3(eastIn, 0f, -8.75f), new Vector3(eastIn, 0f, StreetNorthEnd - 0.4f) },
-                new[] { new Vector3(westOut, 0f, StreetNorthEnd - 0.4f), new Vector3(westOut, 0f, -7.25f), new Vector3(MapWestX, 0f, -7.25f) },
-                new[] { new Vector3(eastOut, 0f, StreetNorthEnd - 0.4f), new Vector3(eastOut, 0f, -7.25f), new Vector3(MapWestX, 0f, -7.25f) },
-                new[] { new Vector3(MapEastX, 0f, -7.25f), new Vector3(westIn, 0f, -7.25f), new Vector3(westIn, 0f, StreetNorthEnd - 0.4f) },
-            };
-            Transform root = new GameObject("Traffic").transform;
-            string[] models = cityTier == 0
-                ? new[] { "KenneyCars/sedan", "KenneyCars/van", "KenneyCars/tractor", "KenneyCars/delivery", "KenneyCars/suv", "KenneyCars/hatchbackSports" }
-                : cityTier == 1
-                    ? new[] { "KenneyCars/sedan", "KenneyCars/taxi", "KenneyCars/van", "KenneyCars/ambulance", "KenneyCars/suv", "KenneyCars/delivery", "KenneyCars/hatchbackSports", "KenneyCars/sedan" }
-                    : new[] { "KenneyCars/taxi", "KenneyCars/sedan", "KenneyCars/taxi", "KenneyCars/suv", "KenneyCars/taxi", "KenneyCars/hatchbackSports", "KenneyCars/delivery", "KenneyCars/taxi", "KenneyCars/van", "KenneyCars/sedan" };
-            for (int i = 0; i < models.Length; i++)
-            {
-                bool tractor = models[i].EndsWith("tractor");
-                // Kenney cars face +z; the pivot is turned towards the driving direction every frame.
-                GameObject car = PlaceSizedModel(models[i], "Passing car", Vector3.zero, tractor ? new Vector3(1.6f, 1.8f, 2.4f) : new Vector3(1.4f, 1.3f, 2.5f), 0f, root, true, 0.05f);
-                if (car == null) continue;
-                Vehicle vehicle = new Vehicle { id = i, root = car.transform, baseScale = car.transform.localScale, speed = tractor ? 1.6f : models[i].EndsWith("taxi") ? 3.8f : Random.Range(2.8f, 3.4f) };
-                // Spread the cars out so none start inside another.
-                for (int attempt = 0; attempt < 12; attempt++)
-                {
-                    StartRoute(vehicle, carRoutes[i % carRoutes.Length], Random.Range(0.05f, 0.9f));
-                    if (StartClear(vehicle, vehicle.root.position, 6f)) break;
-                }
-                vehicles.Add(vehicle);
-            }
-            // Two cyclists ride along the kerbs in opposite directions.
-            for (int i = 0; i < 2; i++)
-            {
-                Transform bike = new GameObject("Cyclist").transform;
-                bike.SetParent(root);
-                PlaceSizedModel("OriginalModels/BicycleCity", "Cyclist bicycle", new Vector3(0f, 0.6f, 0f), new Vector3(1.65f, 1.2f, 0.55f), 90f, bike, true, 0.02f);
-                GameObject rider = CreatePerson("Passer-by", new Vector3(0f, 0.45f, -0.1f), BagColors[i + 1], bike, out _, out _, out _, out _);
-                Vehicle cyclist = new Vehicle { id = 100 + i, root = bike, speed = 3.4f, bicycle = true, rider = rider.GetComponentInChildren<Animator>() };
-                Vector3[] lane = i == 0
-                    ? new[] { new Vector3(MapWestX, 0f, -9.35f), new Vector3(MapEastX, 0f, -9.35f) }
-                    : new[] { new Vector3(MapEastX, 0f, -6.65f), new Vector3(MapWestX, 0f, -6.65f) };
-                StartRoute(cyclist, lane, Random.Range(0.1f, 0.9f));
-                vehicles.Add(cyclist);
-            }
-        }
-
-        // Places a vehicle on a route; progress > 0 starts it part-way along the first leg.
-        private static void StartRoute(Vehicle vehicle, Vector3[] route, float progress)
-        {
-            vehicle.route = route;
-            vehicle.leg = 0;
-            vehicle.current = vehicle.speed;
-            vehicle.root.position = Vector3.Lerp(route[0], route[1], progress);
-            vehicle.heading = (route[1] - route[0]).normalized;
-            vehicle.root.rotation = Quaternion.LookRotation(vehicle.heading);
-        }
-
-        // The point this far ahead along the vehicle's route, so look-ahead follows turns.
-        private static Vector3 PathPoint(Vehicle vehicle, float distance)
-        {
-            Vector3 p = vehicle.root.position;
-            for (int leg = vehicle.leg + 1; leg < vehicle.route.Length; leg++)
-            {
-                Vector3 segment = vehicle.route[leg] - p;
-                segment.y = 0f;
-                float length = segment.magnitude;
-                if (length >= distance) return p + segment * (distance / Mathf.Max(0.0001f, length));
-                distance -= length;
-                p = vehicle.route[leg];
-            }
-            return p;
-        }
-
-        private void TickTraffic(float dt)
-        {
-            if (fountainSpray != null) fountainSpray.localScale = new Vector3(0.55f, 0.4f + 0.08f * Mathf.Sin(Time.time * 5f), 0.55f);
-            if (vehicles.Count == 0) return;
-            for (int c = 0; c < crosswalks.Count; c++)
-            {
-                Rect area = crosswalks[c];
-                bool busy = false;
-                foreach (Walker walker in walkers)
-                {
-                    if (!walker.root.gameObject.activeSelf) continue;
-                    Vector3 p = walker.position;
-                    if (p.x > area.xMin - 0.3f && p.x < area.xMax + 0.3f && p.z > area.yMin - 0.3f && p.z < area.yMax + 0.3f) { busy = true; break; }
-                }
-                crosswalkBusy[c] = busy;
-            }
-            // First decide who waits, then move everyone, so the order of the list does not matter.
-            foreach (Vehicle vehicle in vehicles)
-            {
-                Vector3 toTarget = vehicle.route[vehicle.leg + 1] - vehicle.root.position;
-                toTarget.y = 0f;
-                if (toTarget.sqrMagnitude > 0.000001f) vehicle.heading = toTarget.normalized;
-            }
-            foreach (Vehicle vehicle in vehicles)
-                vehicle.waiting = MustWait(vehicle, out vehicle.waitingFor);
-            // A ring of vehicles each waiting for the next never clears by itself: its lowest id drives on.
-            foreach (Vehicle vehicle in vehicles)
-            {
-                if (vehicle.waitingFor == null) continue;
-                Vehicle next = vehicle.waitingFor;
-                int lowest = vehicle.id;
-                for (int n = 0; next != null && next != vehicle && n < vehicles.Count; n++)
-                {
-                    lowest = Mathf.Min(lowest, next.id);
-                    next = next.waiting ? next.waitingFor : null;
-                }
-                if (next == vehicle && vehicle.id == lowest) { vehicle.waiting = false; vehicle.waitingFor = null; }
-            }
-            foreach (Vehicle vehicle in vehicles)
-            {
-                Vector3 position = vehicle.root.position;
-                Vector3 target = vehicle.route[vehicle.leg + 1];
-                float distance = Vector3.Distance(new Vector3(position.x, 0f, position.z), new Vector3(target.x, 0f, target.z));
-                vehicle.current = Mathf.MoveTowards(vehicle.current, vehicle.waiting ? 0f : vehicle.speed, dt * 6f);
-                float step = vehicle.current * dt;
-                if (step >= distance)
-                {
-                    vehicle.root.position = target;
-                    vehicle.leg++;
-                    if (vehicle.leg >= vehicle.route.Length - 1)
-                    {
-                        // Route done: start a fresh route (cars may now turn somewhere else) whose start is clear.
-                        Vector3[] next = vehicle.route;
-                        if (!vehicle.bicycle)
-                            for (int attempt = 0; attempt < 4; attempt++)
-                            {
-                                next = carRoutes[Random.Range(0, carRoutes.Length)];
-                                if (StartClear(vehicle, next[0], 5f)) break;
-                            }
-                        StartRoute(vehicle, next, 0f);
-                    }
-                    continue;
-                }
-                vehicle.root.position = position + vehicle.heading * step;
-                vehicle.root.rotation = Quaternion.Slerp(vehicle.root.rotation, Quaternion.LookRotation(vehicle.heading), Mathf.Min(1f, dt * 6f));
-                // Grow in at the start of a route and shrink at its end instead of popping.
-                float fromStart = (vehicle.root.position - vehicle.route[0]).magnitude;
-                float toEnd = (vehicle.route[vehicle.route.Length - 1] - vehicle.root.position).magnitude;
-                vehicle.root.localScale = vehicle.baseScale * Mathf.Clamp01(Mathf.Min(fromStart, toEnd) / 2f + 0.05f);
-                if (vehicle.rider != null) SetAnimation(vehicle.rider, vehicle.current > 0.2f ? "Walk" : "Idle");
-            }
-        }
-
-        // True when the vehicle has to stop: a person on (or waiting for) a crossing ahead, a vehicle on its
-        // path, or a junction it may not enter yet. blocker is the vehicle it waits for, if any.
-        private bool MustWait(Vehicle self, out Vehicle blocker)
-        {
-            blocker = null;
-            Vector3 position = self.root.position;
-            for (int c = 0; c < crosswalks.Count; c++)
-            {
-                Rect area = crosswalks[c];
-                if (!(crosswalkBusy[c] || crosswalkWanted[c]) || Contains(area, position) || !PathEnters(self, area, CrossingProbes)) continue;
-                // Someone on the zebra: always stop. Someone at the kerb: stop only if there is room to stop before it.
-                if (crosswalkBusy[c] || GapTo(area, position) > 2.6f) return true;
-            }
-            foreach (Vehicle other in vehicles)
-            {
-                if (other == self) continue;
-                Vector3 offset = other.root.position - position;
-                if (offset.x * self.heading.x + offset.z * self.heading.z < -0.5f) continue;
-                float gap = self.bicycle || other.bicycle ? 0.8f : 1.1f;
-                if (!NearPath(self, other.root.position, gap)) continue;
-                // Two vehicles that each have the other on their path: the lower id goes first.
-                if (self.id < other.id && NearPath(other, position, gap)) continue;
-                blocker = other;
-                return true;
-            }
-            // Side-street cars wait at a stop line before the zebra until the junction is clear
-            // and no main-street car is about to pass; once over the line they go.
-            bool sideEntry = self.heading.z < -0.7f;
-            foreach (Rect junction in junctions)
-            {
-                if (Contains(junction, position) || !PathEnters(junction, self, sideEntry)) continue;
-                if (sideEntry && position.z <= junction.yMax + 3.1f) continue;
-                foreach (Vehicle other in vehicles)
-                {
-                    if (other == self) continue;
-                    if (Contains(junction, other.root.position)) { blocker = other; return true; }
-                    if (!sideEntry || Mathf.Abs(other.heading.x) < 0.7f || other.root.localScale.x < other.baseScale.x * 0.5f) continue;
-                    Vector3 offset = new Vector3(junction.center.x, 0f, junction.center.y) - other.root.position;
-                    float along = offset.x * other.heading.x + offset.z * other.heading.z;
-                    float lateral = Mathf.Abs(other.heading.x * offset.z - other.heading.z * offset.x);
-                    if (along > 0f && along < 8f && lateral < 2.2f) { blocker = other; return true; }
-                }
-            }
-            return false;
-        }
-
-        private static bool PathEnters(Vehicle vehicle, Rect area, float[] probes)
-        {
-            foreach (float d in probes)
-                if (Contains(area, PathPoint(vehicle, d))) return true;
-            return false;
-        }
-
-        private static bool PathEnters(Rect junction, Vehicle vehicle, bool sideEntry)
-        {
-            if (Contains(junction, PathPoint(vehicle, 2.5f))) return true;
-            return sideEntry && (Contains(junction, PathPoint(vehicle, 3.5f)) || Contains(junction, PathPoint(vehicle, 4.5f)));
-        }
-
-        private static bool NearPath(Vehicle vehicle, Vector3 point, float gap)
-        {
-            foreach (float d in FollowProbes)
-            {
-                Vector3 p = PathPoint(vehicle, d) - point;
-                p.y = 0f;
-                if (p.sqrMagnitude < gap * gap) return true;
-            }
-            return false;
-        }
-
-        // Whether a vehicle is a danger for someone about to step onto this crossing.
-        private static bool Threatens(Vehicle vehicle, Rect area)
-        {
-            if (Contains(area, vehicle.root.position)) return true;
-            if (vehicle.root.localScale.x < vehicle.baseScale.x * 0.5f) return false;
-            // A stopped car only counts when its front is already on the zebra.
-            if (vehicle.current < 0.3f) return GapTo(area, vehicle.root.position) < 1.3f;
-            return PathEnters(vehicle, area, ThreatProbes);
+            return point.x >= area.xMin && point.x <= area.xMax && point.z >= area.yMin && point.z <= area.yMax;
         }
 
         private static float GapTo(Rect area, Vector3 point)
@@ -373,18 +280,6 @@ namespace RepairTown
             float dx = Mathf.Max(area.xMin - point.x, 0f, point.x - area.xMax);
             float dz = Mathf.Max(area.yMin - point.z, 0f, point.z - area.yMax);
             return Mathf.Sqrt(dx * dx + dz * dz);
-        }
-
-        private bool StartClear(Vehicle self, Vector3 start, float radius)
-        {
-            foreach (Vehicle other in vehicles)
-                if (other != self && (other.root.position - start).sqrMagnitude < radius * radius) return false;
-            return true;
-        }
-
-        private static bool Contains(Rect area, Vector3 point)
-        {
-            return point.x >= area.xMin && point.x <= area.xMax && point.z >= area.yMin && point.z <= area.yMax;
         }
     }
 }

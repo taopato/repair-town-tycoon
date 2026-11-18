@@ -16,6 +16,7 @@ namespace RepairTown
         public int masteryLevel;
         public int[] workerSkills = new int[3];
         public int decorLevel;
+        public bool nightShift;
     }
 
     [Serializable]
@@ -63,6 +64,7 @@ namespace RepairTown
         public long[] campaignUntilUtcTicks = new long[CampaignRules.KindCount];
         public long lowGraphicsUntilUtcTicks;
         public bool hintManageShown;
+        public int dayCycleMode;
     }
 
     public static class SaveSystem
@@ -146,7 +148,7 @@ namespace RepairTown
             File.WriteAllText(temporary, JsonUtility.ToJson(data, true));
             if (!File.Exists(path)) { File.Move(temporary, path); return; }
             try { File.Replace(temporary, path, path + ".bak"); }
-            catch (PlatformNotSupportedException)
+            catch (Exception error) when (error is PlatformNotSupportedException || error is IOException)
             {
                 File.Copy(path, path + ".bak", true);
                 File.Copy(temporary, path, true);

@@ -80,7 +80,11 @@ namespace RepairTown
         {
             string key = ColorUtility.ToHtmlStringRGB(tint) + tiling.x.ToString("0") + "x" + tiling.y.ToString("0");
             if (cityMaterials.TryGetValue(key, out Material cached)) return cached;
-            Material material = new Material(MaterialFor(Color.white)) { color = tint, mainTexture = WindowTexture(), mainTextureScale = tiling };
+            // Emissive window mask: dark by day, lit windows after dusk (TickSky sets the emission colour).
+            Material material = NightMaterial(tint);
+            material.mainTexture = WindowTexture();
+            material.mainTextureScale = tiling;
+            material.SetTexture("_EmissionMap", NightWindowMask());
             cityMaterials.Add(key, material);
             return material;
         }

@@ -751,7 +751,9 @@ PlayerSettings:
   webWasm2023: 0
   webEnableSubmoduleStrippingCompatibility: 0
   webProgressiveAssetLoading: 0
-  scriptingDefineSymbols: {}
+  scriptingDefineSymbols:
+    Android: RT_SHARE
+    iPhone: RT_SHARE
   additionalCompilerArguments: {}
   platformArchitecture: {}
   scriptingBackend:
