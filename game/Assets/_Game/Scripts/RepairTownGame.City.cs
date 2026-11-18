@@ -50,7 +50,7 @@ namespace RepairTown
             else if (cityTier == 1) BuildHarbourTown(staticRoot, liveRoot);
             else BuildMetropolis(staticRoot, liveRoot);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
-            cameraController.SetBounds(-26f, cityTier >= 2 ? 48f : 36f);
+            cameraController.SetBounds(-26f, cityTier >= 2 ? 56f : 36f);
             RefreshAdSurfaces(true);
         }
 
@@ -220,9 +220,9 @@ namespace RepairTown
                 // Taxi, take off over the runway, disappear, repeat every 30 s.
                 takeoffClock = (takeoffClock + dt) % 30f;
                 float t = takeoffClock;
-                float z = -2f + t * t * 0.9f;
+                float z = 2f + t * t * 0.9f;
                 float height = t < 6f ? 0.6f : 0.6f + (t - 6f) * (t - 6f) * 0.35f;
-                takeoffPlane.position = new Vector3(52f, height, z);
+                takeoffPlane.position = new Vector3(58f, height, z);
                 takeoffPlane.rotation = Quaternion.Euler(t < 6f ? 0f : -10f, 0f, 0f);
                 takeoffPlane.gameObject.SetActive(t < 16f);
             }
@@ -386,7 +386,7 @@ namespace RepairTown
             BuildNewspaperOffice(new Vector3(40f, 0f, 30f), staticRoot, liveRoot);
             for (int i = 0; i < 4; i++)
                 CityBlock(new Vector3(-22f + i * 15f, 0f, -21f), new Vector3(10f, 5f, 6f), glass[i % glass.Length], 2.5f, staticRoot);
-            BuildAirport(new Vector3(52f, 0f, 10f), staticRoot, liveRoot);
+            BuildAirport(new Vector3(58f, 0f, 24f), staticRoot, liveRoot);
             BillboardOnPosts(new Vector3(-12f, 0f, 29.5f), new Vector2(7f, 3f), 5f, staticRoot, liveRoot, CampaignKind.CityScreens, CampaignKind.RoadBillboards);
             BillboardOnPosts(new Vector3(20f, 0f, 29.5f), new Vector2(7f, 3f), 5f, staticRoot, liveRoot, CampaignKind.CityScreens, CampaignKind.Television);
         }

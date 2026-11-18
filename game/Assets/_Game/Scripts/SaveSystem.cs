@@ -15,6 +15,7 @@ namespace RepairTown
         public int queueLevel;
         public int masteryLevel;
         public int[] workerSkills = new int[3];
+        public int decorLevel;
     }
 
     [Serializable]
@@ -60,6 +61,8 @@ namespace RepairTown
         public int miniGameAdUsed;
         public int cityIndex;
         public long[] campaignUntilUtcTicks = new long[CampaignRules.KindCount];
+        public long lowGraphicsUntilUtcTicks;
+        public bool hintManageShown;
     }
 
     public static class SaveSystem

@@ -172,6 +172,7 @@ namespace RepairTown
             {
                 if (shopSigns[shop.index] != null) { shopSigns[shop.index].text = ShopSignText(shop.index); FitSign(shopSigns[shop.index]); }
                 if (shop.emblem != null) shop.emblem.sharedMaterial = MaterialFor(LogoColors[Mathf.Clamp(save.logoColor, 0, LogoColors.Length - 1)]);
+                if (shop.decorLogo != null) shop.decorLogo.sharedMaterial = MaterialFor(LogoColors[Mathf.Clamp(save.logoColor, 0, LogoColors.Length - 1)]);
             }
             Save();
             RefreshAll();

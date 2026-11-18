@@ -185,6 +185,8 @@ namespace RepairTown
             public GameObject[] futureStationMarkers;
             public HelperAgent[] helpers;
             public Renderer emblem;
+            public GameObject[] decor;
+            public Renderer decorLogo;
         }
 
         private void Awake()
@@ -1013,6 +1015,8 @@ namespace RepairTown
             if (rewardPopups != null) rewardPopups.Tick();
             TickMonetizationUi();
             TickMiniGame(Time.unscaledDeltaTime);
+            TickHints();
+            TickPerformance();
             if (saveDirty && Time.unscaledTime >= nextAutoSave)
             {
                 nextAutoSave = Time.unscaledTime + 5f;
@@ -1364,6 +1368,7 @@ namespace RepairTown
             StaticBatchingUtility.Combine(ground.gameObject);
             BuildCity();
             BuildWalkers();
+            ApplyGraphicsQuality();
         }
 
         private static ShopRuntime CreateShopRuntime(int index, string titleKey, ShopSave state, int cityIndex)
@@ -1713,6 +1718,7 @@ namespace RepairTown
                 shop.helpers[helper] = new HelperAgent { body = assistant, animator = assistant.GetComponentInChildren<Animator>(), home = spot, target = spot };
             }
             BuildShopIdentity(shop);
+            BuildShopDecor(shop);
             RefreshHelperWorkers(shop);
             BuildMasteryDetails(shop);
         }
@@ -1928,9 +1934,9 @@ namespace RepairTown
             if (!CustomerQueuePolicy.CanAccept(customers.Count, MaxCustomers, shop.queue.Count, shop.queueLimit, shop.queuePoints.Count))
             {
                 shop.lostCustomers++;
-                if (selectedShop == shop.index && Time.time - shop.lastQueueNotice >= 6f)
+                if (selectedShop == shop.index && Time.time - shop.lastQueueNotice >= 45f)
                 {
-                    Notice(T("queueFull") + " (" + shop.lostCustomers + ")");
+                    Notice(T("queueFullHint"));
                     shop.lastQueueNotice = Time.time;
                 }
                 RequestRefresh();
@@ -2156,7 +2162,8 @@ namespace RepairTown
         private long RewardForShop(ShopRuntime shop)
         {
             long baseReward = shop.reward + EconomyRules.MasteryRewardBonus(shop.index, shop.state.masteryLevel);
-            return shop.index == 0 ? (long)Math.Round(baseReward * BuildingInvestment.RevenueFactor(save.applianceRenovation)) : baseReward;
+            long reward = shop.index == 0 ? (long)Math.Round(baseReward * BuildingInvestment.RevenueFactor(save.applianceRenovation)) : baseReward;
+            return (long)Math.Round(reward * DecorRules.IncomeFactor(shop.state.decorLevel));
         }
 
         private static int ItemBonus(ItemKind kind)
@@ -3086,8 +3093,8 @@ namespace RepairTown
             SetUiRect(buttons["mobileManage"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-12, 100 + bottomInset), new Vector2(137, 58));
             investmentPanel.transform.GetChild(0).GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 12f + bottomInset);
             RectTransform upgradesCard = upgradesPanel.transform.GetChild(0).GetComponent<RectTransform>();
-            upgradesCard.sizeDelta = new Vector2(770, 720);
-            foreach (string key in new[] { "station", "speed", "queue", "phone" })
+            upgradesCard.sizeDelta = new Vector2(770, 820);
+            foreach (string key in new[] { "station", "speed", "queue", "phone", "decor" })
                 buttons[key].GetComponent<RectTransform>().sizeDelta = new Vector2(680, 82);
             workerPanel.transform.GetChild(0).GetComponent<RectTransform>().sizeDelta = new Vector2(720, 680);
             settingsPanel.transform.GetChild(0).GetComponent<RectTransform>().anchoredPosition = new Vector2(0, 120);
@@ -3136,7 +3143,7 @@ namespace RepairTown
             card.transform.SetParent(upgradesPanel.transform, false);
             RectTransform rect = card.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(860f, 720f);
+            rect.sizeDelta = new Vector2(860f, 820f);
             Image image = card.GetComponent<Image>();
             image.sprite = RoundedUiSprite();
             image.type = Image.Type.Sliced;
@@ -3145,21 +3152,23 @@ namespace RepairTown
             upgradeHeader.transform.SetParent(card.transform, false);
             RectTransform upgradeHeaderRect = upgradeHeader.GetComponent<RectTransform>();
             upgradeHeaderRect.anchorMin = upgradeHeaderRect.anchorMax = upgradeHeaderRect.pivot = new Vector2(0.5f, 0.5f);
-            upgradeHeaderRect.anchoredPosition = new Vector2(0f, 286f); upgradeHeaderRect.sizeDelta = new Vector2(740f, 105f);
+            upgradeHeaderRect.anchoredPosition = new Vector2(0f, 336f); upgradeHeaderRect.sizeDelta = new Vector2(740f, 105f);
             Image upgradeHeaderImage = upgradeHeader.GetComponent<Image>();
             upgradeHeaderImage.sprite = RoundedUiSprite(); upgradeHeaderImage.type = Image.Type.Sliced; upgradeHeaderImage.color = Navy;
-            ModalLabel("upgradesTitle", new Vector2(-35, 289), new Vector2(640, 58), 37, Color.white, card.transform);
-            MakeButton("upgradesClose", "", new Vector2(320, 289), new Vector2(65, 57), ToggleUpgrades, false, Coral, false, card.transform);
-            ModalLabel("upgradeSummary", new Vector2(0, 210), new Vector2(730, 45), 24, Road, card.transform);
-            MakeButton("station", "", new Vector2(0, 130), new Vector2(680, 82), AddStation, false, Coral, false, card.transform);
-            MakeButton("speed", "", new Vector2(0, 30), new Vector2(680, 82), UpgradeSpeed, false, Teal, false, card.transform);
-            MakeButton("queue", "", new Vector2(0, -70), new Vector2(680, 82), UpgradeQueue, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
-            MakeButton("phone", "", new Vector2(0, -170), new Vector2(680, 82), UnlockNextShop, false, new Color(0.77f, 0.59f, 0.27f), false, card.transform);
+            ModalLabel("upgradesTitle", new Vector2(-35, 339), new Vector2(640, 58), 37, Color.white, card.transform);
+            MakeButton("upgradesClose", "", new Vector2(320, 339), new Vector2(65, 57), ToggleUpgrades, false, Coral, false, card.transform);
+            ModalLabel("upgradeSummary", new Vector2(0, 260), new Vector2(730, 45), 24, Road, card.transform);
+            MakeButton("station", "", new Vector2(0, 180), new Vector2(680, 82), AddStation, false, Coral, false, card.transform);
+            MakeButton("speed", "", new Vector2(0, 80), new Vector2(680, 82), UpgradeSpeed, false, Teal, false, card.transform);
+            MakeButton("queue", "", new Vector2(0, -20), new Vector2(680, 82), UpgradeQueue, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
+            MakeButton("phone", "", new Vector2(0, -120), new Vector2(680, 82), UnlockNextShop, false, new Color(0.77f, 0.59f, 0.27f), false, card.transform);
+            MakeButton("decor", "", new Vector2(0, -220), new Vector2(680, 82), BuyDecor, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
             StyleUpgradeRow("station", 4, Coral);
             StyleUpgradeRow("speed", 5, Teal);
             StyleUpgradeRow("queue", 6, new Color(0.38f, 0.58f, 0.77f));
             StyleUpgradeRow("phone", 7, new Color(0.77f, 0.59f, 0.27f));
-            ModalLabel("upgradeHint", new Vector2(0, -270), new Vector2(760, 58), 22, Road, card.transform);
+            StyleUpgradeRow("decor", 3, new Color(0.50f, 0.48f, 0.72f));
+            ModalLabel("upgradeHint", new Vector2(0, -320), new Vector2(760, 58), 22, Road, card.transform);
             upgradesPanel.SetActive(false);
         }
 
@@ -3550,6 +3559,7 @@ namespace RepairTown
             RefreshMonetizationUi();
             RefreshCompanyUi();
             RefreshMiniGameUi();
+            RefreshDecorUi();
         }
         private void Notice(string message)
         {
@@ -3768,6 +3778,14 @@ namespace RepairTown
                 case "companySave": return tr ? "Kaydet" : "Save";
                 case "companySaveFor": return tr ? "Kaydet:" : "Save for";
                 case "companyCancel": return tr ? "Vazgeç" : "Cancel";
+                case "queueFullHint": return tr ? "Sıra doldu, müşteri kaçıyor: Yönet'ten tezgâh ekle veya bekleme alanını büyüt" : "Queue full, customers are leaving: add a bench or a bigger waiting area in Manage";
+                case "decorRow": return tr ? "Dekorasyon" : "Decoration";
+                case "decorBenefit": return tr ? "tamir başına gelir +%6" : "+6% income per repair";
+                case "decorName0": return tr ? "Yeşillik ve halı" : "Plants and rug";
+                case "decorName1": return tr ? "Ahşap parke" : "Wooden floor";
+                case "decorName2": return tr ? "Işıklar ve logo" : "Lights and logo";
+                case "decorDone": return tr ? "Dükkân yenilendi:" : "Shop decorated:";
+                case "hintManage": return tr ? "Yeterli altının var! Yönet'e dokun ve dükkânını büyüt" : "You have enough gold! Tap Manage to grow your shop";
                 case "allShopsOpen": return tr ? "Tüm atölyeler açık" : "All workshops are open";
                 case "addStation": return tr ? "İstasyon ekle" : "Add station";
                 case "speed": return tr ? "Hızı artır" : "Faster repairs";
@@ -3866,19 +3884,21 @@ namespace RepairTown
             }
             else if (kind == ItemKind.Vacuum)
             {
-                SpherePart("Vacuum body", root.transform, Vector3.zero, new Vector3(0.36f, 0.30f, 0.44f), new Color(0.93f, 0.44f, 0.33f));
-                Part("Vacuum handle", root.transform, new Vector3(0, 0.36f, 0.14f), new Vector3(0.05f, 0.62f, 0.05f), Navy);
-                Part("Vacuum head", root.transform, new Vector3(0, -0.16f, -0.24f), new Vector3(0.36f, 0.06f, 0.12f), Navy);
-                status = SpherePart("Vacuum light", root.transform, new Vector3(0, 0.16f, -0.12f), new Vector3(0.08f, 0.08f, 0.08f), broken).GetComponent<Renderer>();
+                Transform vacuum = ScaledParts(root.transform, 0.6f);
+                SpherePart("Vacuum body", vacuum, Vector3.zero, new Vector3(0.36f, 0.30f, 0.44f), new Color(0.93f, 0.44f, 0.33f));
+                Part("Vacuum handle", vacuum, new Vector3(0, 0.36f, 0.14f), new Vector3(0.05f, 0.62f, 0.05f), Navy);
+                Part("Vacuum head", vacuum, new Vector3(0, -0.16f, -0.24f), new Vector3(0.36f, 0.06f, 0.12f), Navy);
+                status = SpherePart("Vacuum light", vacuum, new Vector3(0, 0.16f, -0.12f), new Vector3(0.08f, 0.08f, 0.08f), broken).GetComponent<Renderer>();
             }
             else if (kind == ItemKind.Scooter)
             {
-                Part("Scooter deck", root.transform, new Vector3(0, -0.3f, 0), new Vector3(0.18f, 0.05f, 0.8f), new Color(0.22f, 0.69f, 0.67f));
-                Part("Scooter stem", root.transform, new Vector3(0, 0.08f, -0.36f), new Vector3(0.05f, 0.75f, 0.05f), Navy);
-                Part("Scooter bar", root.transform, new Vector3(0, 0.45f, -0.36f), new Vector3(0.42f, 0.04f, 0.04f), Navy);
-                SpherePart("Scooter wheel", root.transform, new Vector3(0, -0.36f, -0.38f), new Vector3(0.05f, 0.18f, 0.18f), Navy);
-                SpherePart("Scooter wheel", root.transform, new Vector3(0, -0.36f, 0.38f), new Vector3(0.05f, 0.18f, 0.18f), Navy);
-                status = SpherePart("Scooter light", root.transform, new Vector3(0, 0.36f, -0.4f), new Vector3(0.07f, 0.07f, 0.07f), broken).GetComponent<Renderer>();
+                Transform scooter = ScaledParts(root.transform, 0.6f);
+                Part("Scooter deck", scooter, new Vector3(0, -0.3f, 0), new Vector3(0.18f, 0.05f, 0.8f), new Color(0.22f, 0.69f, 0.67f));
+                Part("Scooter stem", scooter, new Vector3(0, 0.08f, -0.36f), new Vector3(0.05f, 0.75f, 0.05f), Navy);
+                Part("Scooter bar", scooter, new Vector3(0, 0.45f, -0.36f), new Vector3(0.42f, 0.04f, 0.04f), Navy);
+                SpherePart("Scooter wheel", scooter, new Vector3(0, -0.36f, -0.38f), new Vector3(0.05f, 0.18f, 0.18f), Navy);
+                SpherePart("Scooter wheel", scooter, new Vector3(0, -0.36f, 0.38f), new Vector3(0.05f, 0.18f, 0.18f), Navy);
+                status = SpherePart("Scooter light", scooter, new Vector3(0, 0.36f, -0.4f), new Vector3(0.07f, 0.07f, 0.07f), broken).GetComponent<Renderer>();
             }
             else
             {
@@ -3890,6 +3910,15 @@ namespace RepairTown
             }
             AddBrokenSmoke(root.transform);
             return root;
+        }
+
+        // Holder that shrinks hand-built items to the size of the imported ones.
+        private static Transform ScaledParts(Transform root, float scale)
+        {
+            Transform parts = new GameObject("Item parts").transform;
+            parts.SetParent(root, false);
+            parts.localScale = Vector3.one * scale;
+            return parts;
         }
 
         // Grey puffs above an item while it is broken (BrokenSmoke animates them).

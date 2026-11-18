@@ -92,6 +92,7 @@ namespace RepairTown
         {
             foreach (Walker walker in walkers)
             {
+                if (!walker.root.gameObject.activeSelf) continue;
                 Vector3 p = walker.root.position;
                 p.x += walker.direction * walker.speed * dt;
                 if (p.x > walker.maxX || p.x < walker.minX)

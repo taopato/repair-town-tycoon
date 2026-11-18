@@ -297,7 +297,7 @@ namespace RepairTown
                 Button bubble = lotBubbles[i];
                 bool show = !panelOpen && !shops[i].state.unlocked;
                 Vector3 screen = gameCamera.WorldToScreenPoint(shops[i].center + new Vector3(0f, 2.4f, 0.9f));
-                show &= screen.z > 0f && screen.x > -150f && screen.x < Screen.width + 150f && screen.y > -100f && screen.y < Screen.height + 100f;
+                show &= screen.z > 0f && screen.x > -150f && screen.x < Screen.width + 150f && screen.y > Screen.height * 0.24f && screen.y < Screen.height * 0.88f;
                 if (bubble.gameObject.activeSelf != show) bubble.gameObject.SetActive(show);
                 if (!show) continue;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(safeRoot, screen, null, out Vector2 local);
@@ -378,8 +378,14 @@ namespace RepairTown
                 RefreshAdSurfaces(true);
                 foreach (AdSurface surface in adSurfaces)
                     if (Array.IndexOf(surface.kinds, CampaignKind.Flyers) >= 0) campaigns &= surface.ours;
-                bool passed = boostButton && boost && adDiamonds && gems && removeAds && welcome && store && bubbles && campaigns;
-                Debug.Log((passed ? "PASS" : "FAIL") + " Unity monetization test: boostButton=" + boostButton + ", boost=" + boost + ", adDiamonds=" + adDiamonds + ", gems=" + gems + ", removeAds=" + removeAds + ", welcome=" + welcome + ", store=" + store + ", bubbles=" + bubbles + ", campaigns=" + campaigns);
+                SelectShop(0);
+                long rewardBefore = RewardForShop(shops[0]);
+                RefreshAll();
+                buttons["decor"].onClick.Invoke();
+                bool decor = shops[0].state.decorLevel == 1 && shops[0].decor[0].activeSelf && !shops[0].decor[1].activeSelf
+                    && RewardForShop(shops[0]) >= rewardBefore;
+                bool passed = boostButton && boost && adDiamonds && gems && removeAds && welcome && store && bubbles && campaigns && decor;
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity monetization test: boostButton=" + boostButton + ", boost=" + boost + ", adDiamonds=" + adDiamonds + ", gems=" + gems + ", removeAds=" + removeAds + ", welcome=" + welcome + ", store=" + store + ", bubbles=" + bubbles + ", campaigns=" + campaigns + ", decor=" + decor);
                 Application.Quit(passed ? 0 : 1);
             }
             catch (Exception error) { Debug.LogError("FAIL Unity monetization test: " + error); Application.Quit(1); }
