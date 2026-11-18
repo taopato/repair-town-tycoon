@@ -58,6 +58,8 @@ namespace RepairTown
         public long miniGameDayUtcTicks;
         public int miniGameFreeUsed;
         public int miniGameAdUsed;
+        public int cityIndex;
+        public long[] campaignUntilUtcTicks = new long[CampaignRules.KindCount];
     }
 
     public static class SaveSystem
@@ -106,6 +108,8 @@ namespace RepairTown
                 if (loaded.grantedOrders == null) loaded.grantedOrders = new List<string>();
                 if (loaded.workerNames == null) loaded.workerNames = new List<string>();
                 if (loaded.companyName == null) loaded.companyName = "";
+                loaded.cityIndex = Math.Max(0, loaded.cityIndex);
+                CampaignRules.Normalize(loaded);
                 loaded.adDiamondsToday = Mathf.Clamp(loaded.adDiamondsToday, 0, MonetizationRules.DiamondAdsPerDay);
                 loaded.version = 13;
                 return loaded;

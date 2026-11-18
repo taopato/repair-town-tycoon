@@ -21,8 +21,8 @@ namespace RepairTown
         private const float MoveSpeed = 2.8f;
         private static readonly int[] MissionRewards = EconomyRules.MissionRewards;
 
-        private enum ItemKind { Toaster, Fan, Phone, Laptop, Microwave, Blender, Washer, FridgeSmall, FridgeLarge, TelevisionAntenna, TelevisionModern, TelevisionVintage, Radio, Monitor, PhonePro, BicycleCity, BicycleSport }
-        private static readonly ItemKind[] ApplianceItems = { ItemKind.Toaster, ItemKind.Toaster, ItemKind.Fan, ItemKind.Fan, ItemKind.Blender, ItemKind.Microwave, ItemKind.Radio, ItemKind.Washer, ItemKind.FridgeSmall, ItemKind.FridgeLarge, ItemKind.TelevisionAntenna, ItemKind.TelevisionModern, ItemKind.TelevisionVintage };
+        private enum ItemKind { Toaster, Fan, Phone, Laptop, Microwave, Blender, Washer, FridgeSmall, FridgeLarge, TelevisionAntenna, TelevisionModern, TelevisionVintage, Radio, Monitor, PhonePro, BicycleCity, BicycleSport, Tablet, Smartwatch, GameConsole, Speaker, Vacuum, Scooter }
+        private static readonly ItemKind[] ApplianceItems = { ItemKind.Toaster, ItemKind.Toaster, ItemKind.Fan, ItemKind.Fan, ItemKind.Blender, ItemKind.Microwave, ItemKind.Radio, ItemKind.Washer, ItemKind.FridgeSmall, ItemKind.FridgeLarge, ItemKind.TelevisionAntenna, ItemKind.TelevisionModern, ItemKind.TelevisionVintage, ItemKind.Vacuum, ItemKind.Vacuum };
         private static readonly string[] MiniCharacterNames =
         {
             "character-female-a", "character-female-b", "character-female-c", "character-female-d", "character-female-e", "character-female-f",
@@ -230,6 +230,19 @@ namespace RepairTown
             purchaseSound = Resources.Load<AudioClip>("Audio/maximize_006") ?? CreateTone("purchase", 540f, 740f, 0.15f);
             rewardSound = Resources.Load<AudioClip>("Audio/confirmation_002") ?? CreateTone("reward", 620f, 940f, 0.18f);
             Load();
+            if (renderMode && Array.IndexOf(Environment.GetCommandLineArgs(), "--render-campaigns") >= 0)
+            {
+                save.companyName = "Cetinturk";
+                save.logoColor = 4;
+                save.logoIcon = 4;
+                for (int i = 0; i < save.campaignUntilUtcTicks.Length; i++)
+                    save.campaignUntilUtcTicks[i] = DateTime.UtcNow.AddHours(1).Ticks;
+            }
+            // Test players only: --city N shows city N's scenery and prices without playing there.
+            string[] commandLine = Environment.GetCommandLineArgs();
+            int cityArgument = Array.IndexOf(commandLine, "--city");
+            if (!Application.isMobilePlatform && cityArgument >= 0 && cityArgument + 1 < commandLine.Length && int.TryParse(commandLine[cityArgument + 1], out int forcedCity))
+                save.cityIndex = Mathf.Max(0, forcedCity);
             if (smokeMode || renderMode) DailyMissions.EnsureCurrent(save, DateTime.UtcNow);
             if (renderEndgameMode)
             {
@@ -274,6 +287,17 @@ namespace RepairTown
                 save.city.finalContractClaimed = true;
             }
             BuildWorld();
+            // Screenshot automation can frame the outer city without changing a player's saved camera.
+            if (renderMode && !Application.isMobilePlatform)
+            {
+                int viewX = Array.IndexOf(commandLine, "--view-x");
+                int viewZ = Array.IndexOf(commandLine, "--view-z");
+                if (viewX >= 0 && viewX + 1 < commandLine.Length && float.TryParse(commandLine[viewX + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x))
+                    cameraController.TargetX = Mathf.Clamp(x, -26f, cameraController.MaxX);
+                if (viewZ >= 0 && viewZ + 1 < commandLine.Length && float.TryParse(commandLine[viewZ + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float z))
+                    cameraController.TargetZ = Mathf.Clamp(z, CameraController.MinTargetZ, CameraController.MaxTargetZ);
+                cameraController.Snap();
+            }
             if (!smokeMode && !renderMode) SeedOpeningQueue();
             if (renderComputerMode) { selectedShop = 2; cameraController.FocusOn(ShopCenter(2)); cameraController.Snap(); }
             if (renderEndgameMode) { selectedShop = 1; cameraController.FocusOn(ShopCenter(1)); cameraController.Snap(); }
@@ -372,7 +396,7 @@ namespace RepairTown
             cameraController.Pan(100f);
             cameraPassed &= targetCameraX < shops[3].center.x;
             cameraController.Pan(-100000f);
-            cameraPassed &= Mathf.Approximately(targetCameraX, CameraController.MaxTargetX);
+            cameraPassed &= Mathf.Approximately(targetCameraX, cameraController.MaxX);
             cameraController.FocusOn(shops[3].center);
             string before = save.language;
             buttons["language"].onClick.Invoke();
@@ -739,7 +763,7 @@ namespace RepairTown
             if (data.lastSavedUtcTicks <= 0 || data.lastSavedUtcTicks > nowUtc.Ticks) return 0;
             EnsureOfflineTuning();
             double seconds = (nowUtc.Ticks - data.lastSavedUtcTicks) / (double)TimeSpan.TicksPerSecond;
-            return EconomyRules.OfflineReward(new[] { data.appliances, data.phones, data.computers, data.bicycles }, offlineTuning, seconds);
+            return CityRules.ScaleReward(EconomyRules.OfflineReward(new[] { data.appliances, data.phones, data.computers, data.bicycles }, offlineTuning, seconds), data.cityIndex);
         }
 
         private static void EnsureOfflineTuning()
@@ -847,6 +871,11 @@ namespace RepairTown
         private IEnumerator RenderTest()
         {
             yield return new WaitForSecondsRealtime(30f);
+            if (takeoffPlane != null && Array.IndexOf(Environment.GetCommandLineArgs(), "--render-plane") >= 0)
+            {
+                takeoffClock = 3f;
+                TickCity(0f);
+            }
             Camera camera = Camera.main;
                 int width = Screen.width;
                 int height = Screen.height;
@@ -924,7 +953,7 @@ namespace RepairTown
             {
                 if (!shop.state.unlocked) continue;
                 shop.arrivalClock += dt;
-                float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f);
+                float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f) / (float)CampaignRules.DemandMultiplier(save, DateTime.UtcNow);
                 if (shop.arrivalClock >= arrivalInterval)
                 {
                     shop.arrivalClock = 0f;
@@ -941,11 +970,13 @@ namespace RepairTown
                 if (resaleClock >= 20f)
                 {
                     resaleClock -= 20f;
-                    long income = ResaleIncome(save.city.electronics, 8) + ResaleIncome(save.city.furnishings, 12);
+                    long income = CityRules.ScaleReward(ResaleIncome(save.city.electronics, 8) + ResaleIncome(save.city.furnishings, 12), save.cityIndex);
                     if (income > 0) { PlayerProfileStats.CreditCoins(save, income); MarkSaveDirty(); RequestRefresh(); }
                 }
             }
             UpdateCamera(dt);
+            TickCity(dt);
+            TickWalkers(dt);
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
             if (noticeToast != null && noticeToast.activeSelf && Time.time > noticeUntil) noticeToast.SetActive(false);
             if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 45f)
@@ -1130,13 +1161,14 @@ namespace RepairTown
 
         private void OnApplicationPause(bool paused)
         {
-            if (!paused) return;
+            if (!paused || smokeMode || renderMode) return;
             if (settingsPanel != null && settingsPanel.activeSelf && cityInput != null && nicknameInput != null) CommitNames();
             DailyMissions.EnsureCurrent(save, DateTime.UtcNow);
             Save();
         }
         private void OnApplicationQuit()
         {
+            if (smokeMode || renderMode) return;
             if (settingsPanel != null && settingsPanel.activeSelf && cityInput != null && nicknameInput != null) CommitNames();
             Save();
         }
@@ -1144,6 +1176,7 @@ namespace RepairTown
         {
             foreach (Material material in materialCache.Values) if (material != null) Destroy(material);
             materialCache.Clear();
+            DestroyCityMaterials();
             prototypeMaterial = null;
         }
 
@@ -1279,7 +1312,7 @@ namespace RepairTown
             Cube("Ground", new Vector3(16.5f, -0.22f, 0f), new Vector3(130f, 0.4f, 116f), new Color(0.84f, 0.85f, 0.74f), ground);
             Cube("Foreground green", new Vector3(16.5f, 0.005f, -20f), new Vector3(130f, 0.03f, 21f), new Color(0.52f, 0.68f, 0.49f), ground);
             Cube("Roadside verge", new Vector3(16.5f, 0.025f, -10.25f), new Vector3(130f, 0.025f, 1.4f), new Color(0.68f, 0.76f, 0.55f), ground);
-            Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 29f), new Vector3(130f, 0.03f, 16f), new Color(0.52f, 0.68f, 0.49f), ground);
+            Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 25f), new Vector3(130f, 0.03f, 8f), new Color(0.52f, 0.68f, 0.49f), ground);
             Cube("Park walking path", new Vector3(16.5f, 0.027f, 22.6f), new Vector3(130f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f), ground);
             Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(130f, 0.07f, 3.3f), Road, ground);
             for (int i = -11; i <= 20; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream, ground);
@@ -1291,10 +1324,10 @@ namespace RepairTown
             BuildBackLane(ground);
             shops = new[]
             {
-                CreateShopRuntime(0, "appliances", save.appliances),
-                CreateShopRuntime(1, "phones", save.phones),
-                CreateShopRuntime(2, "computers", save.computers),
-                CreateShopRuntime(3, "bicycles", save.bicycles)
+                CreateShopRuntime(0, "appliances", save.appliances, save.cityIndex),
+                CreateShopRuntime(1, "phones", save.phones, save.cityIndex),
+                CreateShopRuntime(2, "computers", save.computers, save.cityIndex),
+                CreateShopRuntime(3, "bicycles", save.bicycles, save.cityIndex)
             };
             foreach (ShopRuntime shop in shops) { shop.queueLimit = shop.baseQueueLimit + shop.state.queueLevel * 2; BuildShop(shop); }
             BuildConstructionCrew();
@@ -1329,9 +1362,11 @@ namespace RepairTown
             }
             BuildNeighbourhoodDressing();
             StaticBatchingUtility.Combine(ground.gameObject);
+            BuildCity();
+            BuildWalkers();
         }
 
-        private static ShopRuntime CreateShopRuntime(int index, string titleKey, ShopSave state)
+        private static ShopRuntime CreateShopRuntime(int index, string titleKey, ShopSave state, int cityIndex)
         {
             ShopDefinition definition = Resources.Load<ShopDefinition>("ShopDefinitions/" + titleKey);
             if (definition == null || !definition.IsValid(titleKey))
@@ -1346,10 +1381,10 @@ namespace RepairTown
                 baseRepairSeconds = definition.baseRepairSeconds,
                 reward = definition.reward,
                 baseQueueLimit = definition.baseQueueLimit,
-                unlockCost = definition.unlockCost,
-                queueCosts = definition.queueCosts,
-                stationCosts = definition.stationCosts,
-                speedCosts = definition.speedCosts,
+                unlockCost = (int)CityRules.ScaleCost(definition.unlockCost, cityIndex),
+                queueCosts = CityRules.ScaleCosts(definition.queueCosts, cityIndex),
+                stationCosts = CityRules.ScaleCosts(definition.stationCosts, cityIndex),
+                speedCosts = CityRules.ScaleCosts(definition.speedCosts, cityIndex),
                 state = state
             };
         }
@@ -1903,9 +1938,9 @@ namespace RepairTown
             }
             Vector3 start = ShopEntrance(shop);
             CustomerBody person = TakeCustomerBody(start);
-            ItemKind itemKind = shop.index == 3 ? (UnityEngine.Random.value < 0.55f ? ItemKind.BicycleCity : ItemKind.BicycleSport) : shop.index == 2 ? (UnityEngine.Random.value < 0.65f ? ItemKind.Laptop : ItemKind.Monitor) : shop.index == 1 ? (UnityEngine.Random.value < 0.65f ? ItemKind.Phone : ItemKind.PhonePro) : ApplianceItems[UnityEngine.Random.Range(0, ApplianceItems.Length)];
+            ItemKind itemKind = PickItem(shop.index);
             PooledItem item = TakeItem(itemKind, person.root.transform);
-            CustomerAgent customer = new CustomerAgent { baseScale=person.baseScale, body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=RewardForShop(shop) + ItemBonus(itemKind), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
+            CustomerAgent customer = new CustomerAgent { baseScale=person.baseScale, body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=CityRules.ScaleReward(RewardForShop(shop) + ItemBonus(itemKind), save.cityIndex), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
             customerBodies[customer] = person;
             customers.Add(customer);
             shop.queue.Enqueue(customer);
@@ -1961,6 +1996,7 @@ namespace RepairTown
                 reused.root.localRotation = Quaternion.identity;
                 reused.root.localScale = Vector3.one;
                 reused.status.sharedMaterial = MaterialFor(new Color(0.94f, 0.33f, 0.27f));
+                SetBrokenSmoke(reused.root, true);
                 reused.root.gameObject.SetActive(true);
                 return reused;
             }
@@ -2016,7 +2052,7 @@ namespace RepairTown
                 CustomerAgent customer = station.customer;
                 if (customer.TryMarkPaid())
                 {
-                    long reward = MonetizationRules.BoostedReward(save, DateTime.UtcNow, customer.reward);
+                    long reward = (long)Math.Round(customer.reward * CampaignRules.IncomeMultiplier(save, DateTime.UtcNow));
                     PlayerProfileStats.CreditCoins(save, reward);
                     completedJobIncome += reward;
                     PlaySound(rewardSound);
@@ -2128,6 +2164,12 @@ namespace RepairTown
             switch (kind)
             {
                 case ItemKind.Blender: return 2;
+                case ItemKind.Tablet: return 6;
+                case ItemKind.Smartwatch: return 4;
+                case ItemKind.GameConsole: return 8;
+                case ItemKind.Speaker: return 3;
+                case ItemKind.Vacuum: return 7;
+                case ItemKind.Scooter: return 6;
                 case ItemKind.Radio: return 3;
                 case ItemKind.Microwave: return 5;
                 case ItemKind.Washer: return 14;
@@ -2141,6 +2183,19 @@ namespace RepairTown
                 case ItemKind.BicycleCity: return 15;
                 case ItemKind.BicycleSport: return 30;
                 default: return 0;
+            }
+        }
+
+        // Each shop sees a spread of jobs; the rarer, bigger ones pay more and take longer.
+        private static ItemKind PickItem(int shopIndex)
+        {
+            float roll = UnityEngine.Random.value;
+            switch (shopIndex)
+            {
+                case 1: return roll < 0.45f ? ItemKind.Phone : roll < 0.70f ? ItemKind.PhonePro : roll < 0.90f ? ItemKind.Tablet : ItemKind.Smartwatch;
+                case 2: return roll < 0.45f ? ItemKind.Laptop : roll < 0.70f ? ItemKind.Monitor : roll < 0.88f ? ItemKind.GameConsole : ItemKind.Speaker;
+                case 3: return roll < 0.45f ? ItemKind.BicycleCity : roll < 0.80f ? ItemKind.BicycleSport : ItemKind.Scooter;
+                default: return ApplianceItems[UnityEngine.Random.Range(0, ApplianceItems.Length)];
             }
         }
 
@@ -2554,6 +2609,8 @@ namespace RepairTown
             noticeToast = WrapNoticeInToast(noticeText);
             BuildBoostButton();
             AddStoreEntryToDiamonds(diamondPill);
+            // The counter label is a later canvas sibling and otherwise intercepts taps on the shop entry.
+            diamondText.raycastTarget = false;
             BuildHudLogo();
             if (UsePortraitLayout) BuildMobileNavigation();
             BuildUpgradesPanel();
@@ -2569,6 +2626,8 @@ namespace RepairTown
             BuildOfflinePanel();
             BuildCompanyPanel();
             BuildMiniGamePanel();
+            BuildCampaignPanel();
+            BuildMoveCityPanel();
             if (UsePortraitLayout)
             {
                 ApplyPortraitLayout(titlePill, playerPill, coinPill, diamondPill, statusPill, objectiveCard);
@@ -3665,6 +3724,50 @@ namespace RepairTown
                 case "miniPlayFree": return tr ? "Oyna" : "Play";
                 case "miniPlayAd": return tr ? "Reklam izle ve oyna" : "Watch an ad to play";
                 case "miniNoPlays": return tr ? "Bugünlük hakların bitti, yarın gel!" : "No plays left today, come back tomorrow!";
+                case "campaignHud": return tr ? "REKLAM VER" : "ADVERTISE";
+                case "campaignTitle": return tr ? "REKLAM KAMPANYALARI" : "AD CAMPAIGNS";
+                case "campaignHint": return tr ? "Kampanya açınca gelir ve müşteri artar; şehirdeki panolarda logon yanar." : "Campaigns raise income and footfall, and light your logo across the city.";
+                case "campaignNow": return tr ? "Şu an:" : "Now:";
+                case "campaignIncome": return tr ? "Gelir" : "Income";
+                case "campaignDemand": return tr ? "Müşteri" : "Customers";
+                case "campaignActive": return tr ? "AKTİF" : "ON";
+                case "campaignByAd": return tr ? "Reklam izle" : "Watch an ad";
+                case "campaignLocked": return tr ? "Bu kampanya daha büyük bir şehirde açılır" : "This campaign opens in a bigger city";
+                case "campaignLockedRow": return tr ? "Büyük şehirde açılır" : "Opens in a bigger city";
+                case "campaignRunning": return tr ? "Bu kampanya zaten yayında" : "This campaign is already running";
+                case "campaignStarted": return tr ? "Kampanya başladı:" : "Campaign started:";
+                case "campaignName0": return tr ? "El ilanı" : "Flyers";
+                case "campaignName1": return tr ? "Yol kenarı panoları" : "Roadside billboards";
+                case "campaignName2": return tr ? "Radyo spotu" : "Radio spot";
+                case "campaignName3": return tr ? "Gazete ilanı" : "Newspaper ad";
+                case "campaignName4": return tr ? "TV reklamı" : "TV commercial";
+                case "campaignName5": return tr ? "Dev şehir ekranları" : "City screens";
+                case "minutesShort": return tr ? "dk" : "min";
+                case "adSlogan": return tr ? "HIZLI · GÜVENİLİR TAMİR" : "FAST · TRUSTED REPAIRS";
+                case "moveHud": return tr ? "YENİ ŞEHİR" : "NEW CITY";
+                case "moveTitle": return tr ? "YENİ ŞEHRE TAŞIN" : "MOVE TO A NEW CITY";
+                case "moveBody": return tr ? "{0} tamamlandı!\n\n{1} seni bekliyor: daha büyük bir şehir, yeni kampanyalar ve yeni manzara.\nGelirler ×{2}, fiyatlar ×{3}.\n\nŞirketin, logon, ustaların, elmasların ve satın alımların seninle gelir. Dükkânlar yeni şehirde sıfırdan başlar." : "You completed {0}!\n\n{1} is waiting: a bigger city, new campaigns and new sights.\nIncome x{2}, prices x{3}.\n\nYour company, logo, crew, diamonds and purchases move with you. Shops start fresh in the new city.";
+                case "moveConfirm": return tr ? "Taşın:" : "Move to";
+                case "cityName0": return tr ? "Yeşilova Kasabası" : "Greenvale Town";
+                case "cityName1": return tr ? "Liman Kenti" : "Harbour City";
+                case "cityName2": return tr ? "Metropol" : "Metropolis";
+                case "cityHospital": return tr ? "HASTANE" : "HOSPITAL";
+                case "cityNewspaper": return tr ? "GÜNDEM GAZETESİ" : "DAILY NEWS";
+                case "storeGrocer": return tr ? "BAKKAL" : "GROCER";
+                case "storeBakery": return tr ? "FIRIN" : "BAKERY";
+                case "storeBarber": return tr ? "BERBER" : "BARBER";
+                case "storeFlorist": return tr ? "ÇİÇEKÇİ" : "FLORIST";
+                case "storeMarket": return tr ? "MARKET" : "MARKET";
+                case "storeCafe": return tr ? "KAFE" : "CAFE";
+                case "storePharmacy": return tr ? "ECZANE" : "PHARMACY";
+                case "storeBoutique": return tr ? "BUTİK" : "BOUTIQUE";
+                case "storeSupermarket": return tr ? "SÜPERMARKET" : "SUPERMARKET";
+                case "storeCoffee": return tr ? "KAHVECİ" : "COFFEE";
+                case "storeFashion": return tr ? "MODA" : "FASHION";
+                case "storeCinema": return tr ? "SİNEMA" : "CINEMA";
+                case "companySave": return tr ? "Kaydet" : "Save";
+                case "companySaveFor": return tr ? "Kaydet:" : "Save for";
+                case "companyCancel": return tr ? "Vazgeç" : "Cancel";
                 case "allShopsOpen": return tr ? "Tüm atölyeler açık" : "All workshops are open";
                 case "addStation": return tr ? "İstasyon ekle" : "Add station";
                 case "speed": return tr ? "Hızı artır" : "Faster repairs";
@@ -3707,6 +3810,7 @@ namespace RepairTown
             if (!string.IsNullOrEmpty(modelName) && TryAttachModel(root.transform, modelName))
             {
                 status = SpherePart("Repair indicator", root.transform, new Vector3(0, 0.34f, -0.1f), new Vector3(0.10f, 0.10f, 0.10f), new Color(0.94f, 0.33f, 0.27f)).GetComponent<Renderer>();
+                AddBrokenSmoke(root.transform);
                 return root;
             }
             Color casing = kind == ItemKind.Phone || kind == ItemKind.Laptop ? new Color(0.14f, 0.20f, 0.29f) : new Color(0.82f, 0.84f, 0.80f);
@@ -3742,6 +3846,40 @@ namespace RepairTown
                 SpherePart("Phone camera", root.transform, new Vector3(-0.07f, 0.19f, -0.05f), new Vector3(0.025f, 0.025f, 0.015f), Navy);
                 if (pro) SpherePart("Second camera", root.transform, new Vector3(0.07f, 0.19f, -0.05f), new Vector3(0.025f, 0.025f, 0.015f), Navy);
             }
+            else if (kind == ItemKind.Tablet)
+            {
+                Part("Tablet frame", root.transform, Vector3.zero, new Vector3(0.42f, 0.56f, 0.05f), new Color(0.14f, 0.20f, 0.29f));
+                status = Part("Tablet screen", root.transform, new Vector3(0, 0, -0.03f), new Vector3(0.36f, 0.48f, 0.012f), broken).GetComponent<Renderer>();
+            }
+            else if (kind == ItemKind.Smartwatch)
+            {
+                Part("Watch band", root.transform, Vector3.zero, new Vector3(0.12f, 0.36f, 0.04f), Navy);
+                Part("Watch case", root.transform, new Vector3(0, 0, -0.02f), new Vector3(0.19f, 0.21f, 0.06f), new Color(0.70f, 0.74f, 0.79f));
+                status = Part("Watch screen", root.transform, new Vector3(0, 0, -0.055f), new Vector3(0.15f, 0.17f, 0.012f), broken).GetComponent<Renderer>();
+            }
+            else if (kind == ItemKind.GameConsole)
+            {
+                Part("Console body", root.transform, Vector3.zero, new Vector3(0.52f, 0.12f, 0.34f), new Color(0.92f, 0.93f, 0.95f));
+                Part("Console stripe", root.transform, new Vector3(0, 0.065f, 0), new Vector3(0.52f, 0.015f, 0.08f), Navy);
+                Part("Controller", root.transform, new Vector3(0.12f, 0.1f, -0.22f), new Vector3(0.2f, 0.05f, 0.11f), Navy);
+                status = Part("Console light", root.transform, new Vector3(-0.18f, 0, -0.175f), new Vector3(0.07f, 0.03f, 0.02f), broken).GetComponent<Renderer>();
+            }
+            else if (kind == ItemKind.Vacuum)
+            {
+                SpherePart("Vacuum body", root.transform, Vector3.zero, new Vector3(0.36f, 0.30f, 0.44f), new Color(0.93f, 0.44f, 0.33f));
+                Part("Vacuum handle", root.transform, new Vector3(0, 0.36f, 0.14f), new Vector3(0.05f, 0.62f, 0.05f), Navy);
+                Part("Vacuum head", root.transform, new Vector3(0, -0.16f, -0.24f), new Vector3(0.36f, 0.06f, 0.12f), Navy);
+                status = SpherePart("Vacuum light", root.transform, new Vector3(0, 0.16f, -0.12f), new Vector3(0.08f, 0.08f, 0.08f), broken).GetComponent<Renderer>();
+            }
+            else if (kind == ItemKind.Scooter)
+            {
+                Part("Scooter deck", root.transform, new Vector3(0, -0.3f, 0), new Vector3(0.18f, 0.05f, 0.8f), new Color(0.22f, 0.69f, 0.67f));
+                Part("Scooter stem", root.transform, new Vector3(0, 0.08f, -0.36f), new Vector3(0.05f, 0.75f, 0.05f), Navy);
+                Part("Scooter bar", root.transform, new Vector3(0, 0.45f, -0.36f), new Vector3(0.42f, 0.04f, 0.04f), Navy);
+                SpherePart("Scooter wheel", root.transform, new Vector3(0, -0.36f, -0.38f), new Vector3(0.05f, 0.18f, 0.18f), Navy);
+                SpherePart("Scooter wheel", root.transform, new Vector3(0, -0.36f, 0.38f), new Vector3(0.05f, 0.18f, 0.18f), Navy);
+                status = SpherePart("Scooter light", root.transform, new Vector3(0, 0.36f, -0.4f), new Vector3(0.07f, 0.07f, 0.07f), broken).GetComponent<Renderer>();
+            }
             else
             {
                 Part("Laptop keyboard base", root.transform, new Vector3(0, -0.12f, -0.12f), new Vector3(0.62f, 0.055f, 0.43f), casing);
@@ -3750,7 +3888,24 @@ namespace RepairTown
                 status = Part("Broken laptop display", root.transform, new Vector3(0, 0.10f, 0.09f), new Vector3(0.53f, 0.35f, 0.014f), broken).GetComponent<Renderer>();
                 Part("Trackpad", root.transform, new Vector3(0, -0.077f, -0.30f), new Vector3(0.14f, 0.008f, 0.08f), Cream);
             }
+            AddBrokenSmoke(root.transform);
             return root;
+        }
+
+        // Grey puffs above an item while it is broken (BrokenSmoke animates them).
+        private static void AddBrokenSmoke(Transform item)
+        {
+            GameObject smoke = new GameObject("Broken smoke");
+            smoke.transform.SetParent(item, false);
+            smoke.transform.localPosition = new Vector3(0f, 0.3f, 0f);
+            for (int i = 0; i < 3; i++) SpherePart("Smoke puff", smoke.transform, Vector3.zero, Vector3.one * 0.1f, new Color(0.55f, 0.57f, 0.60f));
+            smoke.AddComponent<BrokenSmoke>();
+        }
+
+        private static void SetBrokenSmoke(Transform item, bool visible)
+        {
+            Transform smoke = item.Find("Broken smoke");
+            if (smoke != null) smoke.gameObject.SetActive(visible);
         }
 
         private static string ModelName(ItemKind kind)
@@ -3770,6 +3925,7 @@ namespace RepairTown
                 case ItemKind.Radio: return "radio";
                 case ItemKind.Laptop: return "laptop";
                 case ItemKind.Monitor: return "computerScreen";
+                case ItemKind.Speaker: return "speakerSmall";
                 case ItemKind.BicycleCity: return "BicycleCity";
                 case ItemKind.BicycleSport: return "BicycleSport";
                 default: return null;

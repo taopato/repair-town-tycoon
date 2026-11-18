@@ -132,7 +132,7 @@ namespace RepairTown
         {
             EnsureOfflineTuning();
             long offline = EconomyRules.OfflineReward(new[] { save.appliances, save.phones, save.computers, save.bicycles }, offlineTuning, seconds);
-            return (long)(offline / EconomyRules.OfflineEfficiency);
+            return CityRules.ScaleReward((long)(offline / EconomyRules.OfflineEfficiency), save.cityIndex);
         }
 
         private void TickMiniGame(float dt)

@@ -166,7 +166,7 @@ namespace RepairTown
             }
             for (int k = -4; k <= 15; k++)
             {
-                Vector3 p = new Vector3(-11f + 5.5f * k, 0f, 30.5f);
+                Vector3 p = new Vector3(-11f + 5.5f * k, 0f, 27.5f);
                 PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Deep park tree", p, new Vector3(2.6f, 3.4f, 2.6f), k * 29f, root, true, 0.02f);
             }
             for (int k = 0; k <= 17; k++)

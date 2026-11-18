@@ -15,6 +15,12 @@ namespace RepairTown
             new Color(0.50f, 0.48f, 0.72f), new Color(0.96f, 0.71f, 0.22f), new Color(0.30f, 0.62f, 0.42f)
         };
         private static readonly int[] LogoIcons = { 4, 5, 0, 7, 8, 9 };
+        // The first setup is free; later a new name costs 20 diamonds and a new logo 10.
+        public const int RenameDiamonds = 20;
+        public const int RelogoDiamonds = 10;
+        private int draftLogoColor;
+        private int draftLogoIcon;
+        private bool companyWasSet;
         private GameObject companyPanel;
         private InputField companyInput;
         private Image hudLogoBack, hudLogoIcon, companyLogoBack, companyLogoIcon;
@@ -41,11 +47,11 @@ namespace RepairTown
             sign.characterSize = Mathf.Min(0.075f, 3.2f / (longest * 4.6f));
         }
 
-        private void PaintLogo(Image back, Image icon)
+        private void PaintLogo(Image back, Image icon, int color, int emblem)
         {
             if (back == null) return;
-            back.color = LogoColors[Mathf.Clamp(save.logoColor, 0, LogoColors.Length - 1)];
-            icon.sprite = MobileIconFactory.Icon(LogoIcons[Mathf.Clamp(save.logoIcon, 0, LogoIcons.Length - 1)]);
+            back.color = LogoColors[Mathf.Clamp(color, 0, LogoColors.Length - 1)];
+            icon.sprite = MobileIconFactory.Icon(LogoIcons[Mathf.Clamp(emblem, 0, LogoIcons.Length - 1)]);
         }
 
         private static Image LogoImage(Transform parent, string name, Vector2 anchor, Vector2 position, float size, out Image icon)
@@ -91,14 +97,14 @@ namespace RepairTown
             companyInput = MakeNameInput("Company name", new Vector2(0f, 115f), card);
             companyInput.characterLimit = 14;
             companyInput.onEndEdit.RemoveAllListeners();
-            companyInput.onEndEdit.AddListener(value => { save.companyName = SanitizeName(value); ApplyCompanyIdentity(); });
+            companyInput.onEndEdit.AddListener(_ => RefreshAll());
             ModalLabel("companyColorLabel", new Vector2(0f, 40f), new Vector2(580f, 36f), 22, Road, card);
             ModalLabel("companyIconLabel", new Vector2(0f, -75f), new Vector2(580f, 36f), 22, Road, card);
             for (int i = 0; i < LogoColors.Length; i++)
             {
                 int choice = i;
-                MakeButton("logoColor" + i, "", new Vector2(-225f + i * 90f, -10f), new Vector2(70f, 70f), () => { save.logoColor = choice; ApplyCompanyIdentity(); }, false, LogoColors[i], false, card);
-                Button iconButton = MakeButton("logoIcon" + i, "", new Vector2(-225f + i * 90f, -125f), new Vector2(70f, 70f), () => { save.logoIcon = choice; ApplyCompanyIdentity(); }, false, Navy, false, card);
+                MakeButton("logoColor" + i, "", new Vector2(-225f + i * 90f, -10f), new Vector2(70f, 70f), () => { draftLogoColor = choice; RefreshAll(); }, false, LogoColors[i], false, card);
+                Button iconButton = MakeButton("logoIcon" + i, "", new Vector2(-225f + i * 90f, -125f), new Vector2(70f, 70f), () => { draftLogoIcon = choice; RefreshAll(); }, false, Navy, false, card);
                 GameObject symbol = new GameObject("Icon", typeof(RectTransform), typeof(Image));
                 symbol.transform.SetParent(iconButton.transform, false);
                 RectTransform symbolRect = symbol.GetComponent<RectTransform>();
@@ -109,7 +115,8 @@ namespace RepairTown
                 symbolImage.raycastTarget = false;
             }
             ModalLabel("companyPreview", new Vector2(0f, -205f), new Vector2(680f, 50f), 24, Navy, card);
-            MakeButton("companyDone", "", new Vector2(0f, -300f), new Vector2(570f, 72f), CloseCompanyPanel, false, Teal, false, card);
+            MakeButton("companyDone", "", new Vector2(0f, -290f), new Vector2(570f, 72f), CloseCompanyPanel, false, Teal, false, card);
+            MakeButton("companyCancel", "", new Vector2(0f, -375f), new Vector2(420f, 58f), CancelCompanyPanel, false, Coral, false, card);
         }
 
         private void OpenCompanyPanel()
@@ -117,15 +124,45 @@ namespace RepairTown
             if (upgradesPanel != null) upgradesPanel.SetActive(false);
             if (workerPanel != null) workerPanel.SetActive(false);
             companyInput.text = save.companyName;
+            draftLogoColor = save.logoColor;
+            draftLogoIcon = save.logoIcon;
+            companyWasSet = !string.IsNullOrEmpty(save.companyName);
             companyPanel.SetActive(true);
             RefreshAll();
         }
 
+        private int CompanyChangeCost()
+        {
+            if (!companyWasSet) return 0;
+            bool renamed = SanitizeName(companyInput.text) != save.companyName;
+            bool relogo = draftLogoColor != save.logoColor || draftLogoIcon != save.logoIcon;
+            return (renamed ? RenameDiamonds : 0) + (relogo ? RelogoDiamonds : 0);
+        }
+
         private void CloseCompanyPanel()
         {
+            int cost = CompanyChangeCost();
+            if (cost > save.diamonds)
+            {
+                Notice(T("notEnoughDiamonds"));
+                if (PurchaseService.Ready) { companyPanel.SetActive(false); OpenStore(); }
+                return;
+            }
+            save.diamonds -= cost;
             save.companyName = SanitizeName(companyInput.text);
+            save.logoColor = draftLogoColor;
+            save.logoIcon = draftLogoIcon;
             ApplyCompanyIdentity();
+            RefreshAdSurfaces(true);
             companyPanel.SetActive(false);
+        }
+
+        // Leaving without saving keeps the old identity; the very first setup cannot be skipped empty.
+        private void CancelCompanyPanel()
+        {
+            if (!companyWasSet) { CloseCompanyPanel(); return; }
+            companyPanel.SetActive(false);
+            RefreshAll();
         }
 
         // Pushes the name and logo into signs, sign emblems and every label that shows them.
@@ -143,19 +180,23 @@ namespace RepairTown
         private void RefreshCompanyUi()
         {
             if (companyPanel == null) return;
-            PaintLogo(hudLogoBack, hudLogoIcon);
-            PaintLogo(companyLogoBack, companyLogoIcon);
+            PaintLogo(hudLogoBack, hudLogoIcon, save.logoColor, save.logoIcon);
+            PaintLogo(companyLogoBack, companyLogoIcon, draftLogoColor, draftLogoIcon);
             labels["companyTitle"].text = T("companyTitle");
             labels["companyNameLabel"].text = T("companyNameLabel");
             labels["companyColorLabel"].text = T("companyColorLabel");
             labels["companyIconLabel"].text = T("companyIconLabel");
-            labels["companyPreview"].text = string.IsNullOrEmpty(save.companyName) ? T("companyEmptyHint") : ShopDisplayName(1);
-            labels["companyDone"].text = T("companyDone");
+            string draftName = companyInput.isFocused ? save.companyName : SanitizeName(companyInput.text);
+            labels["companyPreview"].text = string.IsNullOrEmpty(draftName) ? T("companyEmptyHint") : draftName + " " + T(shops[1].titleKey);
+            int cost = companyPanel.activeSelf ? CompanyChangeCost() : 0;
+            labels["companyDone"].text = cost > 0 ? T("companySaveFor") + " " + cost + " " + T("diamonds") : companyWasSet ? T("companySave") : T("companyDone");
+            labels["companyCancel"].text = T("companyCancel");
+            buttons["companyCancel"].gameObject.SetActive(companyWasSet);
             for (int i = 0; i < LogoColors.Length; i++)
             {
                 // The chosen swatch grows a little; the chosen emblem turns teal (no special glyphs needed in the font).
-                buttons["logoColor" + i].transform.localScale = Vector3.one * (save.logoColor == i ? 1.18f : 1f);
-                buttons["logoIcon" + i].GetComponent<Image>().color = save.logoIcon == i ? Teal : Navy;
+                buttons["logoColor" + i].transform.localScale = Vector3.one * (draftLogoColor == i ? 1.18f : 1f);
+                buttons["logoIcon" + i].GetComponent<Image>().color = draftLogoIcon == i ? Teal : Navy;
             }
             if (workerNameInput != null && !workerNameInput.isFocused && workerPanel.activeSelf)
                 workerNameInput.text = WorkerName(selectedShop, selectedWorker);

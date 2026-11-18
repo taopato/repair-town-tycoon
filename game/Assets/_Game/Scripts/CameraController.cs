@@ -16,7 +16,7 @@ namespace RepairTown
         public const float MinTargetX = -12f;
         public const float MaxTargetX = 22f;
         public const float MinTargetZ = -6f;
-        public const float MaxTargetZ = 22f;
+        public const float MaxTargetZ = 26f;
         private const float TapSlop = 25f;
         private const float MaxGlideSpeed = 40f;
 
@@ -39,6 +39,17 @@ namespace RepairTown
         public float TargetX { get; set; } = -5.5f;
         public float TargetZ { get; set; } = 1.4f + ShopFocusOffset;
         public bool UserPanning { get { return dragging || glide.sqrMagnitude > 0.04f; } }
+        private float minX = MinTargetX;
+        private float maxX = MaxTargetX;
+        public float MaxX { get { return maxX; } }
+
+        // Bigger cities have more to look at on both sides of the block.
+        public void SetBounds(float min, float max)
+        {
+            minX = min;
+            maxX = max;
+            TargetX = Mathf.Clamp(TargetX, minX, maxX);
+        }
 
         public CameraController(Camera camera, Action<Vector2> onWorldTap)
         {
@@ -60,7 +71,7 @@ namespace RepairTown
 
         public void FocusOn(Vector3 shopCenter)
         {
-            TargetX = Mathf.Clamp(shopCenter.x, MinTargetX, MaxTargetX);
+            TargetX = Mathf.Clamp(shopCenter.x, minX, maxX);
             TargetZ = Mathf.Clamp(shopCenter.z + ShopFocusOffset, MinTargetZ, MaxTargetZ);
             glide = Vector2.zero;
         }
@@ -207,7 +218,7 @@ namespace RepairTown
 
         private void MoveTarget(Vector2 ground)
         {
-            TargetX = Mathf.Clamp(TargetX + ground.x, MinTargetX, MaxTargetX);
+            TargetX = Mathf.Clamp(TargetX + ground.x, minX, maxX);
             TargetZ = Mathf.Clamp(TargetZ + ground.y, MinTargetZ, MaxTargetZ);
         }
 

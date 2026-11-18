@@ -37,19 +37,6 @@ namespace RepairTown
             RefreshAll();
         }
 
-        private void WatchBoostAd()
-        {
-            AdService.ShowRewarded(earned =>
-            {
-                if (!earned) { Notice(T("adNoReward")); return; }
-                MonetizationRules.ExtendBoost(save, DateTime.UtcNow);
-                PlaySound(rewardSound);
-                Notice(T("boostStarted"));
-                Save();
-                RefreshAll();
-            });
-        }
-
         private void WatchDiamondAd()
         {
             if (MonetizationRules.DiamondAdsLeft(save, DateTime.UtcNow) <= 0) { Notice(T("adDiamondsDone")); return; }
@@ -136,7 +123,7 @@ namespace RepairTown
 
         private void BuildBoostButton()
         {
-            Button boost = MakeButton("adBoost", "", Vector2.zero, new Vector2(220f, 66f), WatchBoostAd, false, Gold);
+            Button boost = MakeButton("adBoost", "", Vector2.zero, new Vector2(220f, 66f), OpenCampaignPanel, false, Gold);
             labels["adBoost"].fontSize = 24;
             labels["adBoost"].resizeTextMaxSize = 24;
             RectTransform rect = boost.GetComponent<RectTransform>();
@@ -150,6 +137,7 @@ namespace RepairTown
         {
             float bottomInset = safeRoot.Find("Mobile navigation tray").GetComponent<RectTransform>().anchoredPosition.y;
             buttons["adBoost"].GetComponent<RectTransform>().anchoredPosition = new Vector2(-12f, 200f + bottomInset);
+            buttons["moveCityHud"].GetComponent<RectTransform>().anchoredPosition = new Vector2(-12f, 276f + bottomInset);
         }
 
         // The diamond counter opens the shop; a small plus badge shows that it can be tapped.
@@ -185,6 +173,7 @@ namespace RepairTown
             Text plusText = plus.GetComponent<Text>();
             plusText.font = buttonFont;
             plusText.text = "+";
+            plusText.raycastTarget = false;
             plusText.fontSize = 22;
             plusText.alignment = TextAnchor.MiddleCenter;
             plusText.color = Color.white;
@@ -242,19 +231,15 @@ namespace RepairTown
         private bool MonetizationPanelOpen()
         {
             return (storePanel != null && storePanel.activeSelf) || (offlinePanel != null && offlinePanel.activeSelf)
-                || (companyPanel != null && companyPanel.activeSelf) || (miniGamePanel != null && miniGamePanel.activeSelf);
+                || (companyPanel != null && companyPanel.activeSelf) || (miniGamePanel != null && miniGamePanel.activeSelf)
+                || (campaignPanel != null && campaignPanel.activeSelf) || (moveCityPanel != null && moveCityPanel.activeSelf);
         }
 
         private void RefreshMonetizationUi()
         {
             if (storePanel == null) return;
             DateTime now = DateTime.UtcNow;
-            bool boostActive = MonetizationRules.BoostActive(save, now);
-            Button boost = buttons["adBoost"];
-            boost.gameObject.SetActive(boostActive || AdService.RewardedReady);
-            boost.interactable = AdService.RewardedReady && MonetizationRules.CanExtendBoost(save, now);
-            TimeSpan left = MonetizationRules.BoostRemaining(save, now);
-            labels["adBoost"].text = boostActive ? "2x  " + (int)left.TotalMinutes + ":" + left.Seconds.ToString("00") : T("boostOffer");
+            RefreshCampaignUi();
 
             int adsLeft = MonetizationRules.DiamondAdsLeft(save, now);
             labels["adDiamonds"].text = adsLeft > 0 ? T("adDiamonds") + "  (" + adsLeft + "/" + MonetizationRules.DiamondAdsPerDay + ")" : T("adDiamondsDone");
@@ -337,10 +322,11 @@ namespace RepairTown
                 StartMonetization(true);
                 save.boostUntilUtcTicks = 0;
                 RefreshAll();
-                bool boostButton = buttons["adBoost"].gameObject.activeSelf && buttons["adBoost"].interactable;
-                buttons["adBoost"].onClick.Invoke();
+                RefreshAll();
+                bool boostButton = buttons["adBoost"].gameObject.activeSelf && buttons["campaign2"].interactable;
+                buttons["campaign2"].onClick.Invoke();
                 bool boost = MonetizationRules.BoostActive(save, DateTime.UtcNow) && MonetizationRules.BoostedReward(save, DateTime.UtcNow, 15) == 30;
-                for (int i = 0; i < 5; i++) buttons["adBoost"].onClick.Invoke();
+                for (int i = 0; i < 5; i++) buttons["campaign2"].onClick.Invoke();
                 boost &= MonetizationRules.BoostRemaining(save, DateTime.UtcNow) <= MonetizationRules.MaxBoost;
 
                 int diamondsBefore = save.diamonds;
@@ -385,8 +371,15 @@ namespace RepairTown
                     bubbles = lotBubbles[1].gameObject.activeSelf;
                 }
 
-                bool passed = boostButton && boost && adDiamonds && gems && removeAds && welcome && store && bubbles;
-                Debug.Log((passed ? "PASS" : "FAIL") + " Unity monetization test: boostButton=" + boostButton + ", boost=" + boost + ", adDiamonds=" + adDiamonds + ", gems=" + gems + ", removeAds=" + removeAds + ", welcome=" + welcome + ", store=" + store + ", bubbles=" + bubbles);
+                save.coins = 1000000;
+                RefreshAll();
+                buttons["campaign0"].onClick.Invoke();
+                bool campaigns = CampaignRules.Active(save, CampaignKind.Flyers, DateTime.UtcNow) && save.coins < 1000000;
+                RefreshAdSurfaces(true);
+                foreach (AdSurface surface in adSurfaces)
+                    if (Array.IndexOf(surface.kinds, CampaignKind.Flyers) >= 0) campaigns &= surface.ours;
+                bool passed = boostButton && boost && adDiamonds && gems && removeAds && welcome && store && bubbles && campaigns;
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity monetization test: boostButton=" + boostButton + ", boost=" + boost + ", adDiamonds=" + adDiamonds + ", gems=" + gems + ", removeAds=" + removeAds + ", welcome=" + welcome + ", store=" + store + ", bubbles=" + bubbles + ", campaigns=" + campaigns);
                 Application.Quit(passed ? 0 : 1);
             }
             catch (Exception error) { Debug.LogError("FAIL Unity monetization test: " + error); Application.Quit(1); }

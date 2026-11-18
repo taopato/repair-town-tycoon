@@ -26,7 +26,13 @@ namespace RepairTown
 
         public static PurchaseService Create(bool simulatedForTests, Action<string, string> granted, Action<string> restored, Action<string> message)
         {
-            if (Instance != null) return Instance;
+            if (Instance != null)
+            {
+                Instance.granted = granted;
+                Instance.restored = restored;
+                Instance.message = message;
+                return Instance;
+            }
             GameObject host = new GameObject("Purchase service");
             DontDestroyOnLoad(host);
             Instance = host.AddComponent<PurchaseService>();

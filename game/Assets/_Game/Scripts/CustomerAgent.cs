@@ -69,6 +69,7 @@ namespace RepairTown
                 carriedItem.localRotation = Quaternion.identity;
                 carriedItem.localScale = Vector3.one;
                 itemStatus.sharedMaterial = MaterialFor(new Color(0.30f, 0.87f, 0.54f));
+                SetBrokenSmoke(carriedItem, false);
                 phase = CustomerPhase.Leaving;
                 RouteOut(this);
             }

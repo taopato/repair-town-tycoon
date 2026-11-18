@@ -10,7 +10,7 @@ $sets = @(
     @{ Folder = 'KenneyFurniture'; Kit = 'furniturekit_updated'; Source = 'Models/FBX%20format'; Ext = 'fbx'; Title = ''; Page = '';
        Files = 'rugRounded','rugDoormat','lampSquareCeiling','kitchenCabinetDrawer','loungeChair','tableGlass','bookcaseClosedWide','bookcaseOpen','deskCorner','kitchenCoffeeMachine','speakerSmall' },
     @{ Folder = 'KenneyCars'; Kit = 'carkit_v1.4'; Source = 'Models/FBX%20format'; Ext = 'fbx'; Title = 'Kenney Car Kit 1.4'; Page = 'https://kenney.nl/assets/car-kit';
-       Files = 'sedan','taxi','van','delivery','suv','hatchbackSports','wheelDefault' },
+       Files = 'sedan','taxi','van','delivery','suv','hatchbackSports','wheelDefault','tractor','ambulance' },
     @{ Folder = 'Emotes'; Kit = 'kenney_emotespack'; Source = 'PNG/Vector/Style%203'; Ext = 'png'; Title = 'Kenney Emotes Pack (Vector, Style 3)'; Page = 'https://kenney.nl/assets/emotes-pack';
        Files = 'emote_faceHappy','emote_heart','emote_dots3' },
     @{ Folder = 'Audio'; Kit = 'kenney_interfacesounds'; Source = 'Audio'; Ext = 'ogg'; Title = 'Kenney Interface Sounds'; Page = 'https://kenney.nl/assets/interface-sounds';

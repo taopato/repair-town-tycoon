@@ -100,6 +100,12 @@ namespace RepairTown.EditorTools
             BuildAndroidForArchitecture(AndroidArchitecture.ARMv7, "RepairTown-" + ReleaseVersion + "-armv7-emulator-dev.apk");
         }
 
+        [MenuItem("Repair Town/Build Android ARMv7 Emulator Preview APK")]
+        public static void BuildAndroidArmv7EmulatorPreview()
+        {
+            BuildAndroidForArchitecture(AndroidArchitecture.ARMv7, "RepairTown-" + ReleaseVersion + "-armv7-emulator-preview.apk", false);
+        }
+
         // Play Store bundle: both ARM ABIs and Unity's default Vulkan/GLES list; needs an upload keystore.
         [MenuItem("Repair Town/Build Android Store Bundle (AAB)")]
         public static void BuildAndroidStoreBundle()
