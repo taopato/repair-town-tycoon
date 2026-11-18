@@ -65,6 +65,7 @@ namespace RepairTown
             shop.state.decorLevel++;
             if (upgradesPanel != null && upgradesPanel.activeSelf) upgradePurchasesWhileOpen++;
             ShowDecor(shop);
+            Celebrate();
             PlaySound(purchaseSound);
             Notice(T("decorDone") + " " + T("decorName" + (shop.state.decorLevel - 1)));
             Save();

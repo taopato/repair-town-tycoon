@@ -32,7 +32,6 @@ namespace RepairTown
         private static readonly string[] Bushes = { "KenneyNature/plant_bush", "KenneyNature/plant_bushDetailed", "KenneyNature/plant_bushLarge" };
         private static readonly string[] Flowers = { "KenneyNature/flower_redA", "KenneyNature/flower_yellowA", "KenneyNature/flower_purpleA", "KenneyNature/flower_redB", "KenneyNature/flower_yellowB" };
         private static readonly string[] Rocks = { "KenneyNature/rock_smallA", "KenneyNature/rock_smallC" };
-        private static readonly string[] Cars = { "KenneyCars/sedan", "KenneyCars/taxi", "KenneyCars/van", "KenneyCars/delivery", "KenneyCars/suv", "KenneyCars/hatchbackSports" };
 
         // Sizes are world metres (x, y, z) before yaw. bottomY puts the model's base on that height.
         private static readonly Dictionary<string, ArtSwap> ArtSwaps = new Dictionary<string, ArtSwap>
@@ -150,23 +149,26 @@ namespace RepairTown
                     DisplayPhoneAt(shop.center + new Vector3(2.95f + i * 0.6f, 1.23f, -1.45f), i == 1, 1.2f, parent);
         }
 
-        // Fills the park behind the workshops and the verge in front of the street, and starts light traffic.
+        // Fills the park behind the workshops (leaving the plaza and side streets clear) and the verge beyond the south pavement.
         private void BuildNeighbourhoodDressing()
         {
             Transform root = new GameObject("Neighbourhood dressing").transform;
             for (int k = -4; k <= 16; k++)
             {
                 Vector3 p = new Vector3(-13.75f + 5.5f * k, 0f, 24.0f);
+                if (NearPlaza(p)) continue;
                 PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Back park tree", p, new Vector3(2.3f, 3.0f, 2.3f), k * 37f, root, true, 0.02f);
             }
             for (int k = -10; k <= 41; k++)
             {
                 Vector3 p = new Vector3(-14f + 2.2f * k, 0f, 21.4f);
+                if (OnSideStreet(p.x, 3.4f)) continue;
                 PlaceSizedModel(Bushes[Variant(p, Bushes.Length)], "Park shrub", p, new Vector3(1.1f, 0.8f, 0.9f), k * 53f, root, true, 0.02f);
             }
             for (int k = -4; k <= 15; k++)
             {
                 Vector3 p = new Vector3(-11f + 5.5f * k, 0f, 27.5f);
+                if (NearPlaza(p)) continue;
                 PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Deep park tree", p, new Vector3(2.6f, 3.4f, 2.6f), k * 29f, root, true, 0.02f);
             }
             for (int k = 0; k <= 17; k++)
@@ -177,23 +179,13 @@ namespace RepairTown
             float[] rockX = { -8f, 6f, 19f, 31f, 45f };
             foreach (float x in rockX)
             {
-                Vector3 p = new Vector3(x, 0f, 22.3f);
+                Vector3 p = new Vector3(x, 0f, 20.4f);
                 PlaceSizedModel(Rocks[Variant(p, Rocks.Length)], "Park rock", p, new Vector3(0.6f, 0.4f, 0.6f), x * 9f, root, true, 0.02f);
             }
             for (int k = -7; k <= 56; k++)
             {
-                Vector3 p = new Vector3(-24f + 1.8f * k, 0f, -11.0f);
+                Vector3 p = new Vector3(-24f + 1.8f * k, 0f, -12.0f);
                 PlaceSizedModel(Bushes[Variant(p, Bushes.Length)], "Verge hedge", p, new Vector3(1.4f, 0.9f, 1.0f), k * 41f, root, true, 0.03f);
-            }
-            if (smokeMode) return;
-            TrafficLoop traffic = root.gameObject.AddComponent<TrafficLoop>();
-            for (int i = 0; i < 5; i++)
-            {
-                bool eastbound = i % 2 == 0;
-                Vector3 p = new Vector3(-20f + i * 17f, 0f, eastbound ? -8.75f : -7.25f);
-                // Kenney cars face +z; yaw 90 drives them towards +x.
-                GameObject car = PlaceSizedModel(Cars[i % Cars.Length], "Passing car", p, new Vector3(1.4f, 1.3f, 2.5f), eastbound ? 90f : -90f, root, true, 0.05f);
-                if (car != null) traffic.Add(car.transform, eastbound ? 3.2f : -2.6f);
             }
         }
 

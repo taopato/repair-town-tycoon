@@ -305,6 +305,7 @@ namespace RepairTown
             if (renderEndgameMode) { selectedShop = 1; cameraController.FocusOn(ShopCenter(1)); cameraController.Snap(); }
             if (renderResaleMode) { selectedResaleStore = 0; cameraController.FocusOn(ResaleCenter(0)); cameraController.Snap(); }
             BuildInterface();
+            BuildEffects();
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
             RefreshAll();
             if (!smokeMode && !renderMode) StartCoroutine(ShowBrandSplash());
@@ -979,6 +980,7 @@ namespace RepairTown
             UpdateCamera(dt);
             TickCity(dt);
             TickWalkers(dt);
+            TickTraffic(dt);
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
             if (noticeToast != null && noticeToast.activeSelf && Time.time > noticeUntil) noticeToast.SetActive(false);
             if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 45f)
@@ -1017,6 +1019,7 @@ namespace RepairTown
             TickMiniGame(Time.unscaledDeltaTime);
             TickHints();
             TickPerformance();
+            TickEffects(Time.unscaledDeltaTime);
             if (saveDirty && Time.unscaledTime >= nextAutoSave)
             {
                 nextAutoSave = Time.unscaledTime + 5f;
@@ -1315,7 +1318,9 @@ namespace RepairTown
             Transform ground = new GameObject("Static ground").transform;
             Cube("Ground", new Vector3(16.5f, -0.22f, 0f), new Vector3(130f, 0.4f, 116f), new Color(0.84f, 0.85f, 0.74f), ground);
             Cube("Foreground green", new Vector3(16.5f, 0.005f, -20f), new Vector3(130f, 0.03f, 21f), new Color(0.52f, 0.68f, 0.49f), ground);
-            Cube("Roadside verge", new Vector3(16.5f, 0.025f, -10.25f), new Vector3(130f, 0.025f, 1.4f), new Color(0.68f, 0.76f, 0.55f), ground);
+            Cube("South pavement", new Vector3(16.5f, 0.02f, SouthWalkZ), new Vector3(129f, 0.08f, SidewalkWidth), Pavement, ground);
+            for (int i = -34; i < 58; i++)
+                Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, SouthWalkZ), new Vector3(0.025f, 0.008f, 1.55f), new Color(0.76f, 0.67f, 0.54f), ground);
             Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 25f), new Vector3(130f, 0.03f, 8f), new Color(0.52f, 0.68f, 0.49f), ground);
             Cube("Park walking path", new Vector3(16.5f, 0.027f, 22.6f), new Vector3(130f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f), ground);
             Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(130f, 0.07f, 3.3f), Road, ground);
@@ -1326,6 +1331,7 @@ namespace RepairTown
             for (int stripe = 0; stripe < 6; stripe++)
                 Cube("Workshop pedestrian crossing", new Vector3(-8.7f + stripe * 1.15f, 0.065f, -7.95f), new Vector3(0.58f, 0.012f, 2.8f), Cream, ground);
             BuildBackLane(ground);
+            BuildStreetNetwork(ground);
             shops = new[]
             {
                 CreateShopRuntime(0, "appliances", save.appliances, save.cityIndex),
@@ -1368,6 +1374,7 @@ namespace RepairTown
             StaticBatchingUtility.Combine(ground.gameObject);
             BuildCity();
             BuildWalkers();
+            BuildTraffic();
             ApplyGraphicsQuality();
         }
 
@@ -1397,7 +1404,7 @@ namespace RepairTown
         private void BuildWorkshopForecourt()
         {
             // The arrival area reads as a working neighbourhood even before the first upgrade.
-            Vector3 drop = new Vector3(-12.6f, 0f, -3.7f);
+            Vector3 drop = new Vector3(-11.0f, 0f, -3.7f);
             Cube("Delivery bay painted pad", drop + new Vector3(0, 0.085f, 0), new Vector3(1.8f, 0.012f, 1.45f), new Color(0.34f, 0.68f, 0.66f));
             PlaceSizedModel("KenneyFurniture/cardboardBoxOpen", "Arriving repair parcel", drop + new Vector3(-0.36f, 0.35f, 0.15f), new Vector3(0.65f, 0.55f, 0.55f), -12f, null);
             PlaceSizedModel("KenneyFurniture/cardboardBoxClosed", "Parcel ready for collection", drop + new Vector3(0.42f, 0.26f, -0.22f), new Vector3(0.48f, 0.42f, 0.48f), 15f, null);
@@ -1685,6 +1692,7 @@ namespace RepairTown
                 Cube("Stacked building material", c + new Vector3(-1.9f, 0.49f + plank * 0.13f, 2.9f), new Vector3(1.72f, 0.12f, 0.85f), futureWall, lot);
             Cylinder("Paint tin", c + new Vector3(2.1f, 0.42f, 2.6f), new Vector3(0.38f, 0.3f, 0.38f), shop.color, lot);
             Cylinder("Paint tin lid", c + new Vector3(2.1f, 0.74f, 2.6f), new Vector3(0.4f, 0.025f, 0.4f), Cream, lot);
+            BuildLotFence(shop, lot);
             shop.lockedCover.SetActive(!shop.state.unlocked);
             shop.building.SetActive(shop.state.unlocked);
             for (int i = 0; i < shop.baseQueueLimit + MaxQueueLevel * 2; i++)
@@ -1719,6 +1727,7 @@ namespace RepairTown
             }
             BuildShopIdentity(shop);
             BuildShopDecor(shop);
+            RefreshSpeedVisuals(shop);
             RefreshHelperWorkers(shop);
             BuildMasteryDetails(shop);
         }
@@ -1920,6 +1929,7 @@ namespace RepairTown
                 station.coinBurst[coin] = Sphere("Earned gold " + coin, p + new Vector3(0, 1.3f, 0), new Vector3(0.18f, 0.045f, 0.18f), new Color(1f, 0.75f, 0.16f), stationRoot.transform);
                 station.coinBurst[coin].SetActive(false);
             }
+            BuildSpeedKit(shop, station, stationRoot.transform);
             GameObject worker = CreatePerson("Repair worker", p + new Vector3(0, 0.08f, 1.35f), shop.color, stationRoot.transform, out Transform leftArm, out _, out _, out _, shop.index * MaxStations + index);
             worker.transform.localRotation = Quaternion.Euler(0, 180f, 0);
             station.workerArm = leftArm;
@@ -2000,14 +2010,20 @@ namespace RepairTown
                 reused.root.SetParent(carrier, false);
                 reused.root.localPosition = new Vector3(0.4f, 1.05f, 0f);
                 reused.root.localRotation = Quaternion.identity;
-                reused.root.localScale = Vector3.one;
+                reused.root.localScale = Vector3.one * HeldItemScale(kind);
                 reused.status.sharedMaterial = MaterialFor(new Color(0.94f, 0.33f, 0.27f));
                 SetBrokenSmoke(reused.root, true);
                 reused.root.gameObject.SetActive(true);
                 return reused;
             }
             GameObject created = CreateItem(kind, carrier, out Renderer status);
+            created.transform.localScale = Vector3.one * HeldItemScale(kind);
             return new PooledItem { root = created.transform, status = status };
+        }
+
+        private static float HeldItemScale(ItemKind kind)
+        {
+            return kind == ItemKind.Phone || kind == ItemKind.PhonePro || kind == ItemKind.Tablet || kind == ItemKind.Smartwatch ? 0.4f : 1f;
         }
 
         private void RecycleCustomer(CustomerAgent customer)
@@ -2069,6 +2085,7 @@ namespace RepairTown
                     else if (shop.index == 2) save.computerJobs++;
                     else save.bicycleJobs++;
                     if (rewardPopups != null) rewardPopups.Show(station.position + new Vector3(0f, 2.1f, 0f), "+" + reward);
+                    FlyCoins(station.position + new Vector3(0f, 1.4f, 0f));
                     EmoteBubble.Show(customer.body, UnityEngine.Random.value < 0.3f ? "emote_heart" : "emote_faceHappy", 1.6f);
                     CheckMissions();
                     MarkSaveDirty();
@@ -2223,6 +2240,7 @@ namespace RepairTown
         {
             ShopRuntime shop = shops[selectedShop];
             if (!ShopPurchaseSucceeded(ShopController.UpgradeSpeed(save, shop.state, shop.speedCosts))) return;
+            RefreshSpeedVisuals(shop);
             PlaySound(purchaseSound);
             Save(); RefreshAll();
         }
@@ -2264,6 +2282,7 @@ namespace RepairTown
             PlaySound(purchaseSound);
             shops[next].building.SetActive(true);
             shops[next].lockedCover.SetActive(false);
+            Celebrate();
             SelectShop(next);
             int missionReward = CheckMissions();
             Save();

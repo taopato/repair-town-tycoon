@@ -91,8 +91,46 @@ namespace RepairTown
             cityMaterials.Clear();
         }
 
-        // A block with window rows on every side and a plain roof cap.
-        private static GameObject CityBlock(Vector3 basePosition, Vector3 size, Color wall, float floorHeight, Transform parent)
+        // A block with window rows, a ground-floor cornice and roof clutter. Towers over 20 m step back
+        // for their top 30% and carry an antenna, so the skyline is not a row of boxes.
+        private static GameObject CityBlock(Vector3 basePosition, Vector3 size, Color wall, float floorHeight, Transform parent, bool roofClutter = true)
+        {
+            bool stepped = size.y > 20f;
+            float lower = stepped ? Mathf.Max(floorHeight, Mathf.Round(size.y * 0.7f / floorHeight) * floorHeight) : size.y;
+            Color trim = Color.Lerp(wall, Navy, 0.35f);
+            GameObject block = CityBox(basePosition, new Vector3(size.x, lower, size.z), wall, floorHeight, parent);
+            SoftCube("City roof cap", basePosition + new Vector3(0f, lower + 0.08f, 0f), new Vector3(size.x + 0.25f, 0.16f, size.z + 0.25f), trim, parent);
+            if (size.y >= 6f)
+                SoftCube("City cornice", basePosition + new Vector3(0f, 3f, 0f), new Vector3(size.x + 0.2f, 0.22f, size.z + 0.2f), trim, parent);
+            Vector3 roof = basePosition + new Vector3(0f, lower + 0.16f, 0f);
+            if (stepped)
+            {
+                float upper = size.y - lower;
+                Vector3 upperSize = new Vector3(size.x * 0.7f, upper, size.z * 0.7f);
+                CityBox(roof, upperSize, Color.Lerp(wall, Color.white, 0.12f), floorHeight, parent);
+                SoftCube("City roof cap", roof + new Vector3(0f, upper + 0.08f, 0f), new Vector3(upperSize.x + 0.2f, 0.16f, upperSize.z + 0.2f), trim, parent);
+                Cylinder("City antenna", roof + new Vector3(size.x * 0.15f, upper + 2.2f, 0f), new Vector3(0.12f, 2.1f, 0.12f), new Color(0.75f, 0.76f, 0.78f), parent);
+                Sphere("City antenna light", roof + new Vector3(size.x * 0.15f, upper + 4.4f, 0f), new Vector3(0.3f, 0.3f, 0.3f), new Color(1f, 0.35f, 0.3f), parent);
+            }
+            if (!roofClutter) return block;
+            // Air-conditioning boxes on the (lower) roof and, on some low blocks, a water tank on legs.
+            Color metal = new Color(0.72f, 0.74f, 0.76f);
+            float ringX = stepped ? size.x * 0.42f : size.x * 0.25f;
+            SoftCube("City roof unit", roof + new Vector3(-ringX, 0.3f, size.z * 0.3f), new Vector3(0.9f, 0.6f, 0.7f), metal, parent);
+            if (!stepped || size.x * 0.15f > 1f)
+                SoftCube("City roof unit", roof + new Vector3(ringX, 0.25f, -size.z * 0.32f), new Vector3(0.7f, 0.5f, 0.6f), metal, parent);
+            if (!stepped && size.y >= 6f && Variant(basePosition, 2) == 0)
+            {
+                Vector3 tank = roof + new Vector3(size.x * 0.22f, 0f, size.z * 0.18f);
+                for (int leg = 0; leg < 4; leg++)
+                    Cylinder("City water tank leg", tank + new Vector3(leg % 2 == 0 ? -0.45f : 0.45f, 0.4f, leg < 2 ? -0.45f : 0.45f), new Vector3(0.08f, 0.4f, 0.08f), Navy, parent);
+                Cylinder("City water tank", tank + new Vector3(0f, 1.45f, 0f), new Vector3(1.3f, 0.65f, 1.3f), new Color(0.62f, 0.45f, 0.32f), parent);
+                Sphere("City water tank lid", tank + new Vector3(0f, 2.1f, 0f), new Vector3(1.35f, 0.35f, 1.35f), Color.Lerp(trim, Navy, 0.3f), parent);
+            }
+            return block;
+        }
+
+        private static GameObject CityBox(Vector3 basePosition, Vector3 size, Color wall, float floorHeight, Transform parent)
         {
             GameObject block = GameObject.CreatePrimitive(PrimitiveType.Cube);
             block.name = "City building";
@@ -103,7 +141,6 @@ namespace RepairTown
             int floors = Mathf.Max(1, Mathf.RoundToInt(size.y / floorHeight));
             int columns = Mathf.Max(1, Mathf.RoundToInt(size.x / 2.2f));
             block.GetComponent<Renderer>().sharedMaterial = CityMaterial(wall, new Vector2(columns, floors));
-            SoftCube("City roof cap", basePosition + new Vector3(0f, size.y + 0.08f, 0f), new Vector3(size.x + 0.25f, 0.16f, size.z + 0.25f), Color.Lerp(wall, Navy, 0.35f), parent);
             return block;
         }
 
@@ -254,7 +291,15 @@ namespace RepairTown
                     SoftCube("Neighbour side wall", c + new Vector3(side == 0 ? -4.45f : 4.45f, 1.9f, 1.6f), new Vector3(0.3f, 3.8f, 5.7f), wall, staticRoot);
                 SoftCube("Neighbour shop window", c + new Vector3(0f, 1.3f, -1.2f), new Vector3(8.6f, 2.0f, 0.12f), new Color(0.60f, 0.78f, 0.86f), staticRoot);
                 SoftCube("Neighbour door", c + new Vector3(2.6f, 1.05f, -1.28f), new Vector3(1.3f, 2.1f, 0.1f), Navy, staticRoot);
-                SoftCube("Neighbour awning", c + new Vector3(0f, 2.75f, -1.55f), new Vector3(9.3f, 0.25f, 1.1f), awnings[i], staticRoot);
+                // Striped scalloped awning like the workshops', in the store's colour.
+                for (int panel = 0; panel < 12; panel++)
+                {
+                    GameObject stripe = new GameObject("Neighbour awning panel", typeof(MeshFilter), typeof(MeshRenderer));
+                    stripe.transform.SetParent(staticRoot);
+                    stripe.transform.position = c + new Vector3(-4.4f + panel * 0.8f, 2.85f, -1.55f);
+                    stripe.GetComponent<MeshFilter>().sharedMesh = StylizedGeometry.CurvedAwningPanel();
+                    stripe.GetComponent<MeshRenderer>().sharedMaterial = MaterialFor(panel % 2 == 0 ? awnings[i] : Cream);
+                }
                 SoftCube("Neighbour roof", c + new Vector3(0f, 3.9f, 1.6f), new Vector3(9.6f, 0.25f, 6.4f), Color.Lerp(wall, Navy, 0.3f), staticRoot);
                 SoftCube("Neighbour sign", c + new Vector3(0f, 3.35f, -1.3f), new Vector3(5.2f, 0.75f, 0.14f), Cream, staticRoot);
                 WorldText(staticRoot, c + new Vector3(0f, 3.35f, -1.4f), names[cityTier][i], Navy, 5.0f, 0.75f);
@@ -267,11 +312,11 @@ namespace RepairTown
         // a newspaper kiosk, a flyer board and a radio mast.
         private void BuildCommonAdPlaces(Transform staticRoot, Transform liveRoot)
         {
-            BillboardOnPosts(new Vector3(-24f, 0f, -3.0f), new Vector2(5.5f, 2.6f), 2.6f, staticRoot, liveRoot, CampaignKind.RoadBillboards, CampaignKind.CityScreens);
-            BillboardOnPosts(new Vector3(34f, 0f, -3.0f), new Vector2(5.5f, 2.6f), 2.6f, staticRoot, liveRoot, CampaignKind.RoadBillboards, CampaignKind.CityScreens);
+            BillboardOnPosts(new Vector3(-31f, 0f, -3.0f), new Vector2(5.5f, 2.6f), 2.6f, staticRoot, liveRoot, CampaignKind.RoadBillboards, CampaignKind.CityScreens);
+            BillboardOnPosts(new Vector3(41f, 0f, -3.0f), new Vector2(5.5f, 2.6f), 2.6f, staticRoot, liveRoot, CampaignKind.RoadBillboards, CampaignKind.CityScreens);
             BillboardOnPosts(new Vector3(2.75f, 0f, 7.3f), new Vector2(6.5f, 2.8f), 4.6f, staticRoot, liveRoot, CampaignKind.RoadBillboards, CampaignKind.CityScreens);
             // Newspaper kiosk with its front poster.
-            Vector3 kiosk = new Vector3(-14.6f, 0f, -2.7f);
+            Vector3 kiosk = new Vector3(-17.5f, 0f, -2.7f);
             SoftCube("Newspaper kiosk", kiosk + new Vector3(0f, 1.1f, 0.3f), new Vector3(1.8f, 2.2f, 1.2f), new Color(0.30f, 0.52f, 0.42f), staticRoot);
             SoftCube("Newspaper kiosk roof", kiosk + new Vector3(0f, 2.3f, 0.2f), new Vector3(2.1f, 0.18f, 1.5f), Navy, staticRoot);
             AdBoard(kiosk + new Vector3(0f, 1.25f, -0.35f), new Vector2(1.5f, 1.0f), staticRoot, liveRoot, CampaignKind.Newspaper);
@@ -311,8 +356,8 @@ namespace RepairTown
             Cylinder("Water tower tank", new Vector3(-20f, 7.2f, 32f), new Vector3(3f, 1.3f, 3f), new Color(0.40f, 0.62f, 0.78f), staticRoot);
             House(new Vector3(-31f, 0f, 2f), new Vector3(6f, 3.4f, 5f), new Color(0.95f, 0.88f, 0.70f), new Color(0.40f, 0.45f, 0.55f), staticRoot);
             House(new Vector3(-31f, 0f, 14f), new Vector3(5f, 3f, 4.5f), new Color(0.82f, 0.90f, 0.86f), new Color(0.62f, 0.30f, 0.25f), staticRoot);
-            House(new Vector3(39f, 0f, 3f), new Vector3(6f, 3.4f, 5f), new Color(0.96f, 0.84f, 0.80f), new Color(0.35f, 0.40f, 0.48f), staticRoot);
-            House(new Vector3(39f, 0f, 15f), new Vector3(5f, 3f, 4.5f), Cream, new Color(0.30f, 0.50f, 0.38f), staticRoot);
+            House(new Vector3(42f, 0f, 3f), new Vector3(6f, 3.4f, 5f), new Color(0.96f, 0.84f, 0.80f), new Color(0.35f, 0.40f, 0.48f), staticRoot);
+            House(new Vector3(42f, 0f, 15f), new Vector3(5f, 3f, 4.5f), Cream, new Color(0.30f, 0.50f, 0.38f), staticRoot);
             for (int f = 0; f < 4; f++)
                 SoftCube("Farm field", new Vector3(-22f + f * 14f, 0.05f, -20f), new Vector3(12f, 0.06f, 6f), f % 2 == 0 ? crop : wheat, staticRoot);
             PlaceSizedModel("KenneyCars/tractor", "Farm tractor", new Vector3(5f, 0f, 30f), new Vector3(1.6f, 1.8f, 2.4f), 70f, liveRoot, true, 0.05f);
@@ -343,8 +388,8 @@ namespace RepairTown
                 CityBlock(new Vector3(-24f + i * 11f, 0f, 34f), new Vector3(9f, heights[i], 7f), walls[i % walls.Length], 3f, staticRoot);
             // The TV screen hangs on the tallest apartment block.
             AdBoard(new Vector3(9f, 10.5f, 30.3f), new Vector2(6.5f, 3.6f), staticRoot, liveRoot, CampaignKind.Television, CampaignKind.CityScreens);
-            BuildHospital(new Vector3(-32f, 0f, 8f), staticRoot, liveRoot);
-            BuildNewspaperOffice(new Vector3(40f, 0f, 7f), staticRoot, liveRoot);
+            BuildHospital(new Vector3(-34f, 0f, 8f), staticRoot, liveRoot);
+            BuildNewspaperOffice(new Vector3(44f, 0f, 7f), staticRoot, liveRoot);
             for (int i = 0; i < 5; i++)
                 House(new Vector3(-24f + i * 13f, 0f, -21f), new Vector3(7f, 4f, 5f), walls[i % walls.Length], new Color(0.62f, 0.30f, 0.25f), staticRoot);
             BillboardOnPosts(new Vector3(20f, 10.2f, 31f), new Vector2(6f, 2.6f), 0.6f, staticRoot, liveRoot, CampaignKind.RoadBillboards, CampaignKind.CityScreens);
@@ -352,7 +397,7 @@ namespace RepairTown
 
         private void BuildHospital(Vector3 basePosition, Transform staticRoot, Transform liveRoot)
         {
-            CityBlock(basePosition, new Vector3(12f, 10f, 10f), new Color(0.96f, 0.97f, 0.98f), 2.5f, staticRoot);
+            CityBlock(basePosition, new Vector3(12f, 10f, 10f), new Color(0.96f, 0.97f, 0.98f), 2.5f, staticRoot, false);
             SoftCube("Hospital cross", basePosition + new Vector3(0f, 8f, -5.1f), new Vector3(2.6f, 0.8f, 0.12f), new Color(0.88f, 0.20f, 0.22f), staticRoot);
             SoftCube("Hospital cross", basePosition + new Vector3(0f, 8f, -5.1f), new Vector3(0.8f, 2.6f, 0.12f), new Color(0.88f, 0.20f, 0.22f), staticRoot);
             WorldText(staticRoot, basePosition + new Vector3(0f, 5.8f, -5.15f), T("cityHospital"), new Color(0.88f, 0.20f, 0.22f), 9f, 1.2f);
@@ -382,7 +427,7 @@ namespace RepairTown
                 // Every other tower carries an LED screen low enough to show in the frame.
                 if (i % 2 == 1) AdBoard(b + new Vector3(0f, 9f, -4.25f), new Vector2(6.4f, 3.6f), staticRoot, liveRoot, CampaignKind.CityScreens, CampaignKind.Television);
             }
-            BuildHospital(new Vector3(-32f, 0f, 8f), staticRoot, liveRoot);
+            BuildHospital(new Vector3(-34f, 0f, 8f), staticRoot, liveRoot);
             BuildNewspaperOffice(new Vector3(40f, 0f, 30f), staticRoot, liveRoot);
             for (int i = 0; i < 4; i++)
                 CityBlock(new Vector3(-22f + i * 15f, 0f, -21f), new Vector3(10f, 5f, 6f), glass[i % glass.Length], 2.5f, staticRoot);

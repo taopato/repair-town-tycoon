@@ -70,10 +70,10 @@ namespace RepairTown
         private void BuildBackLane(Transform ground)
         {
             float laneZ = 1.4f + RowSpacing - 6.1f;
-            Cube("Back lane", new Vector3(5.5f, 0.02f, laneZ), new Vector3(46f, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f), ground);
-            for (int i = -11; i <= 19; i++)
+            Cube("Back lane", new Vector3(5.5f, 0.02f, laneZ), new Vector3(56.7f, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f), ground);
+            for (int i = -16; i <= 24; i++)
                 Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, laneZ), new Vector3(0.025f, 0.008f, 3.2f), new Color(0.76f, 0.67f, 0.54f), ground);
-            Cube("Lane verge", new Vector3(5.5f, 0.025f, 7.0f), new Vector3(46f, 0.025f, 1.6f), new Color(0.68f, 0.76f, 0.55f), ground);
+            Cube("Lane verge", new Vector3(5.5f, 0.025f, 7.0f), new Vector3(53.5f, 0.025f, 1.6f), new Color(0.68f, 0.76f, 0.55f), ground);
             for (int i = 0; i <= 2; i++)
             {
                 Vector3 lamp = new Vector3(-11f + i * 11f, 0f, laneZ - 1.75f);

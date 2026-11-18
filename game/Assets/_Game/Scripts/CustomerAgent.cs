@@ -67,7 +67,7 @@ namespace RepairTown
                 carriedItem.SetParent(body.transform, false);
                 carriedItem.localPosition = new Vector3(0.4f, 1.05f, 0f);
                 carriedItem.localRotation = Quaternion.identity;
-                carriedItem.localScale = Vector3.one;
+                carriedItem.localScale = Vector3.one * HeldItemScale(itemKind);
                 itemStatus.sharedMaterial = MaterialFor(new Color(0.30f, 0.87f, 0.54f));
                 SetBrokenSmoke(carriedItem, false);
                 phase = CustomerPhase.Leaving;
@@ -129,7 +129,7 @@ namespace RepairTown
                 carriedItem.SetParent(station.itemAnchor, false);
                 carriedItem.localPosition = Vector3.zero;
                 carriedItem.localRotation = Quaternion.identity;
-                carriedItem.localScale = Vector3.one * 1.35f;
+                carriedItem.localScale = Vector3.one * (1.35f * HeldItemScale(itemKind));
                 station.progressTrack.SetActive(true);
             }
         }
