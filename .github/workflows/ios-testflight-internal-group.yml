@@ -1,0 +1,27 @@
+name: iOS TestFlight internal group
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_number:
+        description: Uploaded TestFlight build number
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  internal-group:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Wait for processing and add internal group
+        env:
+          BUILD_NUMBER: ${{ inputs.build_number }}
+          APP_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: python3 tools/ios/testflight_group.py
