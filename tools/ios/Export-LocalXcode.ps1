@@ -43,10 +43,15 @@ for ($i = 0; $i -lt $nodes.Count - 1; $i++) {
 if ($profileId -notmatch '^[0-9A-Fa-f-]{36}$') { throw 'The provisioning profile UUID could not be read' }
 
 New-Item -ItemType Directory -Path $iosRoot, (Split-Path -Parent $logPath) -Force | Out-Null
-& $EditorPath -batchmode -nographics -quit -projectPath $projectPath -logFile $logPath `
-    -executeMethod RepairTown.EditorTools.IosCiBuild.Build `
-    -iosBundleId $BundleId -appleTeamId $TeamId -iosBuildNumber $BuildNumber -iosProfileId $profileId
-if ($LASTEXITCODE -ne 0) { throw "Unity iOS export failed (exit $LASTEXITCODE). See $logPath" }
+$unityArgs = @(
+    '-batchmode', '-nographics', '-quit', '-projectPath', $projectPath,
+    '-logFile', $logPath, '-executeMethod', 'RepairTown.EditorTools.IosCiBuild.Build',
+    '-iosBundleId', $BundleId, '-appleTeamId', $TeamId,
+    '-iosBuildNumber', $BuildNumber, '-iosProfileId', $profileId
+)
+# Unity.exe is a Windows GUI executable; PowerShell's direct call can return before it exits.
+$unityProcess = Start-Process -FilePath $EditorPath -ArgumentList $unityArgs -Wait -PassThru -WindowStyle Hidden
+if ($unityProcess.ExitCode -ne 0) { throw "Unity iOS export failed (exit $($unityProcess.ExitCode)). See $logPath" }
 if (-not (Test-Path -LiteralPath (Join-Path $outputPath 'Info.plist') -PathType Leaf)) {
     throw "Unity reported success but Info.plist is missing. See $logPath"
 }
