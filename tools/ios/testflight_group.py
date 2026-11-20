@@ -113,7 +113,7 @@ def main():
         time.sleep(60)
 
     build_id = build["id"]
-    linked = api("GET", f"/builds/{build_id}/relationships/betaGroups?limit=100")
+    linked = api("GET", f"/betaGroups/{group['id']}/builds?limit=100")
     if not any(item["id"] == group["id"] for item in linked["data"]):
         api("POST", f"/builds/{build_id}/relationships/betaGroups", {
             "data": [{"type": "betaGroups", "id": group["id"]}]
