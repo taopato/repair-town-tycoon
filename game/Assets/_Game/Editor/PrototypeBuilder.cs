@@ -19,15 +19,15 @@ namespace RepairTown.EditorTools
 {
     public static class PrototypeBuilder
     {
-        private const string ScenePath = "Assets/_Game/Scenes/WorkshopPrototype.unity";
+        internal const string ScenePath = "Assets/_Game/Scenes/WorkshopPrototype.unity";
         private const string MaterialPath = "Assets/_Game/Resources/PrototypeMaterial.mat";
-        private const string IconPath = "Assets/_Game/Art/RepairTownIcon.png";
+        internal const string IconPath = "Assets/_Game/Art/RepairTownIcon.png";
         private const string ForegroundIconPath = "Assets/_Game/Art/RepairTownIconForeground.png";
         private const string BackgroundIconPath = "Assets/_Game/Art/RepairTownIconBackground.png";
         private const string CharacterControllerPath = "Assets/_Game/Resources/MiniCharacters/Worker.controller";
         // Store identity: the package name can never change after the first Play Console upload.
         private const string AndroidPackage = "com.taopato.repairtown";
-        private const string ReleaseVersion = "1.0.0";
+        internal const string ReleaseVersion = "1.0.0";
         private const int ReleaseVersionCode = 100;
 
         [MenuItem("Repair Town/Create or Update Prototype Scene")]
@@ -266,7 +266,7 @@ namespace RepairTown.EditorTools
             Debug.Log("iOS Xcode project ready: " + path + ". Archive, sign and upload with Xcode on macOS.");
         }
 
-        private static void ApplyIcon(NamedBuildTarget target)
+        internal static void ApplyIcon(NamedBuildTarget target)
         {
             Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
             if (icon == null) throw new Exception("Missing app icon: " + IconPath);
@@ -311,7 +311,7 @@ namespace RepairTown.EditorTools
         }
 #endif
 
-        private static void EnsureScene()
+        internal static void EnsureScene()
         {
             EnsureMaterial();
             if (!File.Exists(ScenePath)) CreateOrUpdate();

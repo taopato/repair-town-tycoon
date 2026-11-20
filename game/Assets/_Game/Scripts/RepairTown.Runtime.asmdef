@@ -1,7 +1,7 @@
 {
   "name": "RepairTown.Runtime",
   "rootNamespace": "RepairTown",
-  "references": ["Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.Purchasing", "NativeShare.Runtime"],
+  "references": ["Unity.RenderPipelines.Core.Runtime", "Unity.RenderPipelines.Universal.Runtime", "Unity.Purchasing", "NativeShare.Runtime", "Unity.Advertisement.IosSupport"],
   "includePlatforms": [],
   "excludePlatforms": [],
   "allowUnsafeCode": false,
@@ -10,6 +10,7 @@
   "defineConstraints": [],
   "versionDefines": [
     { "name": "com.google.ads.mobile", "expression": "11.0.0", "define": "RT_ADMOB" },
-    { "name": "com.unity.purchasing", "expression": "5.0.0", "define": "RT_IAP" }
+    { "name": "com.unity.purchasing", "expression": "5.0.0", "define": "RT_IAP" },
+    { "name": "com.unity.ads.ios-support", "expression": "1.0.0", "define": "RT_ATT" }
   ]
 }

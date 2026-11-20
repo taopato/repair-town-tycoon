@@ -1,0 +1,52 @@
+#if UNITY_IOS
+using System.IO;
+using UnityEditor;
+using UnityEditor.Callbacks;
+using UnityEditor.iOS.Xcode;
+
+namespace RepairTown.EditorTools
+{
+    // Info.plist entries that App Store Connect and App Review expect on every upload.
+    public static class IosBuildPostProcess
+    {
+        private const string TrackingEnglish = "Your choice decides whether ads in Repair Town can be personalised. The game works the same either way.";
+        private const string TrackingTurkish = "Seçimin, Repair Town'daki reklamların sana göre kişiselleştirilip kişiselleştirilmeyeceğini belirler. Oyun her iki durumda da aynı çalışır.";
+
+        [PostProcessBuild(900)]
+        public static void OnPostprocessBuild(BuildTarget target, string path)
+        {
+            if (target != BuildTarget.iOS) return;
+            // The tracking question is asked only when Apple's App Tracking Transparency package is installed (RT_ATT).
+            bool tracking = File.Exists("Packages/manifest.json") && File.ReadAllText("Packages/manifest.json").Contains("\"com.unity.ads.ios-support\"");
+
+            string plistPath = Path.Combine(path, "Info.plist");
+            PlistDocument plist = new PlistDocument();
+            plist.ReadFromFile(plistPath);
+            PlistElementDict root = plist.root;
+            root.SetBoolean("ITSAppUsesNonExemptEncryption", false); // only the system's HTTPS
+            root.SetBoolean("UIRequiresFullScreen", true);
+            root.SetString("CFBundleDevelopmentRegion", "en");
+            PlistElementArray languages = root.CreateArray("CFBundleLocalizations");
+            languages.AddString("en");
+            languages.AddString("tr");
+            if (tracking) root.SetString("NSUserTrackingUsageDescription", TrackingEnglish);
+            plist.WriteToFile(plistPath);
+
+            // Turkish text for the system dialogs; a folder reference keeps the tr.lproj folder in the app bundle.
+            string turkish = Path.Combine(path, "tr.lproj");
+            Directory.CreateDirectory(turkish);
+            File.WriteAllText(Path.Combine(turkish, "InfoPlist.strings"),
+                tracking ? "\"NSUserTrackingUsageDescription\" = \"" + TrackingTurkish + "\";\n" : "/* Repair Town */\n");
+            string projectPath = PBXProject.GetPBXProjectPath(path);
+            PBXProject project = new PBXProject();
+            project.ReadFromFile(projectPath);
+            if (!project.ContainsFileByProjectPath("tr.lproj"))
+            {
+                string folder = project.AddFolderReference("tr.lproj", "tr.lproj");
+                project.AddFileToBuild(project.GetUnityMainTargetGuid(), folder);
+            }
+            project.WriteToFile(projectPath);
+        }
+    }
+}
+#endif

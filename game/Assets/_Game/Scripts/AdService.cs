@@ -6,6 +6,9 @@ using UnityEngine;
 using GoogleMobileAds.Api;
 using GoogleMobileAds.Ump.Api;
 #endif
+#if RT_ATT && UNITY_IOS && !UNITY_EDITOR
+using Unity.Advertisement.IosSupport;
+#endif
 
 namespace RepairTown
 {
@@ -40,9 +43,29 @@ namespace RepairTown
             Instance.simulated = instantForTests || Application.isEditor || Debug.isDebugBuild || !Application.isMobilePlatform;
 #endif
             if (Instance.simulated) return Instance;
-            try { Instance.StartAds(); }
-            catch (Exception error) { Debug.LogWarning("[Ads] Start failed: " + error.Message); }
+            Instance.StartCoroutine(Instance.AskTrackingThenStart());
             return Instance;
+        }
+
+        // On iPhone, Apple's tracking question (RT_ATT) comes before the consent form and the first ad request.
+        private IEnumerator AskTrackingThenStart()
+        {
+#if RT_ATT && UNITY_IOS && !UNITY_EDITOR
+            if (ATTrackingStatusBinding.GetAuthorizationTrackingStatus() == ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED)
+            {
+                // iOS shows the question only while the app is active in the foreground.
+                while (!Application.isFocused) yield return null;
+                yield return new WaitForSecondsRealtime(1f);
+                ATTrackingStatusBinding.RequestAuthorizationTracking();
+                float giveUp = Time.realtimeSinceStartup + 60f;
+                while (ATTrackingStatusBinding.GetAuthorizationTrackingStatus() == ATTrackingStatusBinding.AuthorizationTrackingStatus.NOT_DETERMINED && Time.realtimeSinceStartup < giveUp)
+                    yield return null;
+                Debug.Log("[Ads] Takip izni: " + ATTrackingStatusBinding.GetAuthorizationTrackingStatus());
+            }
+#endif
+            try { StartAds(); }
+            catch (Exception error) { Debug.LogWarning("[Ads] Start failed: " + error.Message); }
+            yield break;
         }
 
         public static void ShowRewarded(Action<bool> done)
