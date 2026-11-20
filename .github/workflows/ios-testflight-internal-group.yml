@@ -7,6 +7,11 @@ on:
         description: Uploaded TestFlight build number
         required: true
         type: string
+      diagnose_only:
+        description: Read Apple build and group status without changes
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,6 +25,7 @@ jobs:
       - name: Wait for processing and add internal group
         env:
           BUILD_NUMBER: ${{ inputs.build_number }}
+          DIAGNOSE_ONLY: ${{ inputs.diagnose_only && '1' || '0' }}
           APP_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}

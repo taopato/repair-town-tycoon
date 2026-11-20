@@ -98,6 +98,7 @@ def main():
     if group is None:
         raise RuntimeError("Internal TestFlight group not found")
     print("Internal group found:", GROUP_NAME)
+    print("Group has access to all builds:", group["attributes"].get("hasAccessToAllBuilds"))
 
     for attempt in range(31):
         builds = api("GET", f"/apps/{app_id}/builds?limit=100")
@@ -114,6 +115,10 @@ def main():
 
     build_id = build["id"]
     linked = api("GET", f"/betaGroups/{group['id']}/builds?limit=100")
+    print("Build already in group:", any(item["id"] == build_id for item in linked["data"]))
+    if os.environ.get("DIAGNOSE_ONLY") == "1":
+        print("READ-ONLY DIAGNOSIS COMPLETE")
+        return
     if not any(item["id"] == group["id"] for item in linked["data"]):
         api("POST", f"/builds/{build_id}/relationships/betaGroups", {
             "data": [{"type": "betaGroups", "id": group["id"]}]
