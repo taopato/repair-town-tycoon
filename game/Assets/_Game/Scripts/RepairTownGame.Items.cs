@@ -40,7 +40,7 @@ namespace RepairTown
             bool bulky = IsBulky(kind);
             item.localPosition = bulky ? new Vector3(0f, 0.92f, 0.38f) : new Vector3(0.36f, 0.88f, 0.08f);
             item.localRotation = bulky ? Quaternion.Euler(0f, 180f, 0f) : Quaternion.identity;
-            item.localScale = Vector3.one * (bulky ? 0.82f : HeldItemScale(kind));
+            item.localScale = Vector3.one * (bulky ? 0.72f : HeldItemScale(kind));
         }
 
         // On the bench the front faces the customer side and the street.
@@ -65,9 +65,10 @@ namespace RepairTown
             Vector3 body, screenSize, screenAt;
             if (kind == ItemKind.TelevisionModern)
             {
-                shell = new Color(0.13f, 0.15f, 0.19f); trim = new Color(0.30f, 0.33f, 0.38f);
+                shell = new Color(0.86f, 0.87f, 0.90f); trim = new Color(0.62f, 0.64f, 0.68f);
                 body = new Vector3(0.66f, 0.40f, 0.06f); screenSize = new Vector3(0.60f, 0.34f, 0.012f); screenAt = new Vector3(0f, 0.03f, 0.031f);
                 Part("TV body", root, new Vector3(0f, 0.03f, 0f), body, shell);
+                Part("TV bezel", root, new Vector3(0f, 0.03f, 0.028f), new Vector3(0.64f, 0.38f, 0.012f), new Color(0.12f, 0.13f, 0.16f));
                 Part("TV neck", root, new Vector3(0f, -0.2f, -0.01f), new Vector3(0.05f, 0.08f, 0.03f), trim);
                 Part("TV foot", root, new Vector3(0f, -0.24f, 0f), new Vector3(0.26f, 0.025f, 0.12f), trim);
             }

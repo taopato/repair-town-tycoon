@@ -33,7 +33,7 @@ namespace RepairTown
             button = GetComponent<Button>();
             coin = coinSprite;
             diamond = diamondSprite;
-            pill = NewRect("Price pill", transform, new Vector2(1f, 0.5f), new Vector2(-16f, 0f), new Vector2(150f, 52f), new Vector2(1f, 0.5f));
+            pill = NewRect("Price pill", transform, new Vector2(1f, 0.5f), new Vector2(-14f, 5f), new Vector2(128f, 48f), new Vector2(1f, 0.5f));
             pillBack = pill.gameObject.AddComponent<Image>();
             pillBack.sprite = pillSprite;
             pillBack.type = Image.Type.Sliced;
@@ -42,7 +42,7 @@ namespace RepairTown
             RectTransform icon = NewRect("Price icon", pill, new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(38f, 38f), new Vector2(0f, 0.5f));
             pillIcon = icon.gameObject.AddComponent<Image>();
             pillIcon.raycastTarget = false;
-            RectTransform text = NewRect("Price", pill, new Vector2(0f, 0.5f), new Vector2(50f, 0f), new Vector2(94f, 46f), new Vector2(0f, 0.5f));
+            RectTransform text = NewRect("Price", pill, new Vector2(0f, 0.5f), new Vector2(46f, 0f), new Vector2(76f, 44f), new Vector2(0f, 0.5f));
             pillText = text.gameObject.AddComponent<Text>();
             pillText.font = caption.font;
             pillText.fontSize = 25;
@@ -52,14 +52,25 @@ namespace RepairTown
             pillText.alignment = TextAnchor.MiddleCenter;
             pillText.color = Color.white;
             pillText.raycastTarget = false;
-            barBack = NewRect("Level bar", transform, new Vector2(0f, 0f), new Vector2(105f, 10f), new Vector2(200f, 9f), new Vector2(0f, 0f));
+            // Under the price pill, so it never runs through the caption.
+            barBack = NewRect("Level bar", transform, new Vector2(1f, 0f), new Vector2(-14f, 7f), new Vector2(128f, 7f), new Vector2(1f, 0f));
             Image back = barBack.gameObject.AddComponent<Image>();
             back.sprite = pillSprite; back.type = Image.Type.Sliced; back.color = new Color(0f, 0f, 0f, 0.12f); back.raycastTarget = false;
-            barFill = NewRect("Level fill", barBack, new Vector2(0f, 0f), Vector2.zero, new Vector2(0f, 9f), new Vector2(0f, 0f));
+            barFill = NewRect("Level fill", barBack, new Vector2(0f, 0f), Vector2.zero, new Vector2(0f, 7f), new Vector2(0f, 0f));
             Image fill = barFill.gameObject.AddComponent<Image>();
             fill.sprite = pillSprite; fill.type = Image.Type.Sliced; fill.color = accent; fill.raycastTarget = false;
             pill.gameObject.SetActive(false);
             barBack.gameObject.SetActive(false);
+            // Wide rows: title at a fixed size, benefit smaller underneath, wrapped instead of shrunk.
+            // Narrow rows (the half-width settings rows) keep best fit so they never spill.
+            bool wide = ((RectTransform)transform).sizeDelta.x >= 400f;
+            caption.resizeTextForBestFit = !wide;
+            caption.resizeTextMinSize = 16;
+            if (wide) caption.fontSize = 24;
+            caption.supportRichText = true;
+            caption.horizontalOverflow = HorizontalWrapMode.Wrap;
+            caption.verticalOverflow = VerticalWrapMode.Overflow;
+            caption.lineSpacing = 0.95f;
         }
 
         private static RectTransform NewRect(string name, Transform parent, Vector2 anchor, Vector2 position, Vector2 size, Vector2 pivot)
@@ -98,18 +109,17 @@ namespace RepairTown
                 pillBack.color = new Color(pillBack.color.r, pillBack.color.g, pillBack.color.b, interactable ? 1f : 0.45f);
             }
             Match level = Level.Match(title);
-            bool showBar = level.Success && int.TryParse(level.Groups[1].Value, out int now) && int.TryParse(level.Groups[2].Value, out int max) && max > 0;
+            int current = 0, most = 0;
+            bool showBar = price.Success && level.Success && int.TryParse(level.Groups[1].Value, out current) && int.TryParse(level.Groups[2].Value, out most) && most > 0;
             barBack.gameObject.SetActive(showBar);
-            if (showBar)
-            {
-                int current = int.Parse(level.Groups[1].Value), most = int.Parse(level.Groups[2].Value);
-                // The caption shows the next level; the bar shows what is already done.
-                barFill.sizeDelta = new Vector2(200f * Mathf.Clamp01((current - 1f) / most), 9f);
-            }
+            // The caption shows the next level; the bar shows what is already done.
+            if (showBar) barFill.sizeDelta = new Vector2(128f * Mathf.Clamp01((current - 1f) / most), 7f);
             RectTransform captionRect = caption.rectTransform;
-            captionRect.offsetMax = new Vector2(price.Success ? -176f : -18f, -5f);
-            captionRect.offsetMin = new Vector2(105f, showBar ? 16f : 5f);
-            lastShown = title + rest;
+            captionRect.offsetMax = new Vector2(price.Success ? -152f : -18f, -4f);
+            captionRect.offsetMin = new Vector2(100f, 4f);
+            string benefit = rest.Trim().Replace("<", "‹");
+            title = title.Replace("<", "‹");
+            lastShown = benefit.Length > 0 ? title + "\n<size=19>" + benefit.Replace("\n", " ") + "</size>" : title;
             caption.text = lastShown;
         }
     }

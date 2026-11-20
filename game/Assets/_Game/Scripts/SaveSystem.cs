@@ -65,6 +65,9 @@ namespace RepairTown
         public long lowGraphicsUntilUtcTicks;
         public bool hintManageShown;
         public int dayCycleMode;
+        // 0 not asked, 1 asked once (later), 2 rated, 3 never again.
+        public int ratePrompt;
+        public long ratePromptAfterUtcTicks;
     }
 
     public static class SaveSystem

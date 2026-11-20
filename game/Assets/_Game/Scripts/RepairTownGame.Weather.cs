@@ -23,8 +23,8 @@ namespace RepairTown
             int flag = Array.IndexOf(args, "--weather");
             if (flag >= 0 && flag + 1 < args.Length) forcedWeather = args[flag + 1].ToLowerInvariant();
             else if (smokeMode || renderMode) forcedWeather = "clear";
-            rainFall = MakeFall("Rain", new Color(0.72f, 0.80f, 0.92f), 18f, 0.035f, ParticleSystemRenderMode.Stretch);
-            snowFall = MakeFall("Snow", Color.white, 2.2f, 0.16f, ParticleSystemRenderMode.Billboard);
+            rainFall = MakeFall("Rain", new Color(0.78f, 0.86f, 0.98f), 18f, 0.075f, ParticleSystemRenderMode.Stretch);
+            snowFall = MakeFall("Snow", Color.white, 2.2f, 0.26f, ParticleSystemRenderMode.Billboard);
         }
 
         private ParticleSystem MakeFall(string name, Color color, float speed, float size, ParticleSystemRenderMode mode)
@@ -50,7 +50,7 @@ namespace RepairTown
             emission.rateOverTime = 0f;
             ParticleSystemRenderer renderer = holder.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = mode;
-            if (mode == ParticleSystemRenderMode.Stretch) { renderer.velocityScale = 0.06f; renderer.lengthScale = 1f; }
+            if (mode == ParticleSystemRenderMode.Stretch) { renderer.velocityScale = 0.1f; renderer.lengthScale = 1f; }
             Material fall = NightMaterial(color);
             fall.SetColor("_EmissionColor", color * (mode == ParticleSystemRenderMode.Billboard ? 0.75f : 0.45f));
             renderer.sharedMaterial = fall;
@@ -85,10 +85,11 @@ namespace RepairTown
             if (kind != WeatherKind.Clear) weatherKind = kind;
             weatherLevel = Mathf.MoveTowards(weatherLevel, target, dt * 0.25f);
             weatherShade = 1f - 0.3f * weatherLevel;
+            TickWeatherVeil();
             Vector3 above = new Vector3(cameraController.TargetX, 26f, cameraController.TargetZ);
             rainFall.transform.position = above;
             snowFall.transform.position = above;
-            SetFall(rainFall, weatherKind == WeatherKind.Rain ? 1100f * weatherLevel : 0f);
+            SetFall(rainFall, weatherKind == WeatherKind.Rain ? 1600f * weatherLevel : 0f);
             SetFall(snowFall, weatherKind == WeatherKind.Snow ? 320f * weatherLevel : 0f);
             // Wet roads shine.
             float wet = weatherKind == WeatherKind.Rain ? weatherLevel : 0f;

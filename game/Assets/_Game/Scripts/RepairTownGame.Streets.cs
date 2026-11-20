@@ -13,8 +13,9 @@ namespace RepairTown
         private const float SideStreetWidth = 3.3f;
         private const float SidewalkOffset = 2.45f;
         private const float SidewalkWidth = 1.6f;
-        private const float StreetNorthEnd = 21.9f;
-        private const float TurnBulbZ = 19.6f;
+        // Side streets run the whole map north to south and cross the main street.
+        private const float MapNorthZ = 105f;
+        private const float MapSouthZ = -75f;
         private const float NorthWalkZ = -5.3f;
         private const float ParkingZ = -10.65f;
         private const float SouthWalkZ = -12.45f;
@@ -28,7 +29,7 @@ namespace RepairTown
         private static readonly Vector3 PlazaCenter = new Vector3(5.5f, 0f, 26f);
         private static readonly Color Pavement = new Color(0.91f, 0.82f, 0.66f);
         // Parallel parking bays on the far side of the main street, clear of both crossings.
-        private static readonly float[] ParkingBays = { -19.6f, -16.0f, 2.2f, 5.8f, 9.4f, 13.0f, 28.6f, 32.2f };
+        private static readonly float[] ParkingBays = { -19.6f, -16.0f, 2.2f, 5.8f, 9.4f, 13.0f, 28.6f };
         private static readonly Color SignalOff = new Color(0.16f, 0.20f, 0.24f);
 
         private readonly List<Rect> crosswalks = new List<Rect>();
@@ -74,14 +75,27 @@ namespace RepairTown
         {
             foreach (float street in new[] { WestStreetX, EastStreetX })
             {
-                float length = StreetNorthEnd + 9.65f;
                 // Sits a little above the main street so its markings never flicker at the junction.
-                Cube("Side street", new Vector3(street, 0.045f, (StreetNorthEnd - 9.65f) * 0.5f), new Vector3(SideStreetWidth, 0.07f, length), Road, ground);
-                Cylinder("Side street turning bulb", new Vector3(street, 0.045f, TurnBulbZ), new Vector3(4.2f, 0.035f, 4.2f), Road, ground);
-                for (float z = -2f; z < TurnBulbZ - 3f; z += 4f)
-                    Cube("Side street marking", new Vector3(street, 0.087f, z), new Vector3(0.07f, 0.01f, 1.8f), Cream, ground);
+                Cube("Side street", new Vector3(street, 0.045f, (MapNorthZ + MapSouthZ) * 0.5f), new Vector3(SideStreetWidth, 0.07f, MapNorthZ - MapSouthZ), Road, ground);
+                for (float z = MapSouthZ + 2f; z < MapNorthZ; z += 4f)
+                    if ((z < -15f || z > -2f) && (z < 20.5f || z > 24.5f))
+                        Cube("Side street marking", new Vector3(street, 0.087f, z), new Vector3(0.07f, 0.01f, 1.8f), Cream, ground);
                 for (int side = -1; side <= 1; side += 2)
-                    Cube("Side sidewalk", new Vector3(street + side * SidewalkOffset, 0.02f, (StreetNorthEnd - 3.1f) * 0.5f), new Vector3(SidewalkWidth, 0.08f, StreetNorthEnd + 3.1f), Pavement, ground);
+                {
+                    Cube("Side sidewalk", new Vector3(street + side * SidewalkOffset, 0.02f, (MapNorthZ - 3.1f) * 0.5f), new Vector3(SidewalkWidth, 0.08f, MapNorthZ + 3.1f), Pavement, ground);
+                    Cube("Side sidewalk", new Vector3(street + side * SidewalkOffset, 0.02f, (MapSouthZ + SouthWalkZ - 0.8f) * 0.5f), new Vector3(SidewalkWidth, 0.08f, SouthWalkZ - 0.8f - MapSouthZ), Pavement, ground);
+                }
+                // Zebras where the far pavement and the park path cross; a stop line for northbound cars.
+                for (int stripe = 0; stripe < 3; stripe++)
+                {
+                    Cube("Side zebra", new Vector3(street, 0.088f, SouthWalkZ - 0.55f + stripe * 0.55f), new Vector3(2.9f, 0.012f, 0.3f), Cream, ground);
+                    Cube("Side zebra", new Vector3(street, 0.088f, ParkWalkZ - 0.45f + stripe * 0.45f), new Vector3(2.9f, 0.012f, 0.28f), Cream, ground);
+                }
+                crosswalks.Add(new Rect(street - SideStreetWidth * 0.5f, SouthWalkZ - 0.8f, SideStreetWidth, 1.6f));
+                crosswalkSignals.Add(null);
+                crosswalks.Add(new Rect(street - SideStreetWidth * 0.5f, ParkWalkZ - 0.7f, SideStreetWidth, 1.4f));
+                crosswalkSignals.Add(null);
+                Cube("Side street stop line", new Vector3(street + 0.8f, 0.088f, SouthWalkZ - 1.0f), new Vector3(1.5f, 0.012f, 0.18f), Cream, ground);
                 // Zebra across the side street on the front pavement line.
                 for (int stripe = 0; stripe < 4; stripe++)
                     Cube("Side zebra", new Vector3(street, 0.088f, -6.0f + stripe * 0.48f), new Vector3(2.9f, 0.012f, 0.3f), Cream, ground);
@@ -137,7 +151,10 @@ namespace RepairTown
         {
             Color asphalt = Color.Lerp(Road, Cream, 0.12f), line = new Color(0.96f, 0.95f, 0.90f);
             Cube("Parking strip", new Vector3(16.5f, 0.03f, ParkingZ), new Vector3(229f, 0.07f, 2.0f), asphalt, ground);
-            Cube("Parking kerb", new Vector3(16.5f, 0.07f, ParkingZ - 1.02f), new Vector3(229f, 0.1f, 0.12f), new Color(0.80f, 0.79f, 0.75f), ground);
+            // In three pieces, so it never crosses the side streets.
+            float[] kerbEnds = { -98f, WestStreetX - SideStreetWidth * 0.5f, WestStreetX + SideStreetWidth * 0.5f, EastStreetX - SideStreetWidth * 0.5f, EastStreetX + SideStreetWidth * 0.5f, 131f };
+            for (int k = 0; k < kerbEnds.Length; k += 2)
+                Cube("Parking kerb", new Vector3((kerbEnds[k] + kerbEnds[k + 1]) * 0.5f, 0.07f, ParkingZ - 1.02f), new Vector3(kerbEnds[k + 1] - kerbEnds[k], 0.1f, 0.12f), new Color(0.80f, 0.79f, 0.75f), ground);
             foreach (float bay in ParkingBays)
                 for (int end = -1; end <= 1; end += 2)
                     Cube("Parking bay line", new Vector3(bay + end * 1.8f, 0.07f, ParkingZ - 0.05f), new Vector3(0.08f, 0.01f, 1.7f), line, ground);
@@ -219,10 +236,11 @@ namespace RepairTown
         private static void BuildStreetLamps(Transform ground)
         {
             for (float x = -60f; x <= 90f; x += 12f)
-                if (Mathf.Abs(x + 5.8f) > 3.5f && Mathf.Abs(x - 22f) > 2.5f) StreetLamp(new Vector3(x, 0f, SouthWalkZ - 0.65f), ground);
+                if (Mathf.Abs(x + 5.8f) > 3.5f && Mathf.Abs(x - 22f) > 2.5f && !OnSideStreet(x, 3.6f)) StreetLamp(new Vector3(x, 0f, SouthWalkZ - 0.65f), ground);
             foreach (float street in new[] { WestStreetX, EastStreetX })
-                for (float z = 1f; z < 20f; z += 7f)
+                for (float z = -50f; z < 60f; z += 8f)
                 {
+                    if ((z > -16f && z < 0f) || (z > 20f && z < 25f)) continue; // main street and park path have their own
                     float x = street < 0f ? street - SidewalkOffset - 0.6f : street + SidewalkOffset + 0.6f;
                     StreetLamp(new Vector3(x, 0f, z), ground);
                 }

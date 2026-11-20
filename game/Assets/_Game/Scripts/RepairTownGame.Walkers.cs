@@ -47,6 +47,7 @@ namespace RepairTown
             public GameObject box;
             // Path step on which this walker has started a crossing (-1: none); they finish it whatever the lights do.
             public int committed = -1;
+            public int crossing = -1;
         }
 
         private static readonly WalkerKind[] WalkerMix =
@@ -99,7 +100,8 @@ namespace RepairTown
             WalkChain(nWestEdge, nWestW, nWestE, nDoorW, nZebraW, nZebraE, busNode, nDoorE, nEastW, nEastE, nEastEdge);
             northNodes.AddRange(new[] { nWestW, nWestE, nDoorW, nZebraW, nZebraE, busNode, nDoorE, nEastW, nEastE });
             // Far pavement: map edges, the crossings and one node behind every parking bay, in x order.
-            List<float> southX = new List<float>(ParkingBays) { MapWestX, zebraWest, zebraEast, MapEastX };
+            List<float> southX = new List<float>(ParkingBays) { MapWestX, zebraWest, zebraEast, MapEastX, westW, westE, eastW, eastE };
+            List<int> sideSouth = new List<int>();
             southX.Sort();
             List<int> south = new List<int>();
             int sZebraW = -1, sZebraE = -1;
@@ -111,6 +113,7 @@ namespace RepairTown
                 if (Mathf.Approximately(x, zebraEast)) sZebraE = id;
                 int bay = System.Array.IndexOf(ParkingBays, x);
                 if (bay >= 0) bayNodes[bay] = id;
+                if (Mathf.Approximately(x, westW) || Mathf.Approximately(x, westE) || Mathf.Approximately(x, eastW) || Mathf.Approximately(x, eastE)) sideSouth.Add(id);
             }
             WalkChain(south.ToArray());
             WalkChain(nZebraW, sZebraW);
@@ -135,6 +138,9 @@ namespace RepairTown
             WalkChain(nWestE, bWest, pWestE);
             WalkChain(nEastW, bEast, pEastW);
             WalkChain(nEastE, pEastE);
+            // The side-street pavements lead off the map to the south and the north.
+            foreach (int n in sideSouth) { int end = WalkNode(walkNodes[n].x, MapSouthZ); WalkChain(n, end); edgeNodes.Add(end); }
+            foreach (int n in new[] { pWestW, pWestE, pEastW, pEastE }) { int end = WalkNode(walkNodes[n].x, MapNorthZ); WalkChain(n, end); edgeNodes.Add(end); }
             edgeNodes.AddRange(new[] { nWestEdge, nEastEdge, south[0], south[south.Count - 1], pWestEdge });
             // A loop round the fountain, clear of the basin and the plaza benches.
             for (int i = 0; i < ringNodes.Length; i++)
@@ -157,7 +163,7 @@ namespace RepairTown
         private void BuildWalkers()
         {
             BuildWalkGraph();
-            int count = cityTier == 0 ? 16 : cityTier == 1 ? 20 : 24;
+            int count = cityTier == 0 ? 15 : cityTier == 1 ? 18 : 20;
             Transform holder = new GameObject("City walkers").transform;
             for (int i = 0; i < count; i++)
             {
@@ -432,7 +438,11 @@ namespace RepairTown
             float distance = toTarget.magnitude;
             Vector3 direction = distance > 0.001f ? toTarget / distance : walker.root.forward;
             walker.waiting = walker.committed != walker.step && CrossingUnsafe(walker.position, target);
-            if (!walker.waiting && walker.committed != walker.step && CrossesStreet(walker.position, target)) walker.committed = walker.step;
+            if (!walker.waiting && walker.committed != walker.step)
+            {
+                int crossing = CrossingAt(walker.position, target);
+                if (crossing >= 0) { walker.committed = walker.step; walker.crossing = crossing; }
+            }
             if (!walker.waiting)
             {
                 float move = walker.speed * dt;
@@ -485,11 +495,11 @@ namespace RepairTown
             PlanLeg(walker);
         }
 
-        private bool CrossesStreet(Vector3 position, Vector3 target)
+        private int CrossingAt(Vector3 position, Vector3 target)
         {
             Vector3 middle = (position + target) * 0.5f;
-            foreach (Rect area in crosswalks) if (Contains(area, middle)) return true;
-            return false;
+            for (int c = 0; c < crosswalks.Count; c++) if (Contains(crosswalks[c], middle)) return c;
+            return -1;
         }
 
         // A walker about to step onto a zebra waits for the green man at lights, or for cars to stop or pass

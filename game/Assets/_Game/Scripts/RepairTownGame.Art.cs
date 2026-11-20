@@ -156,7 +156,7 @@ namespace RepairTown
             for (int k = -4; k <= 16; k++)
             {
                 Vector3 p = new Vector3(-13.75f + 5.5f * k, 0f, 24.0f);
-                if (NearPlaza(p)) continue;
+                if (NearPlaza(p) || OnSideStreet(p.x, 4.2f)) continue;
                 PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Back park tree", p, new Vector3(2.3f, 3.0f, 2.3f), k * 37f, root, true, 0.02f);
             }
             for (int k = -10; k <= 41; k++)
@@ -168,12 +168,13 @@ namespace RepairTown
             for (int k = -4; k <= 15; k++)
             {
                 Vector3 p = new Vector3(-11f + 5.5f * k, 0f, 27.5f);
-                if (NearPlaza(p)) continue;
+                if (NearPlaza(p) || OnSideStreet(p.x, 4.4f)) continue;
                 PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Deep park tree", p, new Vector3(2.6f, 3.4f, 2.6f), k * 29f, root, true, 0.02f);
             }
             for (int k = 0; k <= 17; k++)
             {
                 Vector3 p = new Vector3(-40f + 6.5f * k, 0f, -16.8f);
+                if (OnSideStreet(p.x, 4.2f)) continue;
                 PlaceSizedModel(BackTrees[Variant(p, BackTrees.Length)], "Street-side tree", p, new Vector3(2.2f, 2.8f, 2.2f), k * 47f, root, true, 0.02f);
             }
             float[] rockX = { -8f, 6f, 19f, 31f, 45f };
@@ -185,6 +186,7 @@ namespace RepairTown
             for (int k = -7; k <= 56; k++)
             {
                 Vector3 p = new Vector3(-24f + 1.8f * k, 0f, -14.2f);
+                if (OnSideStreet(p.x, 4.4f)) continue;
                 PlaceSizedModel(Bushes[Variant(p, Bushes.Length)], "Verge hedge", p, new Vector3(1.4f, 0.9f, 1.0f), k * 41f, root, true, 0.03f);
             }
         }

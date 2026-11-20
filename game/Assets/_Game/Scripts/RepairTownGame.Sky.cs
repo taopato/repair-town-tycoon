@@ -103,7 +103,6 @@ namespace RepairTown
                 {
                     renderer.sharedMaterial = lampGlobeMaterial;
                     Vector3 p = renderer.transform.position;
-                    Cylinder("Lamp light pool", new Vector3(p.x, 0.1f, p.z), new Vector3(3.4f, 0.004f, 3.4f), Cream, lampPools.transform).GetComponent<Renderer>().sharedMaterial = pool;
                 }
                 else if (renderer.name == "Neighbour shop window") renderer.sharedMaterial = windowGlowMaterial;
             }

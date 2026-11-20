@@ -1,0 +1,331 @@
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+using UnityEngine.UI;
+#if RT_NOTIFY && UNITY_ANDROID
+using Unity.Notifications.Android;
+#elif RT_NOTIFY && UNITY_IOS
+using Unity.Notifications.iOS;
+#endif
+
+namespace RepairTown
+{
+    // Finishing touches for the store build:
+    // - ambient sound: birds by day, crickets at night, rain in a shower, a soft distant-traffic hum (all generated);
+    // - screen-space ambient occlusion only on strong phones (it draws the scene twice);
+    // - a one-time "enjoying the game?" prompt that opens the store review;
+    // - local reminders (with the Mobile Notifications package and RT_NOTIFY) when the crew has earned gold offline;
+    // - test flags --visitors-now and --force-tv so screenshots can show the VIP, the courier and a carried TV.
+    public sealed partial class RepairTownGame
+    {
+        private AudioSource birdsLoop, cricketsLoop, rainLoop, trafficLoop;
+        private float nextAmbience;
+        private GameObject ratePanel;
+        private float nextRateCheck;
+        private static bool forceTelevision;
+        private static Sprite sunIcon, cameraIcon;
+
+        // ---------- graphics ----------
+
+        // Strong phones keep SSAO; everything else (and the low graphics mode) turns it off.
+        private void ChooseAmbientOcclusion()
+        {
+            if (Application.isEditor) return;
+            bool strong = SystemInfo.systemMemorySize >= 6000 && SystemInfo.processorCount >= 8 && SystemInfo.graphicsMemorySize >= 2000;
+            bool low = save.lowGraphicsUntilUtcTicks > DateTime.UtcNow.Ticks;
+            SetAmbientOcclusion(Application.isMobilePlatform ? strong && !low : !low);
+        }
+
+        private static void SetAmbientOcclusion(bool on)
+        {
+            if (Application.isEditor) return; // the renderer asset would keep the change
+            try
+            {
+                if (!(GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)) return;
+                FieldInfo field = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", BindingFlags.NonPublic | BindingFlags.Instance);
+                if (!(field?.GetValue(urp) is ScriptableRendererData[] renderers)) return;
+                foreach (ScriptableRendererData data in renderers)
+                {
+                    if (data == null) continue;
+                    foreach (ScriptableRendererFeature feature in data.rendererFeatures)
+                        if (feature != null && feature.GetType().Name == "ScreenSpaceAmbientOcclusion") feature.SetActive(on);
+                }
+                Debug.Log("[Grafik] SSAO " + (on ? "açık" : "kapalı"));
+            }
+            catch (Exception error) { Debug.LogWarning("[Grafik] SSAO ayarlanamadı: " + error.Message); }
+        }
+
+        // ---------- ambient sound ----------
+
+        private void BuildAmbience()
+        {
+            if (smokeMode) return;
+            Transform root = new GameObject("Ambience").transform;
+            birdsLoop = Loop("Birds", BirdsClip(), root);
+            cricketsLoop = Loop("Crickets", CricketsClip(), root);
+            rainLoop = Loop("Rain sound", NoiseClip("Rain noise", 3f, 0.35f, false), root);
+            trafficLoop = Loop("Distant traffic", NoiseClip("Traffic hum", 4f, 0.04f, true), root);
+        }
+
+        private static AudioSource Loop(string name, AudioClip clip, Transform parent)
+        {
+            GameObject holder = new GameObject(name);
+            holder.transform.SetParent(parent);
+            AudioSource source = holder.AddComponent<AudioSource>();
+            source.clip = clip;
+            source.loop = true;
+            source.volume = 0f;
+            source.spatialBlend = 0f;
+            source.playOnAwake = false;
+            return source;
+        }
+
+        private void TickAmbience(float dt)
+        {
+            if (birdsLoop == null || Time.unscaledTime < nextAmbience) return;
+            nextAmbience = Time.unscaledTime + 0.25f;
+            bool sound = save.soundEnabled;
+            float rain = weatherKind == WeatherKind.Rain ? weatherLevel : 0f;
+            SetLoop(birdsLoop, sound ? 0.16f * currentDaylight * (1f - rain) : 0f);
+            SetLoop(cricketsLoop, sound ? 0.10f * Mathf.Clamp01(1f - currentDaylight * 2f) : 0f);
+            SetLoop(rainLoop, sound ? 0.22f * rain : 0f);
+            SetLoop(trafficLoop, sound && vehicles.Count > 0 ? 0.05f : 0f);
+        }
+
+        private static void SetLoop(AudioSource source, float volume)
+        {
+            source.volume = Mathf.MoveTowards(source.volume, volume, 0.05f);
+            if (source.volume > 0.001f && !source.isPlaying) source.Play();
+            else if (source.volume <= 0.001f && source.isPlaying) source.Pause();
+        }
+
+        // Six seconds with a few quick two-to-four note chirps, like sparrows.
+        private static AudioClip BirdsClip()
+        {
+            const int rate = 22050;
+            float[] samples = new float[rate * 6];
+            System.Random random = new System.Random(11);
+            for (int chirp = 0; chirp < 7; chirp++)
+            {
+                int start = random.Next(0, samples.Length - rate / 2);
+                int notes = 2 + random.Next(3);
+                float baseHz = 2600f + random.Next(1400);
+                for (int n = 0; n < notes; n++)
+                {
+                    int noteStart = start + n * rate / 14;
+                    int length = rate / 18;
+                    float phase = 0f;
+                    for (int i = 0; i < length && noteStart + i < samples.Length; i++)
+                    {
+                        float t = i / (float)length;
+                        phase += 2f * Mathf.PI * (baseHz + 900f * t + n * 120f) / rate;
+                        samples[noteStart + i] += Mathf.Sin(phase) * Mathf.Sin(Mathf.PI * t) * 0.35f;
+                    }
+                }
+            }
+            return MakeClip("Birds", samples, rate);
+        }
+
+        // Four seconds of soft three-pulse cricket trills.
+        private static AudioClip CricketsClip()
+        {
+            const int rate = 22050;
+            float[] samples = new float[rate * 4];
+            for (int i = 0; i < samples.Length; i++)
+            {
+                float time = i / (float)rate;
+                float inTrill = time % 0.55f;
+                float pulse = inTrill < 0.16f ? Mathf.Max(0f, Mathf.Sin(Mathf.PI * (inTrill % 0.053f) / 0.053f)) : 0f;
+                samples[i] = Mathf.Sin(2f * Mathf.PI * 4600f * time) * pulse * 0.18f;
+            }
+            return MakeClip("Crickets", samples, rate);
+        }
+
+        // Smoothed noise: light and hissy for rain, deep and slow ("brown") for distant traffic.
+        private static AudioClip NoiseClip(string name, float seconds, float level, bool deep)
+        {
+            const int rate = 22050;
+            float[] samples = new float[Mathf.CeilToInt(rate * seconds)];
+            System.Random random = new System.Random(name.Length * 7919);
+            float last = 0f;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                float white = (float)random.NextDouble() * 2f - 1f;
+                last = deep ? Mathf.Clamp(last + white * 0.02f, -1f, 1f) * 0.998f : Mathf.Lerp(last, white, 0.35f);
+                samples[i] = last * level * (deep ? 6f : 1f);
+            }
+            // Fade the seam so the loop does not click.
+            int fade = rate / 20;
+            for (int i = 0; i < fade; i++)
+            {
+                float k = i / (float)fade;
+                samples[i] *= k;
+                samples[samples.Length - 1 - i] *= k;
+            }
+            return MakeClip(name, samples, rate);
+        }
+
+        private static AudioClip MakeClip(string name, float[] samples, int rate)
+        {
+            AudioClip clip = AudioClip.Create(name, samples.Length, 1, rate, false);
+            clip.SetData(samples, 0);
+            return clip;
+        }
+
+        // ---------- review prompt ----------
+
+        private void BuildRatePanel()
+        {
+            ratePanel = ModalCard("Rate the game", new Vector2(680f, 560f), out Transform card);
+            Image cardImage = card.GetComponent<Image>();
+            cardImage.sprite = CardSprite();
+            AddShadow(card.gameObject, new Vector2(0f, -12f), new Color(0.02f, 0.05f, 0.09f, 0.45f));
+            AddModalHeader(card, new Vector2(0f, 222f), new Vector2(620f, 92f));
+            foreach (Transform child in card) if (child.name == "Modal header") { Image header = child.GetComponent<Image>(); header.sprite = RibbonSprite(); header.color = new Color(0.93f, 0.56f, 0.20f); }
+            ModalLabel("rateTitle", new Vector2(0f, 222f), new Vector2(580f, 60f), 36, Color.white, card);
+            ModalLabel("rateStars", new Vector2(0f, 110f), new Vector2(580f, 90f), 64, new Color(1f, 0.74f, 0.18f), card);
+            ModalLabel("rateBody", new Vector2(0f, 10f), new Vector2(580f, 100f), 25, Navy, card);
+            MakeButton("rateYes", "", new Vector2(0f, -105f), new Vector2(520f, 84f), RateNow, false, new Color(0.93f, 0.56f, 0.20f), false, card);
+            MakeButton("rateLater", "", new Vector2(0f, -200f), new Vector2(520f, 66f), RateLater, false, new Color(0.38f, 0.45f, 0.52f), false, card);
+            ratePanel.AddComponent<PanelPop>();
+            nextRateCheck = Time.unscaledTime + 10f;
+        }
+
+        private void RefreshRateUi()
+        {
+            if (ratePanel == null) return;
+            labels["rateTitle"].text = T("rateTitle");
+            labels["rateStars"].text = "★★★★★";
+            labels["rateStars"].font = symbolFont;
+            labels["rateBody"].text = T("rateBody");
+            labels["rateYes"].text = T("rateYes");
+            labels["rateLater"].text = T("rateLater");
+        }
+
+        private void TickRatePrompt()
+        {
+            if (ratePanel == null || smokeMode || renderMode || Time.unscaledTime < nextRateCheck) return;
+            nextRateCheck = Time.unscaledTime + 3f;
+            bool due = (save.ratePrompt == 0 && save.computers.unlocked && save.playSeconds > 1200)
+                || (save.ratePrompt == 1 && DateTime.UtcNow.Ticks > save.ratePromptAfterUtcTicks);
+            if (!due || photoMode || ratePanel.activeSelf || MonetizationPanelOpen() || upgradesPanel.activeSelf || settingsPanel.activeSelf || workerPanel.activeSelf
+                || goalsPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf) return;
+            RefreshRateUi();
+            ratePanel.SetActive(true);
+        }
+
+        private void RateNow()
+        {
+            save.ratePrompt = 2;
+            ratePanel.SetActive(false);
+            Save();
+#if UNITY_IOS && !UNITY_EDITOR
+            UnityEngine.iOS.Device.RequestStoreReview();
+#else
+            Application.OpenURL("market://details?id=" + Application.identifier);
+#endif
+        }
+
+        private void RateLater()
+        {
+            // Asked once more three days later, then never again.
+            save.ratePrompt = save.ratePrompt == 0 ? 1 : 3;
+            save.ratePromptAfterUtcTicks = DateTime.UtcNow.AddDays(3).Ticks;
+            ratePanel.SetActive(false);
+            Save();
+        }
+
+        // ---------- return reminders ----------
+
+        private void ScheduleReminders(bool leaving)
+        {
+#if RT_NOTIFY && UNITY_ANDROID
+            try
+            {
+                AndroidNotificationCenter.RegisterNotificationChannel(new AndroidNotificationChannel("repairtown_main", T("notifyChannel"), T("notifyChannel"), Importance.Default));
+                AndroidNotificationCenter.CancelAllNotifications();
+                if (!leaving) return;
+                AndroidNotificationCenter.SendNotification(new AndroidNotification(T("title"), T("notifyGold"), DateTime.Now.AddHours(3)), "repairtown_main");
+                AndroidNotificationCenter.SendNotification(new AndroidNotification(T("title"), T("notifyDaily"), DateTime.Now.AddHours(22)), "repairtown_main");
+            }
+            catch (Exception error) { Debug.LogWarning("[Bildirim] " + error.Message); }
+#elif RT_NOTIFY && UNITY_IOS
+            try
+            {
+                iOSNotificationCenter.RemoveAllScheduledNotifications();
+                iOSNotificationCenter.RemoveAllDeliveredNotifications();
+                if (!leaving) return;
+                iOSNotificationCenter.ScheduleNotification(new iOSNotification { Identifier = "rt_gold", Title = T("title"), Body = T("notifyGold"), ShowInForeground = false, Trigger = new iOSNotificationTimeIntervalTrigger { TimeInterval = TimeSpan.FromHours(3), Repeats = false } });
+                iOSNotificationCenter.ScheduleNotification(new iOSNotification { Identifier = "rt_daily", Title = T("title"), Body = T("notifyDaily"), ShowInForeground = false, Trigger = new iOSNotificationTimeIntervalTrigger { TimeInterval = TimeSpan.FromHours(22), Repeats = false } });
+            }
+            catch (Exception error) { Debug.LogWarning("[Bildirim] " + error.Message); }
+#endif
+        }
+
+        // ---------- icons and test flags ----------
+
+        private void ReplaceRowIcon(string key, Sprite icon)
+        {
+            if (!buttons.TryGetValue(key, out Button row)) return;
+            Transform symbol = row.transform.Find("Upgrade icon badge/Upgrade icon");
+            if (symbol != null) symbol.GetComponent<Image>().sprite = icon;
+        }
+
+        // White sun and camera glyphs (64 px) for the settings rows.
+        private static Sprite SunIcon()
+        {
+            if (sunIcon != null) return sunIcon;
+            sunIcon = GlyphSprite((x, y) =>
+            {
+                float dx = x - 31.5f, dy = y - 31.5f, r = Mathf.Sqrt(dx * dx + dy * dy);
+                float ray = Mathf.Abs(Mathf.Sin(Mathf.Atan2(dy, dx) * 4f));
+                return r < 12f || (r > 17f && r < 27f && ray > 0.85f);
+            });
+            return sunIcon;
+        }
+
+        private static Sprite CameraIcon()
+        {
+            if (cameraIcon != null) return cameraIcon;
+            cameraIcon = GlyphSprite((x, y) =>
+            {
+                bool body = x >= 8 && x <= 56 && y >= 14 && y <= 46;
+                bool top = x >= 22 && x <= 38 && y > 46 && y <= 52;
+                float dx = x - 32f, dy = y - 30f, r = Mathf.Sqrt(dx * dx + dy * dy);
+                bool lensHole = r < 11f && r > 6f;
+                return (body || top) && !lensHole;
+            });
+            return cameraIcon;
+        }
+
+        private static Sprite GlyphSprite(Func<int, int, bool> inside)
+        {
+            const int size = 64;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+                pixels[y * size + x] = inside(x, y) ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            return Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        private void ReadFinishFlags()
+        {
+            string[] args = Environment.GetCommandLineArgs();
+            forceTelevision = Array.IndexOf(args, "--force-tv") >= 0;
+            if (Array.IndexOf(args, "--visitors-now") >= 0) { nextVipAt = Time.time + 6f; nextDeliveryAt = Time.time + 12f; }
+        }
+
+        private static ItemKind MaybeTelevision(int shopIndex, ItemKind picked)
+        {
+            if (!forceTelevision || shopIndex != 0) return picked;
+            float roll = UnityEngine.Random.value;
+            return roll < 0.34f ? ItemKind.TelevisionModern : roll < 0.67f ? ItemKind.TelevisionVintage : ItemKind.TelevisionAntenna;
+        }
+    }
+}

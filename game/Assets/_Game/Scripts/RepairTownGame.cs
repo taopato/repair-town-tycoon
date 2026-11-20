@@ -315,6 +315,9 @@ namespace RepairTown
             PolishModals();
             BuildZoomOutButton();
             BuildPhotoMode();
+            BuildRatePanel();
+            ReplaceRowIcon("settingsDay", SunIcon());
+            ReplaceRowIcon("settingsPhoto", CameraIcon());
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
             RefreshAll();
             if (!smokeMode && !renderMode) StartCoroutine(ShowBrandSplash());
@@ -1037,6 +1040,8 @@ namespace RepairTown
             SafeTick("Efektler", tickEffects, Time.unscaledDeltaTime);
             SafeTick("Pencereler", tickModals, Time.unscaledDeltaTime);
             TickPhoto();
+            TickRatePrompt();
+            SafeTick("Ses", tickAmbience, Time.unscaledDeltaTime);
             if (saveDirty && Time.unscaledTime >= nextAutoSave)
             {
                 nextAutoSave = Time.unscaledTime + 5f;
@@ -1084,7 +1089,7 @@ namespace RepairTown
 
         private void OnWorldTap(Vector2 screenPosition)
         {
-            if (photoMode) return;
+            if (photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
             if (settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
@@ -1190,6 +1195,7 @@ namespace RepairTown
         private void OnApplicationPause(bool paused)
         {
             MarkSession(!paused);
+            if (!smokeMode && !renderMode) ScheduleReminders(paused);
             if (!paused || smokeMode || renderMode) return;
             if (settingsPanel != null && settingsPanel.activeSelf && cityInput != null && nicknameInput != null) CommitNames();
             DailyMissions.EnsureCurrent(save, DateTime.UtcNow);
@@ -1198,6 +1204,7 @@ namespace RepairTown
         private void OnApplicationQuit()
         {
             MarkSession(false);
+            if (!smokeMode && !renderMode) ScheduleReminders(true);
             if (smokeMode || renderMode) return;
             if (settingsPanel != null && settingsPanel.activeSelf && cityInput != null && nicknameInput != null) CommitNames();
             Save();
@@ -1404,9 +1411,14 @@ namespace RepairTown
             BuildWalkers();
             BuildTraffic();
             BuildVisitors();
+            ReadFinishFlags();
             BuildSky();
             BuildWeather();
             BuildSeasons();
+            BuildAmbience();
+            BuildWeatherVeil();
+            ChooseAmbientOcclusion();
+            ScheduleReminders(false);
             ApplyGraphicsQuality();
         }
 
@@ -1987,7 +1999,7 @@ namespace RepairTown
             }
             Vector3 start = ShopEntrance(shop);
             CustomerBody person = TakeCustomerBody(start);
-            ItemKind itemKind = PickItem(shop.index);
+            ItemKind itemKind = MaybeTelevision(shop.index, PickItem(shop.index));
             PooledItem item = TakeItem(itemKind, person.root.transform);
             CustomerAgent customer = new CustomerAgent { baseScale=person.baseScale, body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=CityRules.ScaleReward(RewardForShop(shop) + ItemBonus(itemKind), save.cityIndex), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
             customerBodies[customer] = person;
@@ -3861,6 +3873,13 @@ namespace RepairTown
                 case "photoShared": return tr ? "Paylaşmaya hazır" : "Ready to share";
                 case "photoFailed": return tr ? "Fotoğraf kaydedilemedi" : "Could not save the photo";
                 case "photoShareText": return tr ? "Tamirci Mahallesi'ndeki şehrime bak!" : "Look at my town in Repair Town!";
+                case "rateTitle": return tr ? "Oyunu beğendin mi?" : "Enjoying Repair Town?";
+                case "rateBody": return tr ? "Birkaç saniyeni ayırıp puan verirsen şehrimiz daha çok kişiye ulaşır. Teşekkürler!" : "A quick rating helps more people find our town. Thank you!";
+                case "rateYes": return tr ? "Puan ver" : "Rate the game";
+                case "rateLater": return tr ? "Sonra" : "Later";
+                case "notifyChannel": return tr ? "Dükkân hatırlatmaları" : "Shop reminders";
+                case "notifyGold": return tr ? "Ustaların sen yokken çalıştı; kasada altın birikti!" : "Your crew kept working; gold is waiting for you!";
+                case "notifyDaily": return tr ? "Günlük elmasın ve görevlerin hazır." : "Your daily diamond and missions are ready.";
                 case "queueFullHint": return tr ? "Sıra doldu, müşteri kaçıyor: Yönet'ten tezgâh ekle veya bekleme alanını büyüt" : "Queue full, customers are leaving: add a bench or a bigger waiting area in Manage";
                 case "decorRow": return tr ? "Dekorasyon" : "Decoration";
                 case "decorBenefit": return tr ? "tamir başına gelir +%6" : "+6% income per repair";

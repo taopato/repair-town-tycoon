@@ -147,6 +147,7 @@ namespace RepairTown
             }
             Light sun = FindAnyObjectByType<Light>();
             if (sun != null) sun.shadows = LightShadows.None;
+            SetAmbientOcclusion(false);
             // Half the townspeople stop coming back once they leave.
             for (int i = 1; i < walkers.Count; i += 2) walkers[i].retired = true;
         }

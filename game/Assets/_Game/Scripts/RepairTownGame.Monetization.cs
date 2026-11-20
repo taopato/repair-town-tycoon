@@ -286,7 +286,8 @@ namespace RepairTown
             for (int i = 1; i < lotBubbles.Length; i++)
             {
                 Button bubble = lotBubbles[i];
-                bool show = !panelOpen && !shops[i].state.unlocked;
+                int nextLot = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4;
+                bool show = !panelOpen && !shops[i].state.unlocked && (i == nextLot || cameraController.ZoomedIn);
                 Vector3 screen = gameCamera.WorldToScreenPoint(shops[i].center + new Vector3(0f, 2.4f, 0.9f));
                 show &= screen.z > 0f && screen.x > -150f && screen.x < Screen.width + 150f && screen.y > Screen.height * 0.24f && screen.y < Screen.height * 0.88f;
                 if (bubble.gameObject.activeSelf != show) bubble.gameObject.SetActive(show);

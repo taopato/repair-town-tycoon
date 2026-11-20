@@ -39,6 +39,8 @@ namespace RepairTown
         private static readonly float[] CrossingProbes = { 1.2f, 2.2f, 3.2f, 4.2f };
         private static readonly float[] FollowProbes = { 1.6f, 2.8f, 4.0f };
         private static readonly float[] ThreatProbes = { 1f, 2f, 3f, 4f, 5f, 6f };
+        private static readonly float[] ExitProbes = { 5f, 6f, 7f, 8f, 9f, 10f, 11f };
+        private static readonly float[] BoxProbes = { 5f, 6.5f, 8f, 9.5f };
         private static readonly float[] TaxiDrops = { -15.5f, 1.0f, 14.0f };
         private Vector3[][] carRoutes;
         private Vector3[] busRoute;
@@ -46,18 +48,30 @@ namespace RepairTown
         private void BuildTraffic()
         {
             if (smokeMode) return;
-            float wIn = WestStreetX + 0.8f, wOut = WestStreetX - 0.8f, eIn = EastStreetX + 0.8f, eOut = EastStreetX - 0.8f;
-            // Right-hand traffic: eastbound on the south lane, westbound on the north lane. Side-street trips
-            // drive up the east lane, turn round the bulb by the park and come back down to turn right.
-            carRoutes = new[]
+            // Right-hand traffic: eastbound on the south lane of the main street, westbound on the north lane;
+            // on the side streets northbound on the east lane, southbound on the west lane. Every trip starts and
+            // ends beyond the view: straight on, or turning left or right at one of the two crossroads.
+            List<Vector3[]> routes = new List<Vector3[]>();
+            for (int i = 0; i < 2; i++)
             {
-                new[] { new Vector3(MapWestX, 0f, -8.75f), new Vector3(MapEastX, 0f, -8.75f) },
-                new[] { new Vector3(MapEastX, 0f, -7.25f), new Vector3(MapWestX, 0f, -7.25f) },
-                SideTrip(new Vector3(MapWestX, 0f, -8.75f), EastStreetX, eIn, eOut),
-                SideTrip(new Vector3(MapEastX, 0f, -7.25f), WestStreetX, wIn, wOut),
-                SideTrip(new Vector3(MapWestX, 0f, -8.75f), WestStreetX, wIn, wOut),
-                SideTrip(new Vector3(MapEastX, 0f, -7.25f), EastStreetX, eIn, eOut),
-            };
+                routes.Add(new[] { new Vector3(MapWestX, 0f, -8.75f), new Vector3(MapEastX, 0f, -8.75f) });
+                routes.Add(new[] { new Vector3(MapEastX, 0f, -7.25f), new Vector3(MapWestX, 0f, -7.25f) });
+            }
+            foreach (float street in new[] { WestStreetX, EastStreetX })
+            {
+                float up = street + 0.8f, down = street - 0.8f;
+                routes.Add(Trip(down, MapNorthZ, down, MapSouthZ));
+                routes.Add(Trip(up, MapSouthZ, up, MapNorthZ));
+                routes.Add(new[] { new Vector3(MapWestX, 0f, -8.75f), new Vector3(up, 0f, -8.75f), new Vector3(up, 0f, MapNorthZ) });
+                routes.Add(new[] { new Vector3(MapEastX, 0f, -7.25f), new Vector3(up, 0f, -7.25f), new Vector3(up, 0f, MapNorthZ) });
+                routes.Add(new[] { new Vector3(down, 0f, MapNorthZ), new Vector3(down, 0f, -7.25f), new Vector3(MapWestX, 0f, -7.25f) });
+                routes.Add(new[] { new Vector3(up, 0f, MapSouthZ), new Vector3(up, 0f, -8.75f), new Vector3(MapEastX, 0f, -8.75f) });
+                routes.Add(new[] { new Vector3(down, 0f, MapNorthZ), new Vector3(down, 0f, -8.75f), new Vector3(MapEastX, 0f, -8.75f) });
+                routes.Add(new[] { new Vector3(up, 0f, MapSouthZ), new Vector3(up, 0f, -7.25f), new Vector3(MapWestX, 0f, -7.25f) });
+                routes.Add(new[] { new Vector3(MapWestX, 0f, -8.75f), new Vector3(down, 0f, -8.75f), new Vector3(down, 0f, MapSouthZ) });
+                routes.Add(new[] { new Vector3(MapEastX, 0f, -7.25f), new Vector3(down, 0f, -7.25f), new Vector3(down, 0f, MapSouthZ) });
+            }
+            carRoutes = routes.ToArray();
             busRoute = new[]
             {
                 new Vector3(MapEastX, 0f, -7.25f), new Vector3(BusStopX, 0f, -7.25f), new Vector3(MapWestX, 0f, -7.25f),
@@ -100,16 +114,9 @@ namespace RepairTown
             }
         }
 
-        // Main street → up a side street → round the bulb → back down → right turn into the westbound lane.
-        private static Vector3[] SideTrip(Vector3 start, float street, float upLane, float downLane)
+        private static Vector3[] Trip(float x0, float z0, float x1, float z1)
         {
-            float laneZ = start.z;
-            return new[]
-            {
-                start, new Vector3(upLane, 0f, laneZ), new Vector3(upLane, 0f, TurnBulbZ - 1.1f),
-                new Vector3(street + 0.6f, 0f, TurnBulbZ), new Vector3(street, 0f, TurnBulbZ + 0.5f), new Vector3(street - 0.6f, 0f, TurnBulbZ),
-                new Vector3(downLane, 0f, TurnBulbZ - 1.1f), new Vector3(downLane, 0f, -7.25f), new Vector3(MapWestX, 0f, -7.25f)
-            };
+            return new[] { new Vector3(x0, 0f, z0), new Vector3(x1, 0f, z1) };
         }
 
         // A rounded city bus drawn from simple parts, in the city's colour.
@@ -209,6 +216,8 @@ namespace RepairTown
                 {
                     // Someone standing at the kerb is not on the crossing yet.
                     if (!walker.root.gameObject.activeSelf || walker.waiting) continue;
+                    // From the first step off the kerb, not only once on the stripes.
+                    if (walker.committed == walker.step && walker.crossing == c) { busy = true; break; }
                     Vector3 p = walker.position;
                     if (p.x > area.xMin - 0.3f && p.x < area.xMax + 0.3f && p.z > area.yMin - 0.3f && p.z < area.yMax + 0.3f) { busy = true; break; }
                 }
@@ -397,13 +406,53 @@ namespace RepairTown
                     float dx = other.root.position.x - position.x;
                     if (dx > -12f && dx < 4f) { blocker = other; return true; }
                 }
-            // Side-street cars wait at a stop line before the zebra until the junction is clear
-            // and no main-street car is about to pass; once over the line they go.
-            bool sideEntry = self.heading.z < -0.7f;
+            // Side-street cars wait at their stop line (before the zebra on either side) until the crossroads is
+            // clear and no main-street car is about to pass; once over the line they go.
+            int sideDirection = self.heading.z < -0.7f ? -1 : self.heading.z > 0.7f ? 1 : 0;
+            bool sideEntry = sideDirection != 0;
             foreach (Rect junction in junctions)
             {
-                if (BodyInside(self, junction) || !PathEnters(junction, self, sideEntry)) continue;
-                if (sideEntry && position.z <= junction.yMax + 3.6f) continue;
+                if (BodyInside(self, junction) || !PathEnters(junction, self, sideDirection)) continue;
+                bool overLine = self.current > 0.5f && ((sideDirection < 0 && position.z <= junction.yMax + 3.6f) || (sideDirection > 0 && position.z >= junction.yMin - 5.15f));
+                if (overLine)
+                {
+                    // Over its stop line it goes on, unless something inside the crossroads is right on its way.
+                    float reachOver = Reach(self);
+                    foreach (Vehicle other in vehicles)
+                    {
+                        if (other == self || other.parked || !BodyInside(other, junction)) continue;
+                        for (float d = 1f; d <= 4f; d += 1f)
+                        {
+                            Vector3 ahead = PathPoint(self, d + reachOver), body = BodyPoint(other, ahead);
+                            if ((ahead.x - body.x) * (ahead.x - body.x) + (ahead.z - body.z) * (ahead.z - body.z) < 1.5f * 1.5f) { blocker = other; return true; }
+                        }
+                    }
+                    continue;
+                }
+                // Do not block the crossroads: wait here while the zebra just beyond it has someone on or at it,
+                // or while a stopped vehicle sits just past its exit.
+                for (int c = 0; c < crosswalks.Count; c++)
+                    if ((crosswalkBusy[c] || crosswalkWanted[c]) && !BodyInside(self, crosswalks[c]) && PathEnters(self, crosswalks[c], ExitProbes)) return true;
+                float reachExit = Reach(self);
+                foreach (Vehicle other in vehicles)
+                {
+                    if (other == self || other.parked || other.current > 0.5f || BodyInside(other, junction)) continue;
+                    foreach (float d in BoxProbes)
+                    {
+                        Vector3 ahead = PathPoint(self, d + reachExit);
+                        if (Contains(junction, ahead)) continue;
+                        Vector3 body = BodyPoint(other, ahead);
+                        if ((ahead.x - body.x) * (ahead.x - body.x) + (ahead.z - body.z) * (ahead.z - body.z) < 1.1f * 1.1f) { blocker = other; return true; }
+                    }
+                }
+                // Main-street cars give way to a side-street car already over its line and about to enter.
+                if (!sideEntry)
+                    foreach (Vehicle other in vehicles)
+                    {
+                        if (other == self || other.parked || Mathf.Abs(other.heading.z) < 0.7f || other.current < 0.5f || BodyInside(other, junction)) continue;
+                        float reachOther = Reach(other);
+                        if (Contains(junction, PathPoint(other, 1.5f + reachOther)) || Contains(junction, PathPoint(other, 3f + reachOther))) { blocker = other; return true; }
+                    }
                 foreach (Vehicle other in vehicles)
                 {
                     if (other == self || other.parked) continue;
@@ -434,11 +483,15 @@ namespace RepairTown
             return false;
         }
 
-        private static bool PathEnters(Rect junction, Vehicle vehicle, bool sideEntry)
+        // Side-street cars look further ahead: southbound ones stop before the north zebra, northbound ones
+        // before the far-pavement zebra and the parking strip.
+        private static bool PathEnters(Rect junction, Vehicle vehicle, int sideDirection)
         {
             float reach = Reach(vehicle);
-            if (Contains(junction, PathPoint(vehicle, 2.5f + reach))) return true;
-            return sideEntry && (Contains(junction, PathPoint(vehicle, 3.5f + reach)) || Contains(junction, PathPoint(vehicle, 4.5f + reach)) || Contains(junction, PathPoint(vehicle, 5.5f + reach)));
+            float furthest = sideDirection < 0 ? 5.5f : sideDirection > 0 ? 7.5f : 2.5f;
+            for (float d = 2.5f; d <= furthest + 0.01f; d += 1f)
+                if (Contains(junction, PathPoint(vehicle, d + reach))) return true;
+            return false;
         }
 
         // Whether other's body lies on self's path just ahead.

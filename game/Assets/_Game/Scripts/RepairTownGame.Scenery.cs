@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace RepairTown
 {
@@ -21,9 +22,10 @@ namespace RepairTown
                 float jx = ((seed >> 8) & 255) / 255f - 0.5f, jz = ((seed >> 16) & 255) / 255f - 0.5f;
                 Vector3 p = new Vector3(x + jx * 5f, 0f, z + jz * 5f);
                 if (p.x > town.xMin && p.x < town.xMax && p.z > town.yMin && p.z < town.yMax) continue;
+                if (OnSideStreet(p.x, 8f)) continue; // the side streets run off the map
                 if (p.x > -27f && p.x < 37f && p.z > -46f && p.z < -24f) continue; // the district south of the street
                 if (Mathf.Abs(p.z + 8f) < 7f || Mathf.Abs(p.z - ParkWalkZ) < 3f) continue; // keep the main street and park path open
-                bool city = cityTier > 0 && (p.z > 52f || p.z < -40f) && ((seed >> 4) & 3) == 0;
+                bool city = cityTier > 0 && p.z > 52f && ((seed >> 4) & 3) == 0;
                 if (city) { FarBlock(p, seed, root); continue; }
                 if (((seed >> 12) & 3) == 0) continue;
                 float height = 3.2f + ((seed >> 20) & 7) * 0.35f;
@@ -34,7 +36,7 @@ namespace RepairTown
 
         private static void Pine(Vector3 p, float height, Color green, Color trunk, Transform parent)
         {
-            SoftCube("Pine trunk", p + new Vector3(0f, height * 0.15f, 0f), new Vector3(0.35f, height * 0.3f, 0.35f), trunk, parent);
+            SoftCube("Pine trunk", p + new Vector3(0f, height * 0.15f, 0f), new Vector3(0.35f, height * 0.3f, 0.35f), trunk, parent).GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
             for (int layer = 0; layer < 2; layer++)
             {
                 float size = height * (layer == 0 ? 0.62f : 0.44f);
@@ -44,6 +46,7 @@ namespace RepairTown
                 cone.transform.localScale = new Vector3(size, height * 0.28f, size);
                 cone.GetComponent<MeshFilter>().sharedMesh = StylizedGeometry.Cone();
                 cone.GetComponent<MeshRenderer>().sharedMaterial = MaterialFor(layer == 0 ? green : Color.Lerp(green, Color.white, 0.12f));
+                cone.GetComponent<MeshRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             }
         }
 

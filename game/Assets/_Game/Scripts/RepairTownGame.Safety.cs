@@ -79,7 +79,7 @@ namespace RepairTown
             }
         }
 
-        private Action<float> tickCity, tickWalkers, tickTraffic, tickSky, tickWeather, tickVisitors, tickSeasons, tickEffects, tickModals;
+        private Action<float> tickCity, tickWalkers, tickTraffic, tickSky, tickWeather, tickVisitors, tickSeasons, tickEffects, tickModals, tickAmbience;
 
         // Cached delegates, so the per-frame calls allocate nothing.
         private void CacheTicks()
@@ -93,6 +93,7 @@ namespace RepairTown
             tickSeasons = TickSeasons;
             tickEffects = TickEffects;
             tickModals = TickModals;
+            tickAmbience = TickAmbience;
         }
     }
 }

@@ -344,7 +344,7 @@ namespace RepairTown
             Color wheat = new Color(0.92f, 0.80f, 0.42f), crop = new Color(0.45f, 0.66f, 0.33f), soil = new Color(0.60f, 0.45f, 0.32f);
             for (int f = 0; f < 5; f++)
             {
-                Vector3 field = new Vector3(-28f + f * 15f, 0f, 38.5f);
+                Vector3 field = new Vector3(f == 0 ? -37f : f == 4 ? 46f : -28f + f * 15f, 0f, 38.5f);
                 Color fieldColor = f % 2 == 0 ? wheat : crop;
                 SoftCube("Farm field", field + new Vector3(0f, 0.05f, 0f), new Vector3(13f, 0.06f, 9f), fieldColor, staticRoot);
                 for (int row = 0; row < 6; row++)
@@ -363,7 +363,7 @@ namespace RepairTown
             House(new Vector3(42f, 0f, 3f), new Vector3(6f, 3.4f, 5f), new Color(0.96f, 0.84f, 0.80f), new Color(0.35f, 0.40f, 0.48f), staticRoot);
             House(new Vector3(42f, 0f, 15f), new Vector3(5f, 3f, 4.5f), Cream, new Color(0.30f, 0.50f, 0.38f), staticRoot);
             for (int f = 0; f < 4; f++)
-                SoftCube("Farm field", new Vector3(-22f + f * 14f, 0.05f, -20f), new Vector3(12f, 0.06f, 6f), f % 2 == 0 ? crop : wheat, staticRoot);
+                SoftCube("Farm field", new Vector3(f == 0 ? -36f : -22f + f * 14f, 0.05f, -20f), new Vector3(12f, 0.06f, 6f), f % 2 == 0 ? crop : wheat, staticRoot);
             PlaceSizedModel("KenneyCars/tractor", "Farm tractor", new Vector3(5f, 0f, 30f), new Vector3(1.6f, 1.8f, 2.4f), 70f, liveRoot, true, 0.05f);
         }
 
@@ -389,13 +389,13 @@ namespace RepairTown
             Color[] walls = { new Color(0.95f, 0.86f, 0.72f), new Color(0.82f, 0.88f, 0.92f), new Color(0.92f, 0.78f, 0.74f), new Color(0.86f, 0.90f, 0.80f) };
             float[] heights = { 9f, 13f, 11f, 16f, 10f, 14f };
             for (int i = 0; i < heights.Length; i++)
-                CityBlock(new Vector3(-24f + i * 11f, 0f, 34f), new Vector3(9f, heights[i], 7f), walls[i % walls.Length], 3f, staticRoot);
+                CityBlock(new Vector3(i == 0 ? -35f : i == 5 ? 44f : -24f + i * 11f, 0f, 34f), new Vector3(9f, heights[i], 7f), walls[i % walls.Length], 3f, staticRoot);
             // The TV screen hangs on the tallest apartment block.
             AdBoard(new Vector3(9f, 10.5f, 30.3f), new Vector2(6.5f, 3.6f), staticRoot, liveRoot, CampaignKind.Television, CampaignKind.CityScreens);
             BuildHospital(new Vector3(-34f, 0f, 8f), staticRoot, liveRoot);
             BuildNewspaperOffice(new Vector3(44f, 0f, 7f), staticRoot, liveRoot);
             for (int i = 0; i < 5; i++)
-                House(new Vector3(-24f + i * 13f, 0f, -21f), new Vector3(7f, 4f, 5f), walls[i % walls.Length], new Color(0.62f, 0.30f, 0.25f), staticRoot);
+                House(new Vector3(i == 0 ? -37f : -24f + i * 13f, 0f, -21f), new Vector3(7f, 4f, 5f), walls[i % walls.Length], new Color(0.62f, 0.30f, 0.25f), staticRoot);
             BillboardOnPosts(new Vector3(20f, 10.2f, 31f), new Vector2(6f, 2.6f), 0.6f, staticRoot, liveRoot, CampaignKind.RoadBillboards, CampaignKind.CityScreens);
         }
 
@@ -426,15 +426,15 @@ namespace RepairTown
             float[] heights = { 32f, 48f, 26f, 56f, 38f, 30f, 44f };
             for (int i = 0; i < heights.Length; i++)
             {
-                Vector3 b = new Vector3(-27f + i * 10f, 0f, 35f + (i % 2) * 4f);
+                Vector3 b = new Vector3(i == 0 ? -37f : i == 6 ? -47f : -27f + i * 10f, 0f, 35f + (i % 2) * 4f);
                 CityBlock(b, new Vector3(8f, heights[i], 8f), glass[i % glass.Length], 3.2f, staticRoot);
                 // Every other tower carries an LED screen low enough to show in the frame.
                 if (i % 2 == 1) AdBoard(b + new Vector3(0f, 9f, -4.25f), new Vector2(6.4f, 3.6f), staticRoot, liveRoot, CampaignKind.CityScreens, CampaignKind.Television);
             }
             BuildHospital(new Vector3(-34f, 0f, 8f), staticRoot, liveRoot);
-            BuildNewspaperOffice(new Vector3(40f, 0f, 30f), staticRoot, liveRoot);
+            BuildNewspaperOffice(new Vector3(44f, 0f, 7f), staticRoot, liveRoot);
             for (int i = 0; i < 4; i++)
-                CityBlock(new Vector3(-22f + i * 15f, 0f, -21f), new Vector3(10f, 5f, 6f), glass[i % glass.Length], 2.5f, staticRoot);
+                CityBlock(new Vector3(i == 0 ? -37f : -22f + i * 15f, 0f, -21f), new Vector3(10f, 5f, 6f), glass[i % glass.Length], 2.5f, staticRoot);
             BuildAirport(new Vector3(58f, 0f, 24f), staticRoot, liveRoot);
             BillboardOnPosts(new Vector3(-12f, 0f, 29.5f), new Vector2(7f, 3f), 5f, staticRoot, liveRoot, CampaignKind.CityScreens, CampaignKind.RoadBillboards);
             BillboardOnPosts(new Vector3(20f, 0f, 29.5f), new Vector2(7f, 3f), 5f, staticRoot, liveRoot, CampaignKind.CityScreens, CampaignKind.Television);
