@@ -187,7 +187,7 @@ namespace RepairTown
         private void CourierDelivered(Walker courier)
         {
             if (courier.box != null) courier.box.SetActive(false);
-            partsBoostUntil = Time.time + 60f;
+            partsBoostUntil = Mathf.Max(partsBoostUntil, Time.time + 60f); // never cut a longer chest boost
             Debug.Log("[Ziyaretçi] Kargo teslim edildi; 60 saniye hız bonusu");
             Notice(T("partsArrived"));
             if (rewardPopups != null) rewardPopups.Show(courier.position + new Vector3(0f, 2f, 0f), "+20%");

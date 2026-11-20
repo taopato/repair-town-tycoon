@@ -56,6 +56,7 @@ namespace RepairTown
         public string companyName = "";
         public int logoColor;
         public int logoIcon;
+        public int logoShape;
         public List<string> workerNames = new List<string>();
         public long miniGameDayUtcTicks;
         public int miniGameFreeUsed;
@@ -64,10 +65,21 @@ namespace RepairTown
         public long[] campaignUntilUtcTicks = new long[CampaignRules.KindCount];
         public long lowGraphicsUntilUtcTicks;
         public bool hintManageShown;
+        public bool guideDone;
+        public bool hapticsOff; // false = haptics on, also for saves written before this field
         public int dayCycleMode;
         // 0 not asked, 1 asked once (later), 2 rated, 3 never again.
         public int ratePrompt;
         public long ratePromptAfterUtcTicks;
+        // Shop: next free chest, and daily ad counters (reset at 00:00 UTC).
+        public long freeChestReadyUtcTicks;
+        public long shopDayUtcTicks;
+        public int freeChestAdsToday;
+        public int skipAdsToday;
+        public long speedBoostUntilUtcTicks; // chest "faster repairs", kept across restarts
+        public string friendToken = "";
+        public string friendCode = "";
+        public string friendPlayerId = "";
     }
 
     public static class SaveSystem

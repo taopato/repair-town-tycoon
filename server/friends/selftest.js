@@ -1,0 +1,101 @@
+'use strict';
+// Sunucuyu geçici veri dosyasıyla rastgele portta açar, temel akışı dener; hata varsa çıkış kodu 1.
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const http = require('http');
+const assert = require('assert');
+
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-friends-'));
+process.env.DATA_FILE = path.join(dir, 'friends.json');
+process.env.BASE_PATH = '/repairtown/api';
+process.env.RATE_LIMIT = '1000';
+const { createServer, load, flush } = require('./server');
+
+let port = 0;
+function call(method, route, body, headers) {
+  return new Promise((resolve, reject) => {
+    const data = body === undefined ? null : typeof body === 'string' ? body : JSON.stringify(body);
+    const req = http.request({ host: '127.0.0.1', port, method, path: '/repairtown/api' + route,
+      headers: Object.assign({ 'Content-Type': 'application/json' }, data ? { 'Content-Length': Buffer.byteLength(data) } : {}, headers || {}) }, (res) => {
+      let text = '';
+      res.on('data', (c) => { text += c; });
+      res.on('end', () => { try { resolve({ status: res.statusCode, body: JSON.parse(text) }); } catch (e) { reject(e); } });
+    });
+    req.on('error', reject);
+    if (data) req.write(data);
+    req.end();
+  });
+}
+
+async function main() {
+  load();
+  const server = createServer();
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  port = server.address().port;
+  try {
+    assert.strictEqual((await call('GET', '/v1/health')).status, 200);
+
+    const reg = async (device, name) => {
+      const r = await call('POST', '/v1/register', { deviceId: device, name, city: 'İzmir' });
+      assert.strictEqual(r.status, 200, 'register ' + JSON.stringify(r.body));
+      assert.match(r.body.code, /^[A-HJ-NP-Z2-9]{6}$/);
+      assert.match(r.body.token, /^[0-9a-f]{64}$/);
+      return r.body;
+    };
+    const players = [];
+    for (let i = 0; i < 4; i++) players.push(await reg('device-test-' + i, 'Oyuncu ' + i + '\u0007 uzun isim deneme'));
+    const [a, b, c, d] = players;
+    const again = await reg('device-test-0', 'x');
+    assert.strictEqual(again.playerId, a.playerId, 'aynı cihaz aynı oyuncu');
+    assert.strictEqual(again.token, a.token);
+    assert.ok(Array.from(again.name).length <= 16 && !again.name.includes('\u0007'), 'isim temizlenmeli');
+
+    assert.strictEqual((await call('POST', '/v1/profile', { token: a.token, name: '  Usta Ali  ', city: 'Ege' })).body.name, 'Usta Ali');
+    assert.strictEqual((await call('GET', '/v1/friends?token=' + 'f'.repeat(64))).status, 401);
+    assert.strictEqual((await call('POST', '/v1/friends/add', { token: a.token, code: a.code })).body.error, 'self');
+    assert.strictEqual((await call('POST', '/v1/friends/add', { token: a.token, code: 'ZZZZZZ' })).status, 404);
+    for (const other of [b, c, d]) assert.strictEqual((await call('POST', '/v1/friends/add', { token: a.token, code: other.code.toLowerCase() })).status, 200);
+    assert.strictEqual((await call('POST', '/v1/friends/add', { token: b.token, code: a.code })).body.error, 'already_friends');
+
+    const list = await call('GET', '/v1/friends?token=' + a.token);
+    assert.strictEqual(list.body.friends.length, 3);
+    assert.ok(list.body.friends.every((f) => f.canGiftToday));
+    const viaHeader = await call('GET', '/v1/friends', undefined, { Authorization: 'Bearer ' + b.token });
+    assert.strictEqual(viaHeader.body.friends[0].name, 'Usta Ali', 'karşılıklı arkadaşlık');
+
+    let s = await call('POST', '/v1/gifts/send', { token: a.token, playerId: b.playerId });
+    assert.deepStrictEqual([s.body.sentToday, s.body.bonusEarned], [1, false]);
+    assert.strictEqual((await call('POST', '/v1/gifts/send', { token: a.token, playerId: b.playerId })).body.error, 'already_sent');
+    s = await call('POST', '/v1/gifts/send', { token: a.token, playerId: c.playerId });
+    s = await call('POST', '/v1/gifts/send', { token: a.token, playerId: d.playerId });
+    assert.deepStrictEqual([s.body.sentToday, s.body.bonusEarned], [3, true]);
+    assert.strictEqual((await call('GET', '/v1/friends?token=' + a.token)).body.friends.some((f) => f.canGiftToday), false);
+    assert.strictEqual((await call('POST', '/v1/gifts/send', { token: c.token, playerId: b.playerId })).body.error, 'not_friend');
+    assert.strictEqual((await call('POST', '/v1/gifts/send', { token: b.token, playerId: a.playerId })).body.bonusEarned, false);
+
+    const pending = await call('GET', '/v1/gifts?token=' + b.token);
+    assert.strictEqual(pending.body.gifts.length, 1);
+    assert.strictEqual(pending.body.gifts[0].fromName, 'Usta Ali');
+    assert.strictEqual((await call('POST', '/v1/gifts/claim', { token: b.token, max: 10 })).body.count, 1);
+    assert.strictEqual((await call('POST', '/v1/gifts/claim', { token: b.token })).body.count, 0);
+
+    assert.strictEqual((await call('POST', '/v1/friends/remove', { token: d.token, playerId: a.playerId })).status, 200);
+    assert.strictEqual((await call('GET', '/v1/friends?token=' + a.token)).body.friends.length, 2);
+    assert.strictEqual((await call('GET', '/v1/gifts?token=' + d.token)).body.gifts.length, 0, 'silinen arkadaşın hediyesi düşer');
+
+    assert.strictEqual((await call('POST', '/v1/profile', '{"token":"' + 'x'.repeat(5000) + '"}')).status, 413);
+    assert.strictEqual((await call('POST', '/v1/profile', '{bozuk')).status, 400);
+
+    flush();
+    const saved = JSON.parse(fs.readFileSync(process.env.DATA_FILE, 'utf8'));
+    assert.strictEqual(Object.keys(saved.players).length, 4, 'veri diske yazılmalı');
+    assert.ok(!JSON.stringify(saved).includes('device-test-0'), 'ham cihaz kimliği saklanmamalı');
+    console.log('selftest: TAMAM');
+  } finally {
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+main().then(() => process.exit(0), (error) => { console.error('selftest: HATA - ' + error.message); process.exit(1); });

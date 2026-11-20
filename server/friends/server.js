@@ -1,0 +1,328 @@
+'use strict';
+// Repair Town arkadaş + hediye sunucusu. Bağımlılık yok: yalnız http, crypto, fs.
+const http = require('http');
+const crypto = require('crypto');
+const fs = require('fs');
+const path = require('path');
+
+const PORT = parseInt(process.env.PORT || '8787', 10);
+const HOST = process.env.HOST || '127.0.0.1';
+const BASE_PATH = (process.env.BASE_PATH === undefined ? '/repairtown/api' : process.env.BASE_PATH).replace(/\/+$/, '');
+const DATA_FILE = process.env.DATA_FILE || path.join(__dirname, 'data', 'friends.json');
+const RATE_LIMIT = parseInt(process.env.RATE_LIMIT || '60', 10); // istek / dakika / IP
+const TRUST_PROXY = process.env.TRUST_PROXY !== '0';
+
+const MAX_BODY = 4096;
+const MAX_FRIENDS = 50;
+const MAX_NAME = 16;
+const BONUS_THRESHOLD = 3;
+const GIFT_KEEP_DAYS = 30;
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 0/O/1/I yok
+
+// ---- veri ----
+let db = { players: {}, byDevice: {}, byCode: {}, byToken: {}, gifts: {}, sends: {}, daily: {} };
+let dirty = false;
+let flushTimer = null;
+
+function load() {
+  try {
+    const text = fs.readFileSync(DATA_FILE, 'utf8');
+    const parsed = JSON.parse(text);
+    db = Object.assign(db, parsed);
+  } catch (error) {
+    if (error.code !== 'ENOENT') { console.error('[arkadas] veri dosyası okunamadı: ' + error.message); process.exit(1); }
+  }
+}
+
+function flush() {
+  if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
+  if (!dirty) return;
+  dirty = false;
+  const temp = DATA_FILE + '.tmp';
+  try {
+    fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
+    fs.writeFileSync(temp, JSON.stringify(db));
+    fs.renameSync(temp, DATA_FILE);
+  } catch (error) {
+    dirty = true;
+    console.error('[arkadas] veri yazılamadı: ' + error.message);
+  }
+}
+
+function markDirty() {
+  dirty = true;
+  if (!flushTimer) flushTimer = setTimeout(flush, 300);
+}
+
+// ---- yardımcılar ----
+const today = () => new Date().toISOString().slice(0, 10);
+const nowIso = () => new Date().toISOString();
+const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
+function cleanName(value) {
+  if (typeof value !== 'string') return '';
+  const stripped = value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim();
+  return Array.from(stripped).slice(0, MAX_NAME).join('').trim();
+}
+
+function newCode() {
+  for (;;) {
+    const bytes = crypto.randomBytes(6);
+    let code = '';
+    for (let i = 0; i < 6; i++) code += CODE_ALPHABET[bytes[i] % CODE_ALPHABET.length];
+    if (!db.byCode[code]) return code;
+  }
+}
+
+function normalizeCode(value) {
+  return typeof value === 'string' ? value.toUpperCase().replace(/[^A-Z0-9]/g, '') : '';
+}
+
+function authenticate(token) {
+  if (typeof token !== 'string' || !/^[0-9a-f]{64}$/.test(token)) return null;
+  const hash = sha256(token);
+  const id = db.byToken[hash];
+  const player = id && db.players[id];
+  if (!player) return null;
+  const a = Buffer.from(player.token, 'hex');
+  const b = Buffer.from(token, 'hex');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return null;
+  player.lastSeen = nowIso();
+  markDirty();
+  return player;
+}
+
+// Gün değişince eski gönderim/sayaç kayıtlarını ve bayat hediyeleri temizler.
+let lastPrunedDay = '';
+function prune() {
+  const day = today();
+  if (day === lastPrunedDay) return;
+  lastPrunedDay = day;
+  for (const key of Object.keys(db.sends)) if (db.sends[key] !== day) delete db.sends[key];
+  for (const key of Object.keys(db.daily)) if (db.daily[key].day !== day) delete db.daily[key];
+  const cutoff = Date.now() - GIFT_KEEP_DAYS * 86400000;
+  for (const id of Object.keys(db.gifts)) if (Date.parse(db.gifts[id].sentUtc) < cutoff) delete db.gifts[id];
+  markDirty();
+}
+
+function dailyOf(playerId) {
+  const day = today();
+  let entry = db.daily[playerId];
+  if (!entry || entry.day !== day) entry = db.daily[playerId] = { day, count: 0, bonus: false };
+  return entry;
+}
+
+function pendingFor(playerId) {
+  return Object.values(db.gifts).filter((g) => g.to === playerId).sort((a, b) => a.sentUtc.localeCompare(b.sentUtc));
+}
+
+function unfriend(a, b) {
+  a.friends = a.friends.filter((id) => id !== b.id);
+  b.friends = b.friends.filter((id) => id !== a.id);
+  delete db.sends[a.id + '|' + b.id];
+  delete db.sends[b.id + '|' + a.id];
+  for (const id of Object.keys(db.gifts)) {
+    const g = db.gifts[id];
+    if ((g.from === a.id && g.to === b.id) || (g.from === b.id && g.to === a.id)) delete db.gifts[id];
+  }
+}
+
+class ApiError extends Error {
+  constructor(status, code) { super(code); this.status = status; this.code = code; }
+}
+const fail = (status, code) => { throw new ApiError(status, code); };
+
+// ---- uç noktalar ----
+const routes = {
+  'GET /v1/health': () => ({ ok: true }),
+
+  'POST /v1/register': (body) => {
+    const deviceId = body.deviceId;
+    if (typeof deviceId !== 'string' || deviceId.length < 8 || deviceId.length > 128) fail(400, 'bad_device');
+    const deviceHash = sha256('rt-device:' + deviceId);
+    let player = db.players[db.byDevice[deviceHash]];
+    if (!player) {
+      const id = crypto.randomBytes(8).toString('hex');
+      const token = crypto.randomBytes(32).toString('hex');
+      player = { id, code: newCode(), token, name: cleanName(body.name), city: cleanName(body.city), created: nowIso(), lastSeen: nowIso(), friends: [] };
+      db.players[id] = player;
+      db.byDevice[deviceHash] = id;
+      db.byCode[player.code] = id;
+      db.byToken[sha256(token)] = id;
+    }
+    player.lastSeen = nowIso();
+    markDirty();
+    return { playerId: player.id, code: player.code, token: player.token, name: player.name, city: player.city };
+  },
+
+  'POST /v1/profile': (body, me) => {
+    me.name = cleanName(body.name);
+    me.city = cleanName(body.city);
+    markDirty();
+    return { ok: true, name: me.name, city: me.city };
+  },
+
+  'POST /v1/friends/add': (body, me) => {
+    const code = normalizeCode(body.code);
+    if (code.length !== 6) fail(400, 'bad_code');
+    const other = db.players[db.byCode[code]];
+    if (!other) fail(404, 'code_not_found');
+    if (other.id === me.id) fail(400, 'self');
+    if (me.friends.includes(other.id)) fail(409, 'already_friends');
+    if (me.friends.length >= MAX_FRIENDS) fail(409, 'friend_limit');
+    if (other.friends.length >= MAX_FRIENDS) fail(409, 'their_friend_limit');
+    me.friends.push(other.id);
+    if (!other.friends.includes(me.id)) other.friends.push(me.id);
+    markDirty();
+    return { ok: true, playerId: other.id, name: other.name, city: other.city };
+  },
+
+  'POST /v1/friends/remove': (body, me) => {
+    const other = db.players[body.playerId];
+    if (!other) fail(404, 'not_found');
+    unfriend(me, other);
+    markDirty();
+    return { ok: true };
+  },
+
+  'GET /v1/friends': (body, me) => {
+    const day = today();
+    const friends = me.friends.map((id) => db.players[id]).filter(Boolean).map((p) => ({
+      playerId: p.id, name: p.name, city: p.city, lastSeenUtc: p.lastSeen, canGiftToday: db.sends[me.id + '|' + p.id] !== day,
+    }));
+    friends.sort((a, b) => (b.lastSeenUtc || '').localeCompare(a.lastSeenUtc || ''));
+    const daily = dailyOf(me.id);
+    return { code: me.code, friends, sentToday: daily.count, bonusEarnedToday: daily.bonus, bonusThreshold: BONUS_THRESHOLD, pendingGifts: pendingFor(me.id).length };
+  },
+
+  'POST /v1/gifts/send': (body, me) => {
+    const other = db.players[body.playerId];
+    if (!other || !me.friends.includes(other.id)) fail(404, 'not_friend');
+    const day = today();
+    const key = me.id + '|' + other.id;
+    if (db.sends[key] === day) fail(409, 'already_sent');
+    db.sends[key] = day;
+    const giftId = crypto.randomBytes(8).toString('hex');
+    db.gifts[giftId] = { id: giftId, from: me.id, to: other.id, sentUtc: nowIso() };
+    const daily = dailyOf(me.id);
+    daily.count++;
+    let bonusEarned = false;
+    if (!daily.bonus && daily.count >= BONUS_THRESHOLD) { daily.bonus = true; bonusEarned = true; }
+    markDirty();
+    return { ok: true, sentToday: daily.count, bonusEarned, bonusThreshold: BONUS_THRESHOLD };
+  },
+
+  'GET /v1/gifts': (body, me) => ({
+    gifts: pendingFor(me.id).map((g) => ({ giftId: g.id, fromName: (db.players[g.from] || {}).name || '', sentUtc: g.sentUtc })),
+  }),
+
+  // max verilirse en eski max hediye alınır, kalanlar bekler.
+  'POST /v1/gifts/claim': (body, me) => {
+    let list = pendingFor(me.id);
+    const max = parseInt(body.max, 10);
+    if (max > 0) list = list.slice(0, max);
+    for (const g of list) delete db.gifts[g.id];
+    if (list.length) markDirty();
+    return { count: list.length, remaining: pendingFor(me.id).length };
+  },
+};
+
+// ---- hız sınırı ----
+const buckets = new Map();
+function rateLimited(ip) {
+  const minute = Math.floor(Date.now() / 60000);
+  let bucket = buckets.get(ip);
+  if (!bucket || bucket.minute !== minute) { bucket = { minute, count: 0 }; buckets.set(ip, bucket); }
+  bucket.count++;
+  return bucket.count > RATE_LIMIT;
+}
+setInterval(() => {
+  const minute = Math.floor(Date.now() / 60000);
+  for (const [ip, bucket] of buckets) if (bucket.minute !== minute) buckets.delete(ip);
+}, 60000).unref();
+
+function clientIp(req) {
+  if (TRUST_PROXY) {
+    const real = req.headers['x-real-ip'];
+    if (typeof real === 'string' && real) return real.trim();
+    const forwarded = req.headers['x-forwarded-for'];
+    if (typeof forwarded === 'string' && forwarded) return forwarded.split(',').pop().trim();
+  }
+  return req.socket.remoteAddress || '?';
+}
+
+function send(res, status, payload) {
+  const text = JSON.stringify(payload);
+  res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(text), 'Cache-Control': 'no-store' });
+  res.end(text);
+}
+
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    if (parseInt(req.headers['content-length'] || '0', 10) > MAX_BODY) { reject(new ApiError(413, 'too_large')); return; }
+    const chunks = [];
+    let size = 0;
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size > MAX_BODY) { req.removeAllListeners('data'); req.resume(); reject(new ApiError(413, 'too_large')); return; }
+      chunks.push(chunk);
+    });
+    req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    req.on('error', reject);
+  });
+}
+
+async function handle(req, res) {
+  if (rateLimited(clientIp(req))) return send(res, 429, { error: 'rate_limited' });
+  const url = new URL(req.url, 'http://local');
+  let route = url.pathname;
+  if (BASE_PATH && route.startsWith(BASE_PATH + '/')) route = route.slice(BASE_PATH.length);
+  route = route.replace(/\/+$/, '');
+  const handler = routes[req.method + ' ' + route];
+  if (!handler) return send(res, 404, { error: 'not_found' });
+
+  let body = {};
+  if (req.method === 'POST') {
+    const text = await readBody(req);
+    if (text) {
+      try { body = JSON.parse(text); } catch (_) { fail(400, 'bad_json'); }
+      if (!body || typeof body !== 'object' || Array.isArray(body)) fail(400, 'bad_json');
+    }
+  }
+  prune();
+  let me = null;
+  if (route !== '/v1/register' && route !== '/v1/health') {
+    const header = req.headers.authorization || '';
+    const token = body.token || url.searchParams.get('token') || (header.startsWith('Bearer ') ? header.slice(7).trim() : '');
+    me = authenticate(token);
+    if (!me) fail(401, 'bad_token');
+  }
+  send(res, 200, handler(body, me));
+}
+
+function createServer() {
+  return http.createServer((req, res) => {
+    handle(req, res).catch((error) => {
+      if (error instanceof ApiError) {
+        if (error.status === 413) res.setHeader('Connection', 'close');
+        if (!res.headersSent) send(res, error.status, { error: error.code });
+        return;
+      }
+      console.error('[arkadas] beklenmeyen hata: ' + (error && error.message)); // token içermez
+      if (!res.headersSent) send(res, 500, { error: 'server_error' });
+    });
+  });
+}
+
+if (require.main === module) {
+  load();
+  const server = createServer();
+  server.requestTimeout = 10000;
+  server.headersTimeout = 10000;
+  server.listen(PORT, HOST, () => console.log('[arkadas] ' + HOST + ':' + PORT + BASE_PATH + ' dinleniyor, veri: ' + DATA_FILE));
+  const stop = () => { flush(); server.close(() => process.exit(0)); setTimeout(() => process.exit(0), 2000).unref(); };
+  process.on('SIGTERM', stop);
+  process.on('SIGINT', stop);
+}
+
+module.exports = { createServer, load, flush };

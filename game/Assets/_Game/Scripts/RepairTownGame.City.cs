@@ -304,7 +304,20 @@ namespace RepairTown
                     stripe.GetComponent<MeshFilter>().sharedMesh = StylizedGeometry.CurvedAwningPanel();
                     stripe.GetComponent<MeshRenderer>().sharedMaterial = MaterialFor(panel % 2 == 0 ? awnings[i] : Cream);
                 }
-                SoftCube("Neighbour roof", c + new Vector3(0f, 3.9f, 1.6f), new Vector3(9.6f, 0.25f, 6.4f), Color.Lerp(wall, Navy, 0.3f), staticRoot);
+                // Flat roof seen from above: light deck, a parapet in the store colour, plant, skylight and two units.
+                SoftCube("Neighbour roof", c + new Vector3(0f, 3.9f, 1.6f), new Vector3(9.6f, 0.25f, 6.4f), new Color(0.88f, 0.86f, 0.81f), staticRoot);
+                Color parapet = Color.Lerp(awnings[i], Navy, 0.18f);
+                SoftCube("Neighbour roof parapet", c + new Vector3(0f, 4.17f, -1.5f), new Vector3(9.6f, 0.3f, 0.22f), parapet, staticRoot);
+                SoftCube("Neighbour roof parapet", c + new Vector3(0f, 4.17f, 4.7f), new Vector3(9.6f, 0.3f, 0.22f), parapet, staticRoot);
+                for (int side = 0; side < 2; side++)
+                    SoftCube("Neighbour roof parapet", c + new Vector3(side == 0 ? -4.69f : 4.69f, 4.17f, 1.6f), new Vector3(0.22f, 0.3f, 6.4f), parapet, staticRoot);
+                SoftCube("Neighbour roof unit", c + new Vector3(-2.7f, 4.3f, 2.9f), new Vector3(1.1f, 0.55f, 0.85f), new Color(0.78f, 0.80f, 0.82f), staticRoot);
+                Cylinder("Neighbour roof fan", c + new Vector3(-2.7f, 4.6f, 2.9f), new Vector3(0.62f, 0.03f, 0.62f), new Color(0.36f, 0.40f, 0.44f), staticRoot);
+                SoftCube("Neighbour roof unit", c + new Vector3(-1.2f, 4.25f, 3.3f), new Vector3(0.7f, 0.45f, 0.6f), new Color(0.78f, 0.80f, 0.82f), staticRoot);
+                SoftCube("Neighbour skylight frame", c + new Vector3(1.8f, 4.1f, 1.8f), new Vector3(2.1f, 0.16f, 1.5f), Color.Lerp(parapet, Color.white, 0.4f), staticRoot);
+                SoftCube("Neighbour skylight", c + new Vector3(1.8f, 4.16f, 1.8f), new Vector3(1.8f, 0.12f, 1.2f), new Color(0.55f, 0.78f, 0.88f), staticRoot);
+                for (int plant = 0; plant < 3; plant++)
+                    SoftCube("Neighbour roof planter", c + new Vector3(0.6f + plant * 1.25f, 4.2f, 4.2f), new Vector3(1.0f, 0.35f, 0.5f), new Color(0.42f, 0.64f, 0.38f), staticRoot);
                 SoftCube("Neighbour sign", c + new Vector3(0f, 3.35f, -1.3f), new Vector3(5.2f, 0.75f, 0.14f), Cream, staticRoot);
                 WorldText(staticRoot, c + new Vector3(0f, 3.35f, -1.4f), names[cityTier][i], Navy, 5.0f, 0.75f);
                 PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "Neighbour shelf", c + new Vector3(-2.6f, 0.95f, 3.6f), new Vector3(2.4f, 1.5f, 0.7f), 0f, liveRoot);
@@ -341,30 +354,40 @@ namespace RepairTown
 
         private void BuildCountryTown(Transform staticRoot, Transform liveRoot)
         {
-            Color wheat = new Color(0.92f, 0.80f, 0.42f), crop = new Color(0.45f, 0.66f, 0.33f), soil = new Color(0.60f, 0.45f, 0.32f);
-            for (int f = 0; f < 5; f++)
+            // A cheerful small town: pastel rows with shop-front windows, a clock-tower square in the middle.
+            Color[] pastel =
             {
-                Vector3 field = new Vector3(f == 0 ? -37f : f == 4 ? 46f : -28f + f * 15f, 0f, 38.5f);
-                Color fieldColor = f % 2 == 0 ? wheat : crop;
-                SoftCube("Farm field", field + new Vector3(0f, 0.05f, 0f), new Vector3(13f, 0.06f, 9f), fieldColor, staticRoot);
-                for (int row = 0; row < 6; row++)
-                    SoftCube("Farm field row", field + new Vector3(0f, 0.1f, -3.6f + row * 1.45f), new Vector3(12.4f, 0.05f, 0.35f), f % 2 == 0 ? Color.Lerp(wheat, soil, 0.35f) : Color.Lerp(crop, Navy, 0.2f), staticRoot);
+                new Color(0.98f, 0.80f, 0.70f), new Color(0.80f, 0.90f, 0.95f), new Color(0.99f, 0.91f, 0.66f), new Color(0.82f, 0.93f, 0.80f),
+                new Color(0.93f, 0.82f, 0.94f), new Color(0.97f, 0.88f, 0.80f)
+            };
+            float[] rowX = { -38f, -15f, -8.5f, 9f, 15.5f, 23.5f, 46f };
+            float[] rowHeight = { 8.4f, 6f, 8.4f, 8.4f, 6f, 8.4f, 6f };
+            float[] rowWidth = { 9f, 6f, 6.5f, 6.5f, 6f, 8f, 9f };
+            for (int i = 0; i < rowX.Length; i++)
+                CityBlock(new Vector3(rowX[i], 0f, 36.5f), new Vector3(rowWidth[i], rowHeight[i], 7f), pastel[i % pastel.Length], 2.8f, staticRoot);
+            BuildClockTower(new Vector3(0.3f, 0f, 35.5f), staticRoot);
+            // Little square in front of the tower: paving, benches and two trees.
+            SoftCube("Town square paving", new Vector3(0.3f, 0.06f, 31f), new Vector3(9f, 0.08f, 4.5f), new Color(0.86f, 0.80f, 0.70f), staticRoot);
+            for (int side = 0; side < 2; side++)
+            {
+                float x = side == 0 ? -3.2f : 3.8f;
+                PlaceSizedModel(ParkTrees[side + 1], "Town square tree", new Vector3(x, 0f, 31f), new Vector3(2.2f, 3.2f, 2.2f), side * 70f, liveRoot, true, 0.06f);
+                PlaceSizedModel("KenneyFurniture/bench", "Town square bench", new Vector3(x + (side == 0 ? 1.8f : -1.8f), 0.44f, 29.6f), new Vector3(1.35f, 0.83f, 0.62f), 0f, liveRoot);
             }
-            House(new Vector3(-9f, 0f, 31.5f), new Vector3(7f, 4f, 5f), new Color(0.78f, 0.24f, 0.22f), new Color(0.35f, 0.24f, 0.20f), staticRoot);
-            Cylinder("Farm silo", new Vector3(-3.5f, 3.5f, 32f), new Vector3(2.2f, 3.5f, 2.2f), new Color(0.80f, 0.82f, 0.84f), staticRoot);
-            Sphere("Farm silo dome", new Vector3(-3.5f, 7f, 32f), new Vector3(2.3f, 1.4f, 2.3f), new Color(0.55f, 0.60f, 0.66f), staticRoot);
-            House(new Vector3(12f, 0f, 31.5f), new Vector3(6f, 3.4f, 5f), Cream, new Color(0.62f, 0.30f, 0.25f), staticRoot);
-            BuildWindmill(new Vector3(24f, 0f, 32f), staticRoot, liveRoot);
-            for (int leg = 0; leg < 4; leg++)
-                Cylinder("Water tower leg", new Vector3(-20f + (leg % 2 == 0 ? -1f : 1f), 3f, 32f + (leg < 2 ? -1f : 1f)), new Vector3(0.18f, 3f, 0.18f), new Color(0.45f, 0.42f, 0.40f), staticRoot);
-            Cylinder("Water tower tank", new Vector3(-20f, 7.2f, 32f), new Vector3(3f, 1.3f, 3f), new Color(0.40f, 0.62f, 0.78f), staticRoot);
             House(new Vector3(-31f, 0f, 2f), new Vector3(6f, 3.4f, 5f), new Color(0.95f, 0.88f, 0.70f), new Color(0.40f, 0.45f, 0.55f), staticRoot);
             House(new Vector3(-31f, 0f, 14f), new Vector3(5f, 3f, 4.5f), new Color(0.82f, 0.90f, 0.86f), new Color(0.62f, 0.30f, 0.25f), staticRoot);
             House(new Vector3(42f, 0f, 3f), new Vector3(6f, 3.4f, 5f), new Color(0.96f, 0.84f, 0.80f), new Color(0.35f, 0.40f, 0.48f), staticRoot);
             House(new Vector3(42f, 0f, 15f), new Vector3(5f, 3f, 4.5f), Cream, new Color(0.30f, 0.50f, 0.38f), staticRoot);
-            for (int f = 0; f < 4; f++)
-                SoftCube("Farm field", new Vector3(f == 0 ? -36f : -22f + f * 14f, 0.05f, -20f), new Vector3(12f, 0.06f, 6f), f % 2 == 0 ? crop : wheat, staticRoot);
-            PlaceSizedModel("KenneyCars/tractor", "Farm tractor", new Vector3(5f, 0f, 30f), new Vector3(1.6f, 1.8f, 2.4f), 70f, liveRoot, true, 0.05f);
+            // South of the main street: houses with front gardens instead of fields.
+            float[] southX = { -36f, -10f, 2f, 14f, 26f };
+            for (int i = 0; i < southX.Length; i++)
+            {
+                Vector3 home = new Vector3(southX[i], 0f, -21f);
+                House(home, new Vector3(6f, 3.4f, 5f), pastel[(i + 2) % pastel.Length], i % 2 == 0 ? new Color(0.70f, 0.32f, 0.26f) : new Color(0.33f, 0.42f, 0.55f), staticRoot);
+                SoftCube("Front garden", home + new Vector3(0f, 0.05f, -3.6f), new Vector3(6f, 0.06f, 2.2f), new Color(0.50f, 0.72f, 0.40f), staticRoot);
+                PlaceSizedModel(Bushes[i % Bushes.Length], "Front garden bush", home + new Vector3(-2.2f, 0f, -3.6f), new Vector3(1.0f, 0.8f, 0.9f), i * 40f, liveRoot, true, 0.06f);
+                PlaceSizedModel(Flowers[i % Flowers.Length], "Front garden flower", home + new Vector3(2.0f, 0f, -3.8f), new Vector3(0.45f, 0.55f, 0.45f), 0f, liveRoot, true, 0.06f);
+            }
         }
 
         private void BuildWindmill(Vector3 basePosition, Transform staticRoot, Transform liveRoot)
@@ -383,6 +406,30 @@ namespace RepairTown
         }
 
         // ---------- tier 1: harbour town ----------
+
+        // Town landmark: a tall tower with clock faces towards the camera and a pointed roof.
+        private static void BuildClockTower(Vector3 at, Transform parent)
+        {
+            Color stone = new Color(0.94f, 0.87f, 0.74f), trim = new Color(0.66f, 0.33f, 0.26f), roof = new Color(0.36f, 0.45f, 0.58f);
+            SoftCube("Clock tower base", at + new Vector3(0f, 1.2f, 0f), new Vector3(4.2f, 2.4f, 4.2f), Color.Lerp(stone, trim, 0.25f), parent);
+            SoftCube("Clock tower", at + new Vector3(0f, 7.2f, 0f), new Vector3(3.4f, 9.6f, 3.4f), stone, parent);
+            SoftCube("Clock tower cornice", at + new Vector3(0f, 12.1f, 0f), new Vector3(4.0f, 0.4f, 4.0f), trim, parent);
+            SoftCube("Clock tower belfry", at + new Vector3(0f, 13.2f, 0f), new Vector3(3.0f, 1.8f, 3.0f), Color.Lerp(stone, Color.white, 0.3f), parent);
+            Cylinder("Clock tower spire", at + new Vector3(0f, 15.6f, 0f), new Vector3(3.6f, 1.5f, 3.6f), roof, parent);
+            Sphere("Clock tower finial", at + new Vector3(0f, 17.3f, 0f), new Vector3(0.35f, 0.35f, 0.35f), new Color(1f, 0.80f, 0.30f), parent);
+            // Faces on the two sides the camera sees (-z and -x).
+            for (int face = 0; face < 2; face++)
+            {
+                Quaternion turn = face == 0 ? Quaternion.Euler(90f, 0f, 0f) : Quaternion.Euler(0f, 0f, 90f);
+                Vector3 outward = face == 0 ? new Vector3(0f, 0f, -1.72f) : new Vector3(-1.72f, 0f, 0f);
+                Vector3 centre = at + new Vector3(0f, 10.2f, 0f) + outward;
+                Cylinder("Clock rim", centre, new Vector3(2.2f, 0.06f, 2.2f), trim, parent).transform.rotation = turn;
+                Cylinder("Clock face", centre + outward * 0.03f, new Vector3(1.9f, 0.06f, 1.9f), Cream, parent).transform.rotation = turn;
+                Vector3 front = outward.normalized * 0.12f;
+                SoftCube("Clock hand", centre + front + new Vector3(0f, 0.3f, 0f), face == 0 ? new Vector3(0.12f, 0.6f, 0.04f) : new Vector3(0.04f, 0.6f, 0.12f), Navy, parent);
+                SoftCube("Clock hand", centre + front + (face == 0 ? new Vector3(0.38f, 0f, 0f) : new Vector3(0f, 0f, 0.38f)), face == 0 ? new Vector3(0.76f, 0.08f, 0.04f) : new Vector3(0.04f, 0.08f, 0.76f), Navy, parent);
+            }
+        }
 
         private void BuildHarbourTown(Transform staticRoot, Transform liveRoot)
         {

@@ -212,7 +212,7 @@ namespace RepairTown
             renderCelebrationMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-celebration-test") >= 0;
             renderRenovationMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-test") >= 0;
             renderRenovationCompleteMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-complete-test") >= 0;
-            renderMode = renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
+            renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
             settingsTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--settings-test") >= 0;
@@ -310,15 +310,20 @@ namespace RepairTown
             if (renderComputerMode) { selectedShop = 2; cameraController.ZoomToShop(ShopCenter(2)); cameraController.Snap(); }
             if (renderEndgameMode) { selectedShop = 1; cameraController.ZoomToShop(ShopCenter(1)); cameraController.Snap(); }
             if (renderResaleMode) { selectedResaleStore = 0; cameraController.ZoomToShop(ResaleCenter(0)); cameraController.Snap(); }
+            if (renderMode) FocusForScreenshot();
             BuildInterface();
             BuildEffects();
             PolishModals();
             BuildZoomOutButton();
             BuildPhotoMode();
             BuildRatePanel();
+            BuildShopPanel();
+            BuildFriendsPanel();
             ReplaceRowIcon("settingsDay", SunIcon());
             ReplaceRowIcon("settingsPhoto", CameraIcon());
             AddMenuIcon();
+            Haptics.Enabled = !save.hapticsOff;
+            BuildGuide();
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
             RefreshAll();
             if (!smokeMode && !renderMode) StartCoroutine(ShowBrandSplash());
@@ -332,6 +337,7 @@ namespace RepairTown
             if (renderUpgradesMode) ToggleUpgrades();
             if (renderCityMode) ToggleCityPanel();
             if (renderRenovationMode || renderRenovationCompleteMode) OpenInvestmentPanel();
+            if (renderMode) OpenForScreenshot();
         }
 
         private void Start()
@@ -888,7 +894,8 @@ namespace RepairTown
 
         private IEnumerator RenderTest()
         {
-            yield return new WaitForSecondsRealtime(30f);
+            float settleSeconds = ShotName() == "07-sandik-acilis" ? 2.4f : ShotName() != null ? 15f : 30f;
+            yield return new WaitForSecondsRealtime(settleSeconds);
             if (takeoffPlane != null && Array.IndexOf(Environment.GetCommandLineArgs(), "--render-plane") >= 0)
             {
                 takeoffClock = 3f;
@@ -913,7 +920,7 @@ namespace RepairTown
                 pixels.Apply();
                 string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots"));
                 Directory.CreateDirectory(folder);
-                string path = Path.Combine(folder, renderSettingsMode ? "unity-settings-0.10.6.png" : renderUpgradesMode ? "unity-upgrades-0.10.9.png" : renderRenovationMode ? "unity-renovation-0.10.6.png" : renderPortraitMode ? "unity-portrait-0.11.0.png" : renderGoalsMode ? "unity-goals-0.10.4.png" : renderProfileMode ? "unity-profile-0.10.3.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
+                string path = ShotName() != null ? Path.Combine(folder, ShotName() + ".png") : Path.Combine(folder, renderSettingsMode ? "unity-settings-0.10.6.png" : renderUpgradesMode ? "unity-upgrades-0.10.9.png" : renderRenovationMode ? "unity-renovation-0.10.6.png" : renderPortraitMode ? "unity-portrait-0.11.0.png" : renderGoalsMode ? "unity-goals-0.10.4.png" : renderProfileMode ? "unity-profile-0.10.3.png" : renderEndgameMode ? "unity-endgame-0.9.5.png" : renderSafeAreaMode ? "unity-safe-area-0.9.5.png" : renderComputerMode ? "unity-computer-0.9.5.png" : "unity-offscreen-0.9.5.png");
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
                 Debug.Log("PASS Unity render test: " + path);
                 passed = true;
@@ -1037,6 +1044,8 @@ namespace RepairTown
             TickMonetizationUi();
             TickMiniGame(Time.unscaledDeltaTime);
             TickHints();
+            TickGuide();
+            TickShop();
             TickPerformance();
             SafeTick("Efektler", tickEffects, Time.unscaledDeltaTime);
             SafeTick("Pencereler", tickModals, Time.unscaledDeltaTime);
@@ -1777,6 +1786,7 @@ namespace RepairTown
             }
             BuildShopIdentity(shop);
             BuildShopInterior(shop);
+            BuildRoofSign(shop);
             BuildShopDecor(shop);
             RefreshSpeedVisuals(shop);
             RefreshHelperWorkers(shop);
@@ -1974,8 +1984,10 @@ namespace RepairTown
             station.itemAnchor = new GameObject("Repair item anchor").transform;
             station.itemAnchor.SetParent(stationRoot.transform, false);
             station.itemAnchor.position = p + new Vector3(0, 1.04f, 0);
+            station.anchorRest = station.itemAnchor.localPosition;
             station.progressTrack = new GameObject("Repair progress");
             station.progressTrack.transform.SetParent(stationRoot.transform, false);
+            Cube("Progress frame", p + new Vector3(0, 1.56f, 0.02f), new Vector3(1.6f, 0.24f, 0.1f), Cream, station.progressTrack.transform);
             Cube("Progress background", p + new Vector3(0, 1.56f, 0), new Vector3(1.45f, 0.13f, 0.13f), Navy, station.progressTrack.transform);
             station.progressFill = Cube("Progress fill", p + new Vector3(-0.65f, 1.56f, -0.02f), new Vector3(0.08f, 0.09f, 0.16f), Teal, station.progressTrack.transform).transform;
             station.progressTrack.SetActive(false);
@@ -2228,6 +2240,17 @@ namespace RepairTown
         {
             ShopRuntime shop = shops[selectedShop];
             if (!ShopPurchaseSucceeded(ShopController.HireWorker(save, shop.state, shop.index, MaxWorkers, DateTime.UtcNow))) return;
+            if (shop.state.workers <= shop.state.stations)
+                shop.stations[shop.state.workers - 1].workerBody.SetActive(true);
+            RefreshHelperWorkers(shop);
+            PlaySound(purchaseSound);
+            Save(); RefreshAll();
+        }
+
+        private void HireWorkerWithCoins()
+        {
+            ShopRuntime shop = shops[selectedShop];
+            if (!ShopPurchaseSucceeded(ShopController.HireWorkerWithCoins(save, shop.state, shop.stationCosts, shop.index, MaxWorkers, DateTime.UtcNow))) return;
             if (shop.state.workers <= shop.state.stations)
                 shop.stations[shop.state.workers - 1].workerBody.SetActive(true);
             RefreshHelperWorkers(shop);
@@ -2546,6 +2569,14 @@ namespace RepairTown
             Save(); RefreshAll();
         }
 
+        private void ToggleHaptics()
+        {
+            save.hapticsOff = !save.hapticsOff;
+            Haptics.Enabled = !save.hapticsOff;
+            Haptics.Purchase();
+            Save(); RefreshAll();
+        }
+
         private void ToggleSound()
         {
             save.soundEnabled = !save.soundEnabled;
@@ -2569,6 +2600,7 @@ namespace RepairTown
 
         private void PlaySound(AudioClip clip)
         {
+            if (clip != null && clip == purchaseSound && !smokeMode) Haptics.Purchase();
             if (!save.soundEnabled || smokeMode || clip == null || soundSource == null) return;
             soundSource.PlayOneShot(clip, 0.25f);
         }
@@ -2817,8 +2849,9 @@ namespace RepairTown
             MakeButton("mobileGoals", "", new Vector2(236, 12), new Vector2(204, 64), ToggleGoalsPanel, false, Navy);
             MakeButton("mobileWorkers", "", new Vector2(460, 12), new Vector2(204, 64), OpenWorkers, false, Navy);
             MakeButton("mobileRewards", "", new Vector2(684, 12), new Vector2(204, 64), ToggleRewards, false, Navy);
-            string[] navKeys = { "mobileMap", "mobileGoals", "mobileWorkers", "mobileRewards" };
-            Color[] navColors = { Coral, Teal, new Color(0.38f, 0.58f, 0.77f), new Color(0.77f, 0.59f, 0.27f) };
+            MakeButton("mobileShop", "", new Vector2(684, 12), new Vector2(204, 64), OpenShopPanel, false, Navy);
+            string[] navKeys = { "mobileMap", "mobileGoals", "mobileWorkers", "mobileRewards", "mobileShop" };
+            Color[] navColors = { Coral, Teal, new Color(0.38f, 0.58f, 0.77f), new Color(0.77f, 0.59f, 0.27f), new Color(0.62f, 0.42f, 0.82f) };
             for (int i = 0; i < navKeys.Length; i++)
             {
                 Transform parent = buttons[navKeys[i]].transform;
@@ -2849,7 +2882,7 @@ namespace RepairTown
                 symbolRect.anchoredPosition = Vector2.zero;
                 symbolRect.sizeDelta = new Vector2(29, 29);
                 Image symbolImage = symbol.GetComponent<Image>();
-                symbolImage.sprite = MobileIconFactory.Icon(i);
+                symbolImage.sprite = i < 4 ? MobileIconFactory.Icon(i) : GiftSprite();
                 symbolImage.color = Color.white;
                 symbolImage.raycastTarget = false;
             }
@@ -2981,13 +3014,16 @@ namespace RepairTown
             AddWorkerNameInput(card.transform);
             MakeButton("workerClose", "×", new Vector2(275, 285), new Vector2(65, 60), CloseWorkerPanel, false, Coral, false, card.transform);
             ModalLabel("workerHint", new Vector2(0, 128), new Vector2(550, 65), 24, Road, card.transform);
-            MakeButton("workerHire", "", new Vector2(0, 40), new Vector2(540, 82), HireWorker, false, new Color(0.74f, 0.55f, 0.24f), false, card.transform);
-            MakeButton("workerSkill", "", new Vector2(0, -60), new Vector2(540, 76), UpgradeWorker, false, Teal, false, card.transform);
-            MakeButton("workerCoinSkill", "", new Vector2(0, -158), new Vector2(540, 76), TrainWorkerWithCoins, false, Coral, false, card.transform);
-            StyleUpgradeRow("workerHire", 2, new Color(0.77f, 0.59f, 0.27f));
-            StyleUpgradeRow("workerSkill", 5, Teal);
+            // Gold first; diamonds are the quicker alternative underneath.
+            MakeButton("workerCoinSkill", "", new Vector2(0, 50), new Vector2(560, 80), TrainWorkerWithCoins, false, Coral, false, card.transform);
+            MakeButton("workerCoinHire", "", new Vector2(0, -38), new Vector2(560, 80), HireWorkerWithCoins, false, new Color(0.85f, 0.62f, 0.22f), false, card.transform);
+            MakeButton("workerSkill", "", new Vector2(0, -126), new Vector2(560, 80), UpgradeWorker, false, Teal, false, card.transform);
+            MakeButton("workerHire", "", new Vector2(0, -214), new Vector2(560, 80), HireWorker, false, new Color(0.30f, 0.62f, 0.85f), false, card.transform);
             StyleUpgradeRow("workerCoinSkill", 8, Coral);
-            ModalLabel("workerHireHint", new Vector2(0, -250), new Vector2(550, 58), 21, Road, card.transform);
+            StyleUpgradeRow("workerCoinHire", 2, new Color(0.85f, 0.62f, 0.22f));
+            StyleUpgradeRow("workerSkill", 5, Teal);
+            StyleUpgradeRow("workerHire", 2, new Color(0.30f, 0.62f, 0.85f));
+            ModalLabel("workerHireHint", new Vector2(0, -298), new Vector2(550, 58), 21, Road, card.transform);
             workerPanel.SetActive(false);
         }
 
@@ -2998,23 +3034,25 @@ namespace RepairTown
             card.transform.SetParent(rewardsPanel.transform, false);
             RectTransform rect = card.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(730f, 820f);
+            rect.sizeDelta = new Vector2(730f, 920f);
             Image rewardsBackground = card.GetComponent<Image>();
             rewardsBackground.sprite = RoundedUiSprite(); rewardsBackground.type = Image.Type.Sliced; rewardsBackground.color = Cream;
-            AddModalHeader(card.transform, new Vector2(0f, 350f), new Vector2(700f, 92f));
-            ModalLabel("rewardsTitle", new Vector2(0, 350), new Vector2(630, 65), 37, Color.white, card.transform);
-            ModalLabel("rewardsHint", new Vector2(0, 275), new Vector2(630, 70), 23, Road, card.transform);
-            MakeButton("miniGameLink", "", new Vector2(0, 185), new Vector2(570, 80), OpenMiniGame, false, Coral, false, card.transform);
+            AddModalHeader(card.transform, new Vector2(0f, 400f), new Vector2(700f, 92f));
+            ModalLabel("rewardsTitle", new Vector2(0, 400), new Vector2(630, 65), 37, Color.white, card.transform);
+            ModalLabel("rewardsHint", new Vector2(0, 325), new Vector2(630, 70), 23, Road, card.transform);
+            MakeButton("miniGameLink", "", new Vector2(0, 235), new Vector2(570, 80), OpenMiniGame, false, Coral, false, card.transform);
             StyleUpgradeRow("miniGameLink", 5, Coral);
-            MakeButton("dailyDiamond", "", new Vector2(0, 90), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
-            MakeButton("adDiamonds", "", new Vector2(0, -5), new Vector2(570, 80), WatchDiamondAd, false, Gold, false, card.transform);
-            MakeButton("dailyRewardsLink", "", new Vector2(0, -100), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
-            MakeButton("cityRewardsLink", "", new Vector2(0, -195), new Vector2(570, 80), ToggleCityPanel, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
+            MakeButton("dailyDiamond", "", new Vector2(0, 140), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
+            MakeButton("adDiamonds", "", new Vector2(0, 45), new Vector2(570, 80), WatchDiamondAd, false, Gold, false, card.transform);
+            MakeButton("dailyRewardsLink", "", new Vector2(0, -50), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
+            MakeButton("cityRewardsLink", "", new Vector2(0, -145), new Vector2(570, 80), ToggleCityPanel, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
+            MakeButton("friendsLink", "", new Vector2(0, -240), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); OpenFriendsPanel(); }, false, new Color(0.62f, 0.42f, 0.82f), false, card.transform);
+            StyleUpgradeRow("friendsLink", 2, new Color(0.62f, 0.42f, 0.82f));
             StyleUpgradeRow("dailyDiamond", 9, Teal);
             StyleUpgradeRow("adDiamonds", 9, Gold);
             StyleUpgradeRow("dailyRewardsLink", 1, new Color(0.38f, 0.58f, 0.77f));
             StyleUpgradeRow("cityRewardsLink", 0, new Color(0.50f, 0.48f, 0.72f));
-            MakeButton("rewardsClose", "", new Vector2(0, -310), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
+            MakeButton("rewardsClose", "", new Vector2(0, -350), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
             rewardsPanel.SetActive(false);
         }
 
@@ -3153,28 +3191,20 @@ namespace RepairTown
             SetUiRect(noticeToast.GetComponent<RectTransform>(), new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -128f), new Vector2(600f, 54f));
             noticeText.fontSize = 24;
             noticeText.resizeTextMaxSize = 24;
-            // Some Android system navigation bars overlay the Unity surface without
-            // appearing in Screen.safeArea. Keep every bottom action above that bar.
-            float bottomInset = Application.platform == RuntimePlatform.Android
-                ? Mathf.Max(Screen.safeArea.yMin / scaler.scaleFactor, 120f)
-                : Screen.safeArea.yMin / scaler.scaleFactor;
-            RectTransform navigationTray = safeRoot.Find("Mobile navigation tray").GetComponent<RectTransform>();
-            navigationTray.anchoredPosition = new Vector2(0f, bottomInset);
-            SetBottomStatus(statusPill.GetComponent<RectTransform>(), 12, -24, 88 + bottomInset, 100);
-            SetBottomStatus(labels["selected"].rectTransform, 27, -365, 145 + bottomInset, 32);
-            SetBottomStatus(labels["stats"].rectTransform, 27, -365, 110 + bottomInset, 31);
-            for (int i = 0; i < 4; i++)
+            // safeRoot already ends at the safe area (iPhone home bar). Only Android navigation bars that Unity
+            // does not report in Screen.safeArea need extra room; earlier both were added and left a gap.
+            float safeBottom = Screen.safeArea.yMin * 900f / Mathf.Max(1, Screen.width); // portrait canvas is 900 units wide
+            float bottomInset = Application.platform == RuntimePlatform.Android ? Mathf.Max(0f, 120f - safeBottom) : 0f;
+            LayoutBottomBar(statusPill, bottomInset, safeBottom);
+            // Solid top counters: the town no longer shows through them.
+            foreach (GameObject pill in new[] { coinPill, diamondPill, buttons["workerCounter"].gameObject })
             {
-                string key = new[] { "mobileMap", "mobileGoals", "mobileWorkers", "mobileRewards" }[i];
-                RectTransform nav = buttons[key].GetComponent<RectTransform>();
-                nav.anchorMin = new Vector2(i * 0.25f, 0f);
-                nav.anchorMax = new Vector2((i + 1) * 0.25f, 0f);
-                nav.pivot = Vector2.zero;
-                nav.anchoredPosition = new Vector2(8f, 12f + bottomInset);
-                nav.sizeDelta = new Vector2(-16f, 64f);
+                Image pillImage = pill.GetComponent<Image>();
+                Color pillColor = pillImage.color;
+                pillColor.a = 1f;
+                pillImage.color = pillColor;
             }
-            SetUiRect(buttons["mobileInvest"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-157, 100 + bottomInset), new Vector2(145, 58));
-            SetUiRect(buttons["mobileManage"].GetComponent<RectTransform>(), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-12, 100 + bottomInset), new Vector2(137, 58));
+            objectiveCard.GetComponent<Image>().color = new Color(0.99f, 0.97f, 0.90f, 0.98f);
             investmentPanel.transform.GetChild(0).GetComponent<RectTransform>().anchoredPosition = new Vector2(0f, 12f + bottomInset);
             RectTransform upgradesCard = upgradesPanel.transform.GetChild(0).GetComponent<RectTransform>();
             upgradesCard.sizeDelta = new Vector2(770, 820);
@@ -3346,8 +3376,10 @@ namespace RepairTown
             StyleUpgradeRow("settingsDay", 0, new Color(0.96f, 0.66f, 0.25f));
             StyleUpgradeRow("settingsProfile", 2, Teal);
             StyleUpgradeRow("settingsPhoto", 0, Coral);
-            MakeButton("settingsPrivacy", "", new Vector2(0, -355), new Vector2(580, 66), OpenPrivacy, false, Navy, false, card.transform);
+            MakeButton("settingsPrivacy", "", new Vector2(147, -355), new Vector2(280, 66), OpenPrivacy, false, Navy, false, card.transform);
             StyleUpgradeRow("settingsPrivacy", 2, Navy);
+            MakeButton("settingsHaptics", "", new Vector2(-147, -355), new Vector2(280, 66), ToggleHaptics, false, new Color(0.36f, 0.62f, 0.55f), false, card.transform);
+            StyleUpgradeRow("settingsHaptics", 10, new Color(0.36f, 0.62f, 0.55f));
             MakeButton("settingsClose", "", new Vector2(0, -420), new Vector2(580, 58), ToggleSettings, false, Coral, false, card.transform);
             settingsPanel.SetActive(false);
         }
@@ -3654,13 +3686,16 @@ namespace RepairTown
             RefreshDecorUi();
             RefreshSkyUi();
             RefreshNightShiftUi();
+            RefreshShopUi();
+            RefreshRoofSigns();
+            RefreshFriendsUi();
         }
         private void Notice(string message)
         {
             if (noticeText == null) return;
             noticeText.text = message;
             noticeUntil = Time.time + 2.2f;
-            if (noticeToast != null) noticeToast.SetActive(true);
+            if (noticeToast != null) { noticeToast.SetActive(true); noticeToast.transform.SetAsLastSibling(); }
         }
 
         private string T(string key)
@@ -3813,7 +3848,8 @@ namespace RepairTown
                 case "welcomeBack": return tr ? "TEKRAR HOŞ GELDİN" : "WELCOME BACK";
                 case "offlineCollect": return tr ? "Topla" : "Collect";
                 case "offlineDouble": return tr ? "2 katına çıkar (reklam izle)" : "Double it (watch an ad)";
-                case "privacyRow": return tr ? "Gizlilik ve reklam seçenekleri" : "Privacy and ad choices";
+                case "privacyRow": return tr ? "Gizlilik ve reklam" : "Privacy & ads";
+                case "hapticsSetting": return tr ? "Titreşim" : "Haptics";
                 case "lotOpen": return tr ? "Aç:" : "Open:";
                 case "companyTitle": return tr ? "ŞİRKETİN" : "YOUR COMPANY";
                 case "companyNameLabel": return tr ? "Şirket adı (dükkân tabelalarında görünür)" : "Company name (shown on shop signs)";
@@ -4166,6 +4202,7 @@ namespace RepairTown
             holder.transform.localScale = Vector3.one * scale;
             GameObject phone = CreateItem(pro ? ItemKind.PhonePro : ItemKind.Phone, holder.transform, out Renderer screen);
             screen.sharedMaterial = MaterialFor(new Color(0.24f, 0.62f, 0.86f));
+            SetBrokenSmoke(phone.transform, false); // display phones are for sale, not waiting for repair
             phone.transform.localPosition = Vector3.zero;
         }
 

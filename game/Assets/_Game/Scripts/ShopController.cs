@@ -32,6 +32,24 @@ namespace RepairTown
             return Result.Success;
         }
 
+        // Helpers can also be hired with gold: four times the dearest bench, more for each extra worker.
+        public static long HireCoinCost(int[] stationCosts, int workers)
+        {
+            return stationCosts[stationCosts.Length - 1] * 4L * Math.Max(1, workers);
+        }
+
+        public static Result HireWorkerWithCoins(GameSave save, ShopSave shop, int[] stationCosts, int shopIndex, int maxWorkers, DateTime now)
+        {
+            if (!shop.unlocked) return Result.Locked;
+            if (shop.workers >= maxWorkers) return Result.LimitReached;
+            Result payment = SpendCoins(save, HireCoinCost(stationCosts, shop.workers));
+            if (payment != Result.Success) return payment;
+            int previous = shop.workers;
+            shop.workers++;
+            if (shopIndex == 0) BuildingInvestment.AccelerateForHire(save.applianceRenovation, previous, shop.workers, now);
+            return Result.Success;
+        }
+
         public static long MasteryCost(int shopIndex, int level)
         {
             return 180L + shopIndex * 120L + level * 120L + 30L * level * level;

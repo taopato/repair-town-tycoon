@@ -11,6 +11,7 @@ namespace RepairTown
             public Transform workerArm;
             public Animator workerAnimator;
             public Transform itemAnchor;
+            public Vector3 anchorRest;
             public GameObject progressTrack;
             public Transform progressFill;
             public GameObject repairEffect;
@@ -36,6 +37,13 @@ namespace RepairTown
                 if (workerArm != null)
                     workerArm.localRotation = repairing ? Quaternion.Euler(Mathf.Sin(Time.time * 9f) * 30f, 0f, 0f) : Quaternion.identity;
                 SetAnimation(workerAnimator, repairing ? "Repair" : "Idle");
+                if (itemAnchor != null)
+                {
+                    // The item on the bench hops and turns a little while it is being fixed.
+                    float t = Time.time;
+                    itemAnchor.localPosition = repairing ? anchorRest + new Vector3(0f, 0.05f * Mathf.Abs(Mathf.Sin(t * 5f)), 0f) : anchorRest;
+                    itemAnchor.localRotation = repairing ? Quaternion.Euler(0f, Mathf.Sin(t * 1.6f) * 18f, Mathf.Sin(t * 9f) * 3f) : Quaternion.identity;
+                }
                 bool visibleEffect = repairing || Time.time < successUntil;
                 successVisible = !repairing && visibleEffect;
                 float goldProgress = 1f - (successUntil - Time.time) / 1.15f;

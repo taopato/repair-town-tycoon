@@ -40,7 +40,7 @@ namespace RepairTown
                        Visible(cityPanel) || Visible(investmentPanel) || Visible(storePanel) ||
                        Visible(offlinePanel) || Visible(companyPanel) || Visible(miniGamePanel) ||
                        Visible(campaignPanel) || Visible(moveCityPanel) || Visible(cityCelebrationPanel) ||
-                       Visible(ratePanel);
+                       Visible(ratePanel) || Visible(shopPanel) || Visible(chestPanel) || Visible(friendsPanel);
             }
         }
 
@@ -84,23 +84,48 @@ namespace RepairTown
             return rect;
         }
 
-        // Gold disc with a lighter rim and a shine, drawn once.
+        // Gold coin: bright rim with a darker lower edge, an inner ring, an embossed star and a small curved shine.
         private static Sprite CoinSprite()
         {
             if (coinSprite != null) return coinSprite;
-            const int size = 48;
+            const int size = 96;
+            const float r = 46f, cx = 48f, cy = 48f;
+            Vector2[] star = new Vector2[10];
+            for (int i = 0; i < star.Length; i++)
+            {
+                float angle = Mathf.PI / 2f + i * Mathf.PI / 5f;
+                float radius = i % 2 == 0 ? r * 0.40f : r * 0.17f;
+                star[i] = new Vector2(cx + Mathf.Cos(angle) * radius, cy - 1f + Mathf.Sin(angle) * radius);
+            }
+            Color rim = new Color(1f, 0.86f, 0.40f), rimShade = new Color(0.86f, 0.55f, 0.10f), face = new Color(0.98f, 0.71f, 0.17f);
+            Color ring = new Color(0.82f, 0.52f, 0.09f), emblem = new Color(1f, 0.90f, 0.52f), emblemShadow = new Color(0.78f, 0.47f, 0.08f);
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             Color32[] pixels = new Color32[size * size];
-            Vector2 centre = new Vector2(size * 0.5f - 0.5f, size * 0.5f - 0.5f);
             for (int y = 0; y < size; y++)
             for (int x = 0; x < size; x++)
             {
-                float d = Vector2.Distance(new Vector2(x, y), centre);
-                float alpha = Mathf.Clamp01(size * 0.5f - d);
-                Color c = d > size * 0.36f ? new Color(1f, 0.86f, 0.38f) : new Color(0.98f, 0.70f, 0.16f);
-                if (d < size * 0.36f && x - y > 6 && x - y < 14) c = Color.Lerp(c, Color.white, 0.55f);
-                c.a = alpha;
-                pixels[y * size + x] = c;
+                Color sum = Color.clear;
+                for (int sy = 0; sy < 3; sy++)
+                for (int sx = 0; sx < 3; sx++)
+                {
+                    float px = x + (sx + 0.5f) / 3f, py = y + (sy + 0.5f) / 3f;
+                    float dx = px - cx, dy = py - cy, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d > r) continue;
+                    Color c;
+                    if (d > r * 0.82f) c = Color.Lerp(rimShade, rim, Mathf.Clamp01(0.5f + dy / r)); // lit from above
+                    else if (d > r * 0.72f) c = ring;
+                    else
+                    {
+                        c = Color.Lerp(face, rim, Mathf.Clamp01(dy / r * 0.6f));
+                        if (InPolygon(star, px - 1.5f, py + 1.5f)) c = emblemShadow;
+                        if (InPolygon(star, px, py)) c = emblem;
+                        float a = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+                        if (d > r * 0.52f && d < r * 0.64f && a > 105f && a < 160f) c = Color.Lerp(c, Color.white, 0.6f);
+                    }
+                    sum += c;
+                }
+                sum /= 9f;
+                pixels[y * size + x] = sum;
             }
             texture.SetPixels32(pixels);
             texture.Apply();
@@ -128,6 +153,7 @@ namespace RepairTown
 
         private void Celebrate()
         {
+            Haptics.Success();
             if (!EffectsEnabled) return;
             confettiStart = Time.unscaledTime;
             confettiLive = true;

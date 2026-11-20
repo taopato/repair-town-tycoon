@@ -129,6 +129,9 @@ namespace RepairTown
             buttons["settingsTurkish"].GetComponent<Image>().color = save.language == "tr" ? Teal : Road;
             buttons["settingsEnglish"].GetComponent<Image>().color = save.language == "en" ? Teal : Road;
             labels["settingsSound"].text = T("soundSetting") + ": " + (save.soundEnabled ? T("on") : T("off"));
+            labels["settingsHaptics"].text = T("hapticsSetting") + ": " + (!save.hapticsOff ? T("on") : T("off"));
+            // Only iPhones have the Taptic Engine plugin; elsewhere the row would do nothing.
+            if (buttons["settingsHaptics"].gameObject.activeSelf != (Haptics.Supported || Application.isEditor)) buttons["settingsHaptics"].gameObject.SetActive(Haptics.Supported || Application.isEditor);
             labels["settingsProfile"].text = T("profileOpen");
             labels["settingsPhoto"].text = T("photoMode");
             labels["settingsClose"].text = T("continue");
@@ -168,6 +171,9 @@ namespace RepairTown
             labels["workerHint"].text = T("workersShort") + " " + shop.state.workers + "/" + MaxWorkers + "  •  " + T("workerHint") + " " + skillLevel + "/5";
             labels["workerHire"].text = shop.state.workers >= MaxWorkers ? T("workerLimit") : T("hireWorker") + "  " + (shop.state.workers + 1) + " " + T("diamonds");
             buttons["workerHire"].interactable = shop.state.unlocked && shop.state.workers < MaxWorkers && save.diamonds >= shop.state.workers + 1;
+            long hireCoins = ShopController.HireCoinCost(shop.stationCosts, shop.state.workers);
+            labels["workerCoinHire"].text = shop.state.workers >= MaxWorkers ? T("workerLimit") : T("hireWorker") + "  " + hireCoins.ToString("N0") + " " + T("coins");
+            buttons["workerCoinHire"].interactable = shop.state.unlocked && shop.state.workers < MaxWorkers && save.coins >= hireCoins;
             labels["workerHireHint"].text = T("workerHireHint");
             labels["workerSkill"].text = skillLevel >= 5 ? T("max") : T("workerUpgrade") + "  " + (skillLevel + 1) + " " + (save.language == "en" && skillLevel == 0 ? "diamond" : T("diamonds"));
             buttons["workerSkill"].interactable = shop.state.unlocked && selectedWorker < Mathf.Min(shop.state.stations, shop.state.workers) && skillLevel < 5 && save.diamonds >= skillLevel + 1;
@@ -237,7 +243,7 @@ namespace RepairTown
             if (mobileStatusPill != null) mobileStatusPill.SetActive(visible);
             labels["selected"].gameObject.SetActive(visible);
             labels["stats"].gameObject.SetActive(visible);
-            foreach (string key in new[] { "mobileMap", "mobileGoals", "mobileWorkers", "mobileRewards", "mobileManage" }) buttons[key].gameObject.SetActive(visible);
+            foreach (string key in new[] { "mobileMap", "mobileGoals", "mobileShop", "mobileRewards", "mobileManage" }) buttons[key].gameObject.SetActive(visible);
             buttons["mobileInvest"].gameObject.SetActive(visible && selectedShop == 0 && selectedResaleStore < 0 && save.appliances.unlocked);
         }
 

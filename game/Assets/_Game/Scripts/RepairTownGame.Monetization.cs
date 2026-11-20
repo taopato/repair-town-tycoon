@@ -135,9 +135,8 @@ namespace RepairTown
         // Runs after ApplyPortraitLayout so the button sits just above the bottom status bar.
         private void LayoutBoostButtonForPortrait()
         {
-            float bottomInset = safeRoot.Find("Mobile navigation tray").GetComponent<RectTransform>().anchoredPosition.y;
-            buttons["adBoost"].GetComponent<RectTransform>().anchoredPosition = new Vector2(-12f, 200f + bottomInset);
-            buttons["moveCityHud"].GetComponent<RectTransform>().anchoredPosition = new Vector2(-12f, 276f + bottomInset);
+            buttons["adBoost"].GetComponent<RectTransform>().anchoredPosition = new Vector2(-12f, bottomCardTop + 14f);
+            buttons["moveCityHud"].GetComponent<RectTransform>().anchoredPosition = new Vector2(-12f, bottomCardTop + 90f);
         }
 
         // The diamond counter opens the shop; a small plus badge shows that it can be tapped.
@@ -222,7 +221,7 @@ namespace RepairTown
         {
             return (storePanel != null && storePanel.activeSelf) || (offlinePanel != null && offlinePanel.activeSelf)
                 || (companyPanel != null && companyPanel.activeSelf) || (miniGamePanel != null && miniGamePanel.activeSelf)
-                || (campaignPanel != null && campaignPanel.activeSelf) || (moveCityPanel != null && moveCityPanel.activeSelf);
+                || (campaignPanel != null && campaignPanel.activeSelf) || (moveCityPanel != null && moveCityPanel.activeSelf) || ShopPanelOpen() || FriendsPanelOpen();
         }
 
         private void RefreshMonetizationUi()

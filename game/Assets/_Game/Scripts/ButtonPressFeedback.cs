@@ -27,6 +27,7 @@ namespace RepairTown
             if (pressed || (selectable != null && !selectable.IsInteractable())) return;
             if (label == null && transform.childCount > 0) label = transform.GetChild(0) as RectTransform;
             pressed = true;
+            Haptics.Tap();
             if (label != null)
             {
                 restPosition = label.anchoredPosition;

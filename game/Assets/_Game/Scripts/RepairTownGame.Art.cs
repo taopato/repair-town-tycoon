@@ -69,7 +69,7 @@ namespace RepairTown
         };
 
         // Cylinders with these names are drawn as cones.
-        private static readonly HashSet<string> ConeParts = new HashSet<string> { "Safety cone" };
+        private static readonly HashSet<string> ConeParts = new HashSet<string> { "Safety cone", "Clock tower spire" };
 
         // These boxes are resized every frame, so they stay unit cubes.
         private static readonly HashSet<string> SharpBoxes = new HashSet<string> { "Progress fill", "Progress background" };

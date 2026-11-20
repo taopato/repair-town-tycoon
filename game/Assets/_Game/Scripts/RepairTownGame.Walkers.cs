@@ -48,7 +48,16 @@ namespace RepairTown
             // Path step on which this walker has started a crossing (-1: none); they finish it whatever the lights do.
             public int committed = -1;
             public int crossing = -1;
+            // Own distance right of the pavement centre, last walking direction and a short overtaking window.
+            public float lane;
+            public Vector3 heading;
+            public float passUntil;
+            public int id;
+            public float stillFor;
         }
+
+        private static readonly float[] WalkerLanes = { 0.22f, 0.36f, 0.50f };
+        private const float FollowGap = 0.75f;
 
         private static readonly WalkerKind[] WalkerMix =
         {
@@ -173,6 +182,8 @@ namespace RepairTown
                     kind = kind,
                     speed = (kind == WalkerKind.Skater ? 2.6f : kind == WalkerKind.Child ? 1.7f : kind == WalkerKind.Elder ? 0.8f : 1.3f) * Random.Range(0.9f, 1.1f)
                 };
+                walker.lane = WalkerLanes[i % WalkerLanes.Length];
+                walker.id = i;
                 walker.root = new GameObject("Passer-by " + kind).transform;
                 walker.root.SetParent(holder);
                 GameObject person = CreatePerson("Passer-by", Vector3.zero, BagColors[(i + 2) % BagColors.Length], walker.root, out _, out _, out _, out _);
@@ -265,9 +276,7 @@ namespace RepairTown
                     walker.path.Add(walkNodes[plazaNode]);
                     break;
                 case GoalKind.BusStop:
-                    int waiting = 0;
-                    foreach (Walker other in walkers) if (other != walker && (other.state == WalkerState.WaitingBus || other.after == AfterPath.WaitBus)) waiting++;
-                    walker.path.Add(new Vector3(BusStopX - 1.2f + (waiting % 4) * 0.8f, 0.08f, -4.3f));
+                    walker.path.Add(FreeBusPlace(walker));
                     walker.after = AfterPath.WaitBus;
                     break;
                 case GoalKind.Car:
@@ -443,22 +452,75 @@ namespace RepairTown
                 int crossing = CrossingAt(walker.position, target);
                 if (crossing >= 0) { walker.committed = walker.step; walker.crossing = crossing; }
             }
+            bool moved = false;
             if (!walker.waiting)
             {
-                float move = walker.speed * dt;
-                if (move >= distance) { walker.position = target; walker.step++; walker.committed = -1; }
-                else walker.position += direction * move;
+                float move = Mathf.Min(walker.speed * dt, FollowLimit(walker, direction, dt));
+                if (move > 0f)
+                {
+                    moved = true;
+                    if (move >= distance) { walker.position = target; walker.step++; walker.committed = -1; }
+                    else walker.position += direction * move;
+                }
             }
+            walker.heading = direction;
             // Keep right of the pavement centre so people walking the other way pass each other. The front
             // pavement is only one person wide between the customers' line and the benches, so it stays centred.
             bool frontPavement = Mathf.Abs(walker.position.z - NorthWalkZ) < 0.05f && Mathf.Abs(direction.z) < 0.1f;
             bool onGraph = walker.after == AfterPath.None || walker.step < walker.path.Count - 1;
-            Vector3 right = frontPavement || !onGraph ? Vector3.zero : new Vector3(direction.z, 0f, -direction.x) * 0.3f;
+            float offset = Time.time < walker.passUntil ? walker.lane - 0.55f : walker.lane;
+            Vector3 right = frontPavement || !onGraph ? Vector3.zero : new Vector3(direction.z, 0f, -direction.x) * offset;
             walker.side = Vector3.Lerp(walker.side, right, Mathf.Min(1f, dt * 4f));
             walker.root.position = walker.position + walker.side;
             if (direction.sqrMagnitude > 0.5f)
                 walker.root.rotation = Quaternion.Slerp(walker.root.rotation, Quaternion.LookRotation(direction), Mathf.Min(1f, dt * 8f));
-            SetAnimation(walker.animator, walker.waiting || walker.kind == WalkerKind.Skater ? "Idle" : "Walk");
+            // Short stops while following keep the walk cycle, so the clip does not restart every frame.
+            walker.stillFor = moved ? 0f : walker.stillFor + dt;
+            SetAnimation(walker.animator, walker.stillFor > 0.3f || walker.kind == WalkerKind.Skater ? "Idle" : "Walk");
+        }
+
+        // How far this walker may go this frame without walking into someone ahead going the same way:
+        // it stops behind people waiting at a crossing, slows to a slower walker's pace, and after a moment
+        // passes on the left where the pavement allows.
+        private float FollowLimit(Walker walker, Vector3 direction, float dt)
+        {
+            float limit = float.MaxValue;
+            foreach (Walker other in walkers)
+            {
+                if (other == walker || other.state != WalkerState.Walking || !other.root.gameObject.activeSelf) continue;
+                Vector3 gap = other.root.position - walker.root.position;
+                gap.y = 0f;
+                float ahead = Vector3.Dot(gap, direction);
+                if (ahead <= 0.05f || ahead > FollowGap) continue;
+                float across = Mathf.Abs(gap.x * direction.z - gap.z * direction.x);
+                if (across > 0.42f) continue;
+                if (Vector3.Dot(other.heading, direction) < 0.3f) continue; // coming the other way or crossing it: keep-right handles it
+                // Both see the other ahead (paths meeting at an angle): the lower id goes first, like the cars.
+                float back = Vector3.Dot(-gap, other.heading);
+                if (back > 0.05f && back <= FollowGap && walker.id < other.id) continue;
+                if (other.waiting || ahead < 0.45f) limit = 0f;
+                else limit = Mathf.Min(limit, other.speed * dt);
+                if (!other.waiting && walker.speed > other.speed * 1.2f && Time.time >= walker.passUntil) walker.passUntil = Time.time + 1.6f;
+            }
+            return limit;
+        }
+
+        // Six places at the bus stop in two rows; a new passenger takes the first one nobody stands on or walks to.
+        private Vector3 FreeBusPlace(Walker walker)
+        {
+            for (int place = 0; place < 6; place++)
+            {
+                Vector3 spot = new Vector3(BusStopX - 1.2f + (place % 3) * 0.9f, 0.08f, place < 3 ? -4.3f : -3.6f);
+                bool taken = false;
+                foreach (Walker other in walkers)
+                {
+                    if (other == walker || (other.state != WalkerState.WaitingBus && other.after != AfterPath.WaitBus)) continue;
+                    Vector3 end = other.state == WalkerState.WaitingBus || other.path.Count == 0 ? other.position : other.path[other.path.Count - 1];
+                    if ((end - spot).sqrMagnitude < 0.09f) { taken = true; break; }
+                }
+                if (!taken) return spot;
+            }
+            return new Vector3(BusStopX - 1.6f + Random.Range(0f, 3.2f), 0.08f, -3.3f);
         }
 
         private void PathDone(Walker walker)

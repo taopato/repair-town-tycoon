@@ -154,7 +154,7 @@ namespace RepairTown
         // Shown only while the camera is down in a shop.
         private void BuildZoomOutButton()
         {
-            zoomOutButton = MakeButton("zoomOut", "", new Vector2(14f, UsePortraitLayout ? 196f : 120f), new Vector2(170f, 66f), () => cameraController.ZoomOut(), false, new Color(0.20f, 0.32f, 0.45f));
+            zoomOutButton = MakeButton("zoomOut", "", new Vector2(14f, UsePortraitLayout ? bottomCardTop + 14f : 120f), new Vector2(170f, 66f), () => cameraController.ZoomOut(), false, new Color(0.20f, 0.32f, 0.45f));
             zoomOutButton.gameObject.SetActive(false);
         }
 
