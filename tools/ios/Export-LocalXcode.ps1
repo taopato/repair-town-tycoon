@@ -55,6 +55,18 @@ if ($unityProcess.ExitCode -ne 0) { throw "Unity iOS export failed (exit $($unit
 if (-not (Test-Path -LiteralPath (Join-Path $outputPath 'Info.plist') -PathType Leaf)) {
     throw "Unity reported success but Info.plist is missing. See $logPath"
 }
+[xml]$builtPlist = Get-Content -LiteralPath (Join-Path $outputPath 'Info.plist') -Raw
+$builtNodes = @($builtPlist.plist.dict.ChildNodes | Where-Object NodeType -eq Element)
+$hasEncryptionDeclaration = $false
+for ($i = 0; $i -lt $builtNodes.Count - 1; $i++) {
+    if ($builtNodes[$i].Name -eq 'key' -and $builtNodes[$i].InnerText -eq 'ITSAppUsesNonExemptEncryption') {
+        $hasEncryptionDeclaration = $builtNodes[$i + 1].Name -eq 'false'
+        break
+    }
+}
+if (-not $hasEncryptionDeclaration) {
+    throw "iOS export is missing the expected encryption declaration. See $outputPath\Info.plist"
+}
 
 & tar.exe -czf $archivePath -C $iosRoot RepairTown
 if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $archivePath -PathType Leaf)) {
