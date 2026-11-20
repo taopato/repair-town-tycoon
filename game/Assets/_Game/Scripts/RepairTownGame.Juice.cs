@@ -31,6 +31,20 @@ namespace RepairTown
         private static Sprite coinSprite;
 
         private bool EffectsEnabled { get { return effectsRoot != null && !smokeMode && !renderMode; } }
+        private bool ModalCoversEffects
+        {
+            get
+            {
+                return Visible(settingsPanel) || Visible(profilePanel) || Visible(goalsPanel) ||
+                       Visible(upgradesPanel) || Visible(workerPanel) || Visible(rewardsPanel) ||
+                       Visible(cityPanel) || Visible(investmentPanel) || Visible(storePanel) ||
+                       Visible(offlinePanel) || Visible(companyPanel) || Visible(miniGamePanel) ||
+                       Visible(campaignPanel) || Visible(moveCityPanel) || Visible(cityCelebrationPanel) ||
+                       Visible(ratePanel);
+            }
+        }
+
+        private static bool Visible(GameObject panel) { return panel != null && panel.activeInHierarchy; }
 
         // Its own overlay canvas without a raycaster: effects never block taps and never rebuild the main UI.
         private void BuildEffects()
@@ -97,7 +111,7 @@ namespace RepairTown
         // Three coins leave the bench and land in the coin counter; at most every 0.25 s so busy shops stay calm.
         private void FlyCoins(Vector3 worldPosition)
         {
-            if (!EffectsEnabled || coinText == null || gameCamera == null || Time.unscaledTime < nextCoinFlight) return;
+            if (!EffectsEnabled || ModalCoversEffects || coinText == null || gameCamera == null || Time.unscaledTime < nextCoinFlight) return;
             Vector3 screen = gameCamera.WorldToScreenPoint(worldPosition);
             if (screen.z < 0f || screen.x < 0f || screen.y < 0f || screen.x > Screen.width || screen.y > Screen.height) return;
             nextCoinFlight = Time.unscaledTime + 0.25f;
@@ -134,7 +148,14 @@ namespace RepairTown
         {
             if (effectsRoot == null) return;
             float now = Time.unscaledTime;
-            if (coinText != null)
+            if (ModalCoversEffects)
+            {
+                foreach (RectTransform coin in flyingCoins)
+                    if (coin != null) coin.gameObject.SetActive(false);
+                if (coinText != null) coinText.transform.localScale = Vector3.one;
+                nextCoinFlight = now + CoinFlightSeconds;
+            }
+            else if (coinText != null)
             {
                 Vector3 target = coinText.rectTransform.position;
                 for (int i = 0; i < FlyingCoinCount; i++)
