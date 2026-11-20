@@ -78,23 +78,31 @@ namespace RepairTown
             if (limo == null) return;
             if (Time.time >= nextVipAt && limo.parked)
             {
-                nextVipAt = Time.time + Random.Range(160f, 260f);
                 ShopRuntime target = null;
                 foreach (ShopRuntime shop in shops)
                     if (shop.index < 2 && shop.state.unlocked && shop.queue.Count < shop.queuePoints.Count - 1 && (target == null || Random.value < 0.5f)) target = shop;
                 if (target != null && customers.Count < MaxCustomers)
                 {
+                    nextVipAt = Time.time + Random.Range(160f, 260f);
                     vipShop = target;
                     // In front of the workshop, clear of the signal crossing next to the first one.
                     Dispatch(limo, target.index == 0 ? 0.4f : target.center.x, VehicleJob.VipDrop);
                     Notice(T("vipComing"));
+                    Debug.Log("[Ziyaretçi] VIP yola çıktı: atölye " + target.index);
                 }
+                else nextVipAt = Time.time + 10f; // A full queue should postpone, not consume, this visit.
             }
             if (van != null && Time.time >= nextDeliveryAt && van.parked)
             {
-                nextDeliveryAt = Time.time + Random.Range(220f, 320f);
                 Walker courier = ReserveOffstageWalker();
-                if (courier != null) { van.passenger = courier; Dispatch(van, DeliveryBayX, VehicleJob.Delivery); }
+                if (courier != null)
+                {
+                    nextDeliveryAt = Time.time + Random.Range(220f, 320f);
+                    van.passenger = courier;
+                    Dispatch(van, DeliveryBayX, VehicleJob.Delivery);
+                    Debug.Log("[Ziyaretçi] Kargo yola çıktı");
+                }
+                else nextDeliveryAt = Time.time + 10f; // Walkers can temporarily all be in use.
             }
         }
 
@@ -113,6 +121,7 @@ namespace RepairTown
             customerBodies[vip] = person;
             customers.Add(vip);
             SetCrown(person.root, true);
+            Debug.Log("[Ziyaretçi] VIP sıraya girdi: atölye " + shop.index);
             // To the front of the queue; everyone else steps back one place.
             CustomerAgent[] waiting = shop.queue.ToArray();
             shop.queue.Clear();
@@ -179,6 +188,7 @@ namespace RepairTown
         {
             if (courier.box != null) courier.box.SetActive(false);
             partsBoostUntil = Time.time + 60f;
+            Debug.Log("[Ziyaretçi] Kargo teslim edildi; 60 saniye hız bonusu");
             Notice(T("partsArrived"));
             if (rewardPopups != null) rewardPopups.Show(courier.position + new Vector3(0f, 2f, 0f), "+20%");
             Vehicle car = courier.car;
