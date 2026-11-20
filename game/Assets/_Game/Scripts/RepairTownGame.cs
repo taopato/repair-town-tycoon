@@ -1788,7 +1788,8 @@ namespace RepairTown
             Cube("Organized parts shelf", c + new Vector3(3.55f, 0.72f, 2.95f), new Vector3(1.05f, 0.10f, 0.62f), Navy, shop.masteryDetails[1].transform);
             for (int part = 0; part < 3; part++)
                 Cube("Sorted replacement part", c + new Vector3(3.20f + part * 0.35f, 0.90f, 2.95f), new Vector3(0.22f, 0.26f, 0.25f), part == 1 ? shop.color : Cream, shop.masteryDetails[1].transform);
-            Cube("Premium entrance awning", c + new Vector3(0, 3.05f, -1.5f), new Vector3(4.8f, 0.17f, 1.55f), shop.color, shop.masteryDetails[2].transform);
+            // Keep the high-mastery entrance visible without hiding the repair benches from the isometric camera.
+            Cube("Premium entrance awning", c + new Vector3(0, 3.05f, -1.75f), new Vector3(4.8f, 0.17f, 0.42f), shop.color, shop.masteryDetails[2].transform);
             for (int side = 0; side < 2; side++)
                 Cylinder("Premium awning support", c + new Vector3(side == 0 ? -2.1f : 2.1f, 1.58f, -1.65f), new Vector3(0.06f, 1.50f, 0.06f), Navy, shop.masteryDetails[2].transform);
             UpdateMasteryDetails(shop);

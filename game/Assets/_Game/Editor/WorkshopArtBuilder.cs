@@ -48,17 +48,15 @@ namespace RepairTown.EditorTools
             GameObject starter = new GameObject("Appliance workshop - starter fittings");
             Model(starter.transform, "KenneyFurniture/cardboardBoxOpen", "Unsorted parts crate", new Vector3(-3.4f, 0.46f, 2.0f), new Vector3(0.76f, 0.68f, 0.72f), 15f);
             Model(starter.transform, "KenneyFurniture/trashcan", "Old recycling bin", new Vector3(-3.7f, 0.46f, 2.8f), new Vector3(0.48f, 0.58f, 0.48f), 0f);
-            Box(starter.transform, "Starter parts rack", new Vector3(-3.5f, 1.30f, 3.45f), new Vector3(1.4f, 0.08f, 0.48f), wood);
-            Box(starter.transform, "Starter rack backing", new Vector3(-3.5f, 1.67f, 3.74f), new Vector3(1.48f, 0.75f, 0.07f), charcoal);
+            Model(starter.transform, "KenneyFurniture/bookcaseOpenLow", "Second-hand parts rack", new Vector3(-3.5f, 0.89f, 3.45f), new Vector3(1.42f, 1.38f, 0.56f), 0f);
+            Model(starter.transform, "KenneyFurniture/cardboardBoxClosed", "Incoming repairs", new Vector3(-3.12f, 0.43f, 2.70f), new Vector3(0.60f, 0.48f, 0.54f), -12f);
             Save(starter, "ApplianceLevel1");
 
             GameObject upgraded = new GameObject("Appliance workshop - restored interior");
             Box(upgraded.transform, "New porcelain floor", new Vector3(0f, 0.209f, 0.9f), new Vector3(8.85f, 0.025f, 6.58f), cream);
             for (int line = 0; line < 5; line++)
                 Box(upgraded.transform, "Floor inlay " + line, new Vector3(-3.5f + line * 1.75f, 0.224f, 0.9f), new Vector3(0.065f, 0.008f, 6.48f), teal);
-            Box(upgraded.transform, "Customer aisle", new Vector3(0f, 0.228f, -0.50f), new Vector3(2.05f, 0.012f, 2.5f), wood);
-            Box(upgraded.transform, "Aisle border left", new Vector3(-1.08f, 0.237f, -0.50f), new Vector3(0.045f, 0.008f, 2.56f), gold);
-            Box(upgraded.transform, "Aisle border right", new Vector3(1.08f, 0.237f, -0.50f), new Vector3(0.045f, 0.008f, 2.56f), gold);
+            Model(upgraded.transform, "KenneyFurniture/rugRounded", "Customer waiting rug", new Vector3(0f, 0.24f, -0.50f), new Vector3(2.10f, 0.03f, 2.55f), 0f);
 
             Box(upgraded.transform, "Restored facade crown", new Vector3(0f, 3.67f, 4.16f), new Vector3(9.1f, 0.22f, 0.42f), teal);
             Box(upgraded.transform, "Brass crown edge", new Vector3(0f, 3.80f, 4.14f), new Vector3(9.2f, 0.06f, 0.45f), gold);
@@ -73,7 +71,8 @@ namespace RepairTown.EditorTools
             Model(upgraded.transform, "KenneyFurniture/bookcaseOpen", "Service shelving", new Vector3(-3.48f, 1.04f, 2.46f), new Vector3(1.12f, 1.70f, 0.55f), 0f);
             Model(upgraded.transform, "KenneyFurniture/televisionModern", "Restored display television", new Vector3(-3.45f, 2.05f, 2.45f), new Vector3(0.76f, 0.63f, 0.46f), 0f);
             Model(upgraded.transform, "KenneyFurniture/kitchenBlender", "Restored display blender", new Vector3(3.30f, 1.69f, 3.37f), new Vector3(0.42f, 0.54f, 0.42f), 0f);
-            Model(upgraded.transform, "KenneyFurniture/lampRoundFloor", "Waiting area standing lamp", new Vector3(3.58f, 0.99f, -0.92f), new Vector3(0.45f, 1.72f, 0.45f), 0f);
+            Model(upgraded.transform, "KenneyFurniture/loungeChair", "Customer waiting chair", new Vector3(3.28f, 0.72f, -0.98f), new Vector3(0.88f, 1.00f, 0.88f), -18f);
+            Model(upgraded.transform, "KenneyFurniture/lampRoundFloor", "Waiting area standing lamp", new Vector3(3.94f, 1.08f, -0.48f), new Vector3(0.37f, 1.72f, 0.37f), 0f);
             Save(upgraded, "ApplianceLevel2");
 
             GameObject workbench = new GameObject("Appliance repair workbench");
