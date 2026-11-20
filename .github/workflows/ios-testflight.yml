@@ -62,9 +62,14 @@ jobs:
           OFFSET: ${{ vars.IOS_BUILD_OFFSET }}
         run: |
           echo "build_number=$(( ${{ github.run_number }} + ${OFFSET:-0} ))" >> "$GITHUB_OUTPUT"
-          uuid="$(printf '%s' "$PROFILE_BASE64" | base64 --decode | grep -a -A1 '<key>UUID</key>' | grep -o '[0-9A-Fa-f-]\{36\}' | head -n 1 || true)"
+          printf '%s' "$PROFILE_BASE64" | base64 --decode > profile.mobileprovision
+          if ! openssl cms -verify -noverify -inform DER -in profile.mobileprovision -out profile.plist 2>/dev/null; then
+            echo "::error::IOS_PROFILE_BASE64 is not a valid CMS provisioning profile"; exit 1
+          fi
+          uuid="$(python3 -c 'import plistlib; print(plistlib.load(open("profile.plist", "rb"))["UUID"])')"
           if [ -z "$uuid" ]; then echo "::error::IOS_PROFILE_BASE64 is missing or is not a provisioning profile"; exit 1; fi
           echo "profile_uuid=$uuid" >> "$GITHUB_OUTPUT"
+          rm -f profile.mobileprovision profile.plist
 
       - uses: actions/cache@v4
         with:
