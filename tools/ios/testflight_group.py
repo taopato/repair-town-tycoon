@@ -119,7 +119,11 @@ def main():
     if os.environ.get("DIAGNOSE_ONLY") == "1":
         print("READ-ONLY DIAGNOSIS COMPLETE")
         return
-    if not any(item["id"] == group["id"] for item in linked["data"]):
+    if group["attributes"].get("hasAccessToAllBuilds"):
+        print("Internal group automatically receives all builds")
+        print("TESTFLIGHT READY:", BUILD, GROUP_NAME)
+        return
+    if not any(item["id"] == build_id for item in linked["data"]):
         api("POST", f"/builds/{build_id}/relationships/betaGroups", {
             "data": [{"type": "betaGroups", "id": group["id"]}]
         })
