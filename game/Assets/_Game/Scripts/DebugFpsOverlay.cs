@@ -28,7 +28,8 @@ namespace RepairTown
         {
             if (style == null) style = new GUIStyle(GUI.skin.box) { fontSize = Mathf.Max(18, Screen.height / 70) };
             float width = style.fontSize * 11f;
-            GUI.Box(new Rect(Screen.width - width - 12f, Screen.height * 0.075f, width, style.fontSize * 1.8f), text, style);
+            // Below the notice toast, so test screenshots never show the two overlapping.
+            GUI.Box(new Rect(Screen.width - width - 12f, Screen.height * 0.108f, width, style.fontSize * 1.8f), text, style);
         }
     }
 }

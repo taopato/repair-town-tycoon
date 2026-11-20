@@ -23,10 +23,10 @@ namespace RepairTown
     {
         private AudioSource birdsLoop, cricketsLoop, rainLoop, trafficLoop;
         private float nextAmbience;
-        private GameObject ratePanel;
+        private GameObject ratePanel, menuIcon;
         private float nextRateCheck;
         private static bool forceTelevision;
-        private static Sprite sunIcon, cameraIcon;
+        private static Sprite sunIcon, cameraIcon, starIcon;
 
         // ---------- graphics ----------
 
@@ -186,7 +186,8 @@ namespace RepairTown
             AddModalHeader(card, new Vector2(0f, 222f), new Vector2(620f, 92f));
             foreach (Transform child in card) if (child.name == "Modal header") { Image header = child.GetComponent<Image>(); header.sprite = RibbonSprite(); header.color = new Color(0.93f, 0.56f, 0.20f); }
             ModalLabel("rateTitle", new Vector2(0f, 222f), new Vector2(580f, 60f), 36, Color.white, card);
-            ModalLabel("rateStars", new Vector2(0f, 110f), new Vector2(580f, 90f), 64, new Color(1f, 0.74f, 0.18f), card);
+            for (int star = 0; star < 5; star++)
+                StarImage(card, new Vector2(-150f + star * 75f, 110f), 66f, new Color(1f, 0.74f, 0.18f));
             ModalLabel("rateBody", new Vector2(0f, 10f), new Vector2(580f, 100f), 25, Navy, card);
             MakeButton("rateYes", "", new Vector2(0f, -105f), new Vector2(520f, 84f), RateNow, false, new Color(0.93f, 0.56f, 0.20f), false, card);
             MakeButton("rateLater", "", new Vector2(0f, -200f), new Vector2(520f, 66f), RateLater, false, new Color(0.38f, 0.45f, 0.52f), false, card);
@@ -198,8 +199,6 @@ namespace RepairTown
         {
             if (ratePanel == null) return;
             labels["rateTitle"].text = T("rateTitle");
-            labels["rateStars"].text = "★★★★★";
-            labels["rateStars"].font = symbolFont;
             labels["rateBody"].text = T("rateBody");
             labels["rateYes"].text = T("rateYes");
             labels["rateLater"].text = T("rateLater");
@@ -299,6 +298,77 @@ namespace RepairTown
                 return (body || top) && !lensHole;
             });
             return cameraIcon;
+        }
+
+        // Three-bar menu icon on the portrait settings button (the fonts have no ☰ glyph).
+        private void AddMenuIcon()
+        {
+            if (!buttons.TryGetValue("settings", out Button settings)) return;
+            GameObject obj = new GameObject("Menu icon", typeof(RectTransform), typeof(Image));
+            obj.transform.SetParent(settings.transform, false);
+            RectTransform rect = obj.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = new Vector2(0f, 2f);
+            rect.sizeDelta = new Vector2(30f, 30f);
+            Image image = obj.GetComponent<Image>();
+            image.sprite = GlyphSprite((x, y) => x >= 9 && x <= 54 && ((y >= 13 && y <= 21) || (y >= 28 && y <= 36) || (y >= 43 && y <= 51)));
+            image.raycastTarget = false;
+            menuIcon = obj;
+            menuIcon.SetActive(UsePortraitLayout);
+        }
+
+        // The UI fonts have no ★ glyph, so stars are drawn as a soft-edged sprite.
+        private static Image StarImage(Transform parent, Vector2 position, float size, Color color)
+        {
+            GameObject obj = new GameObject("Star", typeof(RectTransform), typeof(Image));
+            obj.transform.SetParent(parent, false);
+            RectTransform rect = obj.GetComponent<RectTransform>();
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = position;
+            rect.sizeDelta = new Vector2(size, size);
+            Image image = obj.GetComponent<Image>();
+            image.sprite = StarSprite();
+            image.color = color;
+            image.raycastTarget = false;
+            return image;
+        }
+
+        private static Sprite StarSprite()
+        {
+            if (starIcon != null) return starIcon;
+            const int size = 96;
+            Vector2[] points = new Vector2[10];
+            for (int i = 0; i < points.Length; i++)
+            {
+                float angle = Mathf.PI / 2f + i * Mathf.PI / 5f;
+                float radius = i % 2 == 0 ? 45f : 19f;
+                points[i] = new Vector2(48f + Mathf.Cos(angle) * radius, 50f + Mathf.Sin(angle) * radius);
+            }
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                // 4×4 samples per pixel give smooth edges.
+                int hits = 0;
+                for (int sy = 0; sy < 4; sy++)
+                for (int sx = 0; sx < 4; sx++)
+                    if (InPolygon(points, x + (sx + 0.5f) / 4f, y + (sy + 0.5f) / 4f)) hits++;
+                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(hits * 255 / 16));
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            starIcon = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            return starIcon;
+        }
+
+        private static bool InPolygon(Vector2[] polygon, float x, float y)
+        {
+            bool inside = false;
+            for (int i = 0, j = polygon.Length - 1; i < polygon.Length; j = i++)
+                if ((polygon[i].y > y) != (polygon[j].y > y) && x < (polygon[j].x - polygon[i].x) * (y - polygon[i].y) / (polygon[j].y - polygon[i].y) + polygon[i].x)
+                    inside = !inside;
+            return inside;
         }
 
         private static Sprite GlyphSprite(Func<int, int, bool> inside)

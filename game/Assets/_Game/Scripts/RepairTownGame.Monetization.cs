@@ -294,6 +294,9 @@ namespace RepairTown
                 if (!show) continue;
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(safeRoot, screen, null, out Vector2 local);
                 RectTransform rect = bubble.GetComponent<RectTransform>();
+                // A lot near the screen edge keeps its whole bubble on screen.
+                float halfWidth = rect.sizeDelta.x * 0.5f + 8f;
+                local.x = Mathf.Clamp(local.x, safeRoot.rect.xMin + halfWidth, safeRoot.rect.xMax - halfWidth);
                 // Moving a UI element rebuilds the canvas; skip sub-pixel changes while the camera rests.
                 if ((rect.anchoredPosition - local).sqrMagnitude > 0.25f) rect.anchoredPosition = local;
             }

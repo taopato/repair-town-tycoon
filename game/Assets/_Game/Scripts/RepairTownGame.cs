@@ -318,6 +318,7 @@ namespace RepairTown
             BuildRatePanel();
             ReplaceRowIcon("settingsDay", SunIcon());
             ReplaceRowIcon("settingsPhoto", CameraIcon());
+            AddMenuIcon();
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
             RefreshAll();
             if (!smokeMode && !renderMode) StartCoroutine(ShowBrandSplash());
@@ -1500,7 +1501,7 @@ namespace RepairTown
             Cube("Back wall", c + new Vector3(0, 1.6f, 4.4f), new Vector3(9.2f, 3.2f, 0.24f), Color.Lerp(accent, Cream, 0.65f), root);
             Cube("Left low wall", c + new Vector3(-4.45f, 0.72f, 1.6f), new Vector3(0.28f, 1.4f, 5.7f), accent, root);
             Cube("Right low wall", c + new Vector3(4.45f, 0.72f, 1.6f), new Vector3(0.28f, 1.4f, 5.7f), accent, root);
-            Cube("Awning", c + new Vector3(0, 3.24f, 3.98f), new Vector3(9.7f, 0.30f, 0.86f), accent, root);
+            StripedAwning(c, accent, root);
             Cube("Store fascia", c + new Vector3(0, 2.76f, 3.98f), new Vector3(4.7f, 0.55f, 0.16f), Navy, root);
             GameObject sign = new GameObject("Resale store sign", typeof(TextMesh));
             sign.transform.SetParent(root, false);
@@ -1555,7 +1556,7 @@ namespace RepairTown
             else
             {
                 SoftCube("Raised foundation", c + new Vector3(0, 0.01f, 0.9f), new Vector3(9.5f, 0.26f, 7.3f), new Color(0.72f, 0.67f, 0.59f), shop.building.transform);
-                Cube("Floor", c + new Vector3(0, 0.15f, 0.9f), new Vector3(9.2f, 0.08f, 7f), new Color(0.69f, 0.76f, 0.72f), shop.building.transform);
+                Cube("Floor", c + new Vector3(0, 0.15f, 0.9f), new Vector3(9.2f, 0.08f, 7f), ShopFloorColor(shop.index), shop.building.transform);
             }
             if (shop.index == 3)
             {
@@ -1603,6 +1604,7 @@ namespace RepairTown
             SoftCube("Entrance welcome mat", c + new Vector3(0, 0.206f, -2.02f), new Vector3(2.35f, 0.022f, 0.68f), Color.Lerp(shop.color, Navy, 0.54f), shop.building.transform);
             for (int window = 0; window < (shop.index == 0 || shop.index == 3 ? 0 : 2); window++)
             {
+                if (window == 0) continue; // the phone case wall / test monitors take the left window's place
                 float x = window == 0 ? -2.8f : 2.8f;
                 Cube("Display window frame", c + new Vector3(x, 1.88f, 4.19f), new Vector3(1.62f, 1.48f, 0.1f), Navy, shop.building.transform);
                 Cube("Display window glass", c + new Vector3(x, 1.88f, 4.1f), new Vector3(1.42f, 1.28f, 0.06f), new Color(0.47f, 0.73f, 0.78f), shop.building.transform);
@@ -1669,11 +1671,15 @@ namespace RepairTown
                 DisplayModel(shop, "laptop", -0.9f);
                 DisplayModel(shop, "computerScreen", 0.9f);
             }
-            Cube("Tool pegboard", c + new Vector3(-2.8f, 1.92f, 4.15f), new Vector3(2.1f, 1.05f, 0.12f), new Color(0.64f, 0.51f, 0.37f), shop.building.transform);
-            for (int tool = 0; tool < 4; tool++)
+            // The phone and computer shops show a case wall and test monitors here instead (BuildShopInterior).
+            if (shop.index != 1 && shop.index != 2)
             {
-                float x = -3.55f + tool * 0.47f;
-                Cylinder("Pegboard tool", c + new Vector3(x, 1.92f, 4.05f), new Vector3(0.055f, 0.26f + tool % 2 * 0.08f, 0.055f), tool % 2 == 0 ? Navy : new Color(0.82f, 0.62f, 0.36f), shop.building.transform);
+                Cube("Tool pegboard", c + new Vector3(-2.8f, 1.92f, 4.15f), new Vector3(2.1f, 1.05f, 0.12f), new Color(0.64f, 0.51f, 0.37f), shop.building.transform);
+                for (int tool = 0; tool < 4; tool++)
+                {
+                    float x = -3.55f + tool * 0.47f;
+                    Cylinder("Pegboard tool", c + new Vector3(x, 1.92f, 4.05f), new Vector3(0.055f, 0.26f + tool % 2 * 0.08f, 0.055f), tool % 2 == 0 ? Navy : new Color(0.82f, 0.62f, 0.36f), shop.building.transform);
+                }
             }
             if (shop.index == 0) PlaceWorkshopArtPrefab("ApplianceReception", c, shop.building.transform);
             else
@@ -1770,6 +1776,7 @@ namespace RepairTown
                 shop.helpers[helper] = new HelperAgent { body = assistant, animator = assistant.GetComponentInChildren<Animator>(), home = spot, target = spot };
             }
             BuildShopIdentity(shop);
+            BuildShopInterior(shop);
             BuildShopDecor(shop);
             RefreshSpeedVisuals(shop);
             RefreshHelperWorkers(shop);
@@ -1800,10 +1807,20 @@ namespace RepairTown
             Cube("Organized parts shelf", c + new Vector3(3.55f, 0.72f, 2.95f), new Vector3(1.05f, 0.10f, 0.62f), Navy, shop.masteryDetails[1].transform);
             for (int part = 0; part < 3; part++)
                 Cube("Sorted replacement part", c + new Vector3(3.20f + part * 0.35f, 0.90f, 2.95f), new Vector3(0.22f, 0.26f, 0.25f), part == 1 ? shop.color : Cream, shop.masteryDetails[1].transform);
-            // Keep the high-mastery entrance visible without hiding the repair benches from the isometric camera.
-            Cube("Premium entrance awning", c + new Vector3(0, 3.05f, -1.75f), new Vector3(4.8f, 0.17f, 0.42f), shop.color, shop.masteryDetails[2].transform);
+            // High mastery: a ground-level grand entrance (an overhead awning read as a table hiding the benches).
+            Transform grand = shop.masteryDetails[2].transform;
+            SoftCube("Premium runner edge", c + new Vector3(0f, 0.146f, -2.73f), new Vector3(1.78f, 0.012f, 0.6f), Brass, grand);
+            SoftCube("Premium step runner", c + new Vector3(0f, 0.157f, -2.73f), new Vector3(1.7f, 0.03f, 0.56f), new Color(0.66f, 0.17f, 0.22f), grand);
             for (int side = 0; side < 2; side++)
-                Cylinder("Premium awning support", c + new Vector3(side == 0 ? -2.1f : 2.1f, 1.58f, -1.65f), new Vector3(0.06f, 1.50f, 0.06f), Navy, shop.masteryDetails[2].transform);
+            {
+                float sign = side == 0 ? -1f : 1f;
+                // Inside the doorway: queueing customers walk from (-3.65, -3.15) to the door at (0, -2.3), passing z ≈ -2.7.
+                Cylinder("Premium lantern post", c + new Vector3(sign * 1.65f, 0.64f, -2.2f), new Vector3(0.07f, 0.45f, 0.07f), Brass, grand);
+                Cylinder("Premium lantern foot", c + new Vector3(sign * 1.65f, 0.22f, -2.2f), new Vector3(0.17f, 0.03f, 0.17f), Navy, grand);
+                Sphere("Premium lantern globe", c + new Vector3(sign * 1.65f, 1.17f, -2.2f), new Vector3(0.26f, 0.26f, 0.26f), new Color(1f, 0.89f, 0.58f), grand);
+                Cylinder("Premium topiary pot", c + new Vector3(sign * 2.3f, 0.36f, -2.2f), new Vector3(0.22f, 0.17f, 0.22f), Navy, grand);
+                Sphere("Premium topiary", c + new Vector3(sign * 2.3f, 0.82f, -2.2f), new Vector3(0.6f, 0.6f, 0.6f), new Color(0.31f, 0.57f, 0.35f), grand);
+            }
             UpdateMasteryDetails(shop);
             if (shop.index == 0) BuildRenovationVisuals(shop);
         }
@@ -1929,6 +1946,7 @@ namespace RepairTown
             if (shop.index == 0)
             {
                 PlaceWorkshopArtPrefab("ApplianceDesk", p, stationRoot.transform);
+                BuildBenchDetails(shop, index, p, stationRoot.transform);
             }
             else if (shop.index == 3)
             {
@@ -1945,6 +1963,7 @@ namespace RepairTown
                     Cylinder("Workbench leg", p + new Vector3(leg % 2 == 0 ? -0.83f : 0.83f, 0.38f, leg < 2 ? -0.4f : 0.4f), new Vector3(0.08f, 0.36f, 0.08f), Navy, stationRoot.transform);
                 SoftCube("Bench tool drawer", p + new Vector3(0.5f, 0.52f, -0.12f), new Vector3(0.76f, 0.24f, 0.7f), new Color(0.38f, 0.46f, 0.50f), stationRoot.transform);
                 Sphere("Drawer knob", p + new Vector3(0.5f, 0.52f, -0.49f), new Vector3(0.07f, 0.07f, 0.07f), Cream, stationRoot.transform);
+                BuildBenchDetails(shop, index, p, stationRoot.transform);
             }
             if (shop.index != 0)
             {
@@ -3085,6 +3104,7 @@ namespace RepairTown
             Image background = card.GetComponent<Image>();
             background.sprite = RoundedUiSprite(); background.type = Image.Type.Sliced; background.color = Cream;
             ModalLabel("celebrationStar", new Vector2(0, 180), new Vector2(540, 140), 110, new Color(0.83f, 0.59f, 0.19f), card.transform);
+            StarImage(card.transform, new Vector2(0, 180), 130f, new Color(0.93f, 0.66f, 0.19f));
             ModalLabel("celebrationTitle", new Vector2(0, 70), new Vector2(680, 90), 39, Navy, card.transform);
             ModalLabel("celebrationReward", new Vector2(0, -30), new Vector2(680, 85), 27, Road, card.transform);
             ModalLabel("celebrationNext", new Vector2(0, -105), new Vector2(680, 70), 24, Road, card.transform);
@@ -3684,7 +3704,7 @@ namespace RepairTown
                 case "renovationComplete": return tr ? "Atölye seviye 2! +2 elmas" : "Workshop level 2! +2 diamonds";
                 case "cityShort": return tr ? "Şehir" : "City";
                 case "oldQuarter": return tr ? "ESKİ ÇARŞI" : "OLD QUARTER";
-                case "oldQuarterBadge": return tr ? "★ ESKİ ÇARŞI'NIN USTASI ★" : "★ MASTER OF OLD QUARTER ★";
+                case "oldQuarterBadge": return tr ? "ESKİ ÇARŞI'NIN USTASI" : "MASTER OF OLD QUARTER";
                 case "cityProgress": return tr ? "Şehir tamamlama" : "City completion";
                 case "cityRequirements": return tr ? "Atölyeler, iki satış mağazası, sonlu geliştirmeler,\nana görevler ve final sözleşmesi tamamlanmalı." : "Finish workshops, both resale stores, finite upgrades,\nmain goals and the final contract.";
                 case "cityWorkshopCount": return tr ? "Atölyeler" : "Workshops";
@@ -3799,7 +3819,7 @@ namespace RepairTown
                 case "companyNameLabel": return tr ? "Şirket adı (dükkân tabelalarında görünür)" : "Company name (shown on shop signs)";
                 case "companyColorLabel": return tr ? "Logo rengi" : "Logo colour";
                 case "companyIconLabel": return tr ? "Logo simgesi" : "Logo emblem";
-                case "companyEmptyHint": return tr ? "Örnek: Çetintürk → Çetintürk Telefon Servisi" : "Example: Smith → Smith Phone Repair";
+                case "companyEmptyHint": return tr ? "Örnek: Çetintürk yaz, tabelada Çetintürk Telefon Servisi olsun" : "Example: type Smith for Smith Phone Repair";
                 case "companyDone": return tr ? "Kaydet ve devam et" : "Save and continue";
                 case "miniGameRow": return tr ? "Mini oyun: Hızlı Tamir" : "Mini-game: Quick Fix";
                 case "miniTitle": return tr ? "HIZLI TAMİR" : "QUICK FIX";

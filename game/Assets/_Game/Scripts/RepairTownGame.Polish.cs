@@ -55,6 +55,9 @@ namespace RepairTown
         {
             if (shop.decor == null) return;
             for (int level = 0; level < shop.decor.Length; level++) shop.decor[level].SetActive(level < shop.state.decorLevel);
+            // The parquet of level 2 replaces the tile joints of the phone, computer and bicycle shops.
+            Transform joints = shop.building.transform.Find("Interior identity/Floor joints");
+            if (joints != null) joints.gameObject.SetActive(shop.state.decorLevel < 2);
         }
 
         private void BuyDecor()

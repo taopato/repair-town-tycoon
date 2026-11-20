@@ -84,8 +84,9 @@ namespace RepairTown
             labels["splashHint"].text = T("splashHint");
             labels["title"].text = string.IsNullOrEmpty(save.cityName) ? T("title") : save.cityName;
             playerText.text = string.IsNullOrEmpty(save.nickname) ? T("defaultPlayer") : save.nickname;
-            labels["settings"].text = UsePortraitLayout ? "☰" : T("settingsShort");
-            labels["settings"].font = UsePortraitLayout ? symbolFont : buttonFont;
+            labels["settings"].text = UsePortraitLayout ? "" : T("settingsShort");
+            labels["settings"].font = buttonFont;
+            if (game.menuIcon != null && game.menuIcon.activeSelf != UsePortraitLayout) game.menuIcon.SetActive(UsePortraitLayout);
             labels["language"].text = save.language == "tr" ? "TR / EN" : "EN / TR";
             labels["settingsTitle"].text = T("settingsTitle");
             labels["settingsHint"].text = T("settingsHint");
@@ -112,7 +113,7 @@ namespace RepairTown
             buttons["cityFinal"].interactable = !save.city.finalContractClaimed && save.mission >= MissionRewards.Length && TotalSavedJobs() >= 120 && save.city.electronics.unlocked && save.city.furnishings.unlocked;
             labels["nextCity"].text = save.city.modernCenterUnlocked ? T("modernCenterSoon") : T("modernCenterLocked");
             labels["cityClose"].text = T("continue");
-            labels["celebrationStar"].text = "★";
+            labels["celebrationStar"].text = ""; // drawn as an image (the fonts have no ★)
             labels["celebrationTitle"].text = T("oldQuarterBadge");
             labels["celebrationReward"].text = T("cityCompleted");
             labels["celebrationNext"].text = T("modernCenterSoon");

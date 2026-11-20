@@ -95,15 +95,10 @@ namespace RepairTown
             lampGlobeMaterial = NightMaterial(new Color(1f, 0.91f, 0.62f));
             windowGlowMaterial = NightMaterial(new Color(0.60f, 0.78f, 0.86f));
             lampPools = new GameObject("Lamp light pools");
-            Material pool = NightMaterial(new Color(0.98f, 0.86f, 0.56f));
-            pool.SetColor("_EmissionColor", new Color(0.42f, 0.34f, 0.18f));
-            foreach (MeshRenderer renderer in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+            // Inactive parts too: the premium entrance lanterns appear later with shop mastery.
+            foreach (MeshRenderer renderer in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (renderer.name == "Streetlamp globe")
-                {
-                    renderer.sharedMaterial = lampGlobeMaterial;
-                    Vector3 p = renderer.transform.position;
-                }
+                if (renderer.name == "Streetlamp globe" || renderer.name == "Premium lantern globe") renderer.sharedMaterial = lampGlobeMaterial;
                 else if (renderer.name == "Neighbour shop window") renderer.sharedMaterial = windowGlowMaterial;
             }
             foreach (Renderer renderer in lampPools.GetComponentsInChildren<Renderer>()) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
