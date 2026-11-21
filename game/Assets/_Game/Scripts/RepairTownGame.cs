@@ -914,7 +914,7 @@ namespace RepairTown
 
         private IEnumerator RenderTest()
         {
-            float settleSeconds = ShotName() == "07-sandik-acilis" ? 2.4f : ShotName() != null ? 15f : 30f;
+            float settleSeconds = ShotName() == "07-sandik-acilis" ? 2.4f : ShotName() == "28-vida-avi" ? 4f : ShotName() != null ? 15f : 30f;
             yield return new WaitForSecondsRealtime(settleSeconds);
             if (takeoffPlane != null && Array.IndexOf(Environment.GetCommandLineArgs(), "--render-plane") >= 0)
             {
