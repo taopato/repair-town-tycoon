@@ -117,6 +117,14 @@ def main():
     found = {item["attributes"]["productId"]: item for item in pages(f"/v1/apps/{app_id}/inAppPurchasesV2?limit=200")}
     print("Existing IAP products:", ", ".join(sorted(found)) or "none")
     if os.environ.get("IAP_MODE") == "inspect":
+        for sku, product in sorted(found.items()):
+            checks = []
+            for segment in ("inAppPurchaseAvailability", "appStoreReviewScreenshot"):
+                try:
+                    checks.append(segment + "=" + str(bool(call("GET", f"/v2/inAppPurchases/{product['id']}/{segment}").get("data"))))
+                except RuntimeError as error:
+                    checks.append(segment + "=" + ("missing" if str(error).startswith("HTTP 404 ") else str(error)))
+            print("Inspect:", sku, product["attributes"].get("state"), *checks)
         return
     errors = []
     for row in PRODUCTS:
