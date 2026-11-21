@@ -35,6 +35,7 @@ async function main() {
   port = server.address().port;
   try {
     assert.strictEqual((await call('GET', '/v1/health')).status, 200);
+    assert.deepStrictEqual((await call('POST', '/v1/diag', { build: 'selftest', step: 'boot-test' })).body, { ok: true });
 
     const reg = async (device, name) => {
       const r = await call('POST', '/v1/register', { deviceId: device, name, city: 'İzmir' });

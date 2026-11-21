@@ -121,6 +121,15 @@ namespace RepairTown
             buttons["companyLogo"] = button;
         }
 
+        private void BuildLanguageToggle()
+        {
+            if (companyPanel == null) return;
+            Transform card = companyPanel.transform.GetChild(0);
+            MakeButton("companyLanguage", "", new Vector2(300f, 445f), new Vector2(104f, 54f), () => SetLanguage(save.language == "tr" ? "en" : "tr"), false, Teal, false, card);
+            labels["companyLanguage"].fontSize = 22;
+            labels["companyLanguage"].resizeTextMaxSize = 22;
+        }
+
         private void BuildCompanyPanel()
         {
             companyPanel = ModalCard("Company", new Vector2(760f, 1000f), out Transform card);
@@ -245,6 +254,7 @@ namespace RepairTown
             foreach (Image[] parts in placedLogos) LogoArt.Paint(parts, save.logoShape, save.logoColor, save.logoIcon);
             LogoArt.Paint(companyLogoParts, draftLogoShape, draftLogoColor, draftLogoIcon);
             labels["companyTitle"].text = T("companyTitle");
+            if (labels.ContainsKey("companyLanguage")) labels["companyLanguage"].text = save.language == "tr" ? "TR | en" : "tr | EN";
             labels["companyNameLabel"].text = T("companyNameLabel");
             labels["companyShapeLabel"].text = LT("companyShapeLabel");
             labels["companyColorLabel"].text = T("companyColorLabel");

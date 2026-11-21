@@ -122,13 +122,40 @@ namespace RepairTown.Tests
                 Tuning("appliances", 120f / 13f), Tuning("phones", 4.2f), Tuning("computers", 7f), Tuning("bicycles", 21.75f)
             };
             SessionReport report = SessionSimulator.Run(tuning, 45 * 60);
-            // An ideal player is roughly twice as fast as a real one; these bounds keep the real first session near
-            // phones ~3 min, computers ~7 min, bicycles ~30 min, with purchases still flowing after 45 minutes.
-            Assert.That(report.unlockSecond[1], Is.InRange(45, 180));
-            Assert.That(report.unlockSecond[2], Is.InRange(150, 420));
-            Assert.That(report.unlockSecond[3], Is.InRange(600, 1500));
+            // The higher v19 unlock prices should spread the three shops through the first 45 minutes
+            // while leaving enough income for repeated upgrades.
+            Assert.That(report.unlockSecond[1], Is.InRange(90, 300));
+            Assert.That(report.unlockSecond[2], Is.InRange(450, 900));
+            Assert.That(report.unlockSecond[3], Is.InRange(1600, 2700));
             Assert.That(report.speedMaxedSecond[0], Is.EqualTo(-1).Or.GreaterThan(1500));
             Assert.That(report.purchasesMade, Is.GreaterThanOrEqualTo(80));
+        }
+
+        [Test]
+        public void Construction_LevelUpStartsAtTwentySecondsAndCapsAtThreeMinutes()
+        {
+            Assert.That(BuildRules.OpeningSeconds(1), Is.EqualTo(45));
+            Assert.That(BuildRules.OpeningSeconds(2), Is.EqualTo(90));
+            Assert.That(BuildRules.OpeningSeconds(3), Is.EqualTo(180));
+            Assert.That(BuildRules.LevelUpSeconds(2), Is.EqualTo(20));
+            Assert.That(BuildRules.LevelUpSeconds(3), Is.EqualTo(35));
+            Assert.That(BuildRules.LevelUpSeconds(30), Is.EqualTo(180));
+            Assert.That(BuildRules.SkipDiamonds(61), Is.EqualTo(2));
+        }
+
+        [Test]
+        public void SideGames_RewardOddsAndPairsMatchTheDisplayedRules()
+        {
+            Assert.That(LuckyChestRules.Prize(0.59), Is.EqualTo(LuckyChestRules.SmallGold));
+            Assert.That(LuckyChestRules.Prize(0.60), Is.EqualTo(LuckyChestRules.BigGold));
+            Assert.That(LuckyChestRules.Prize(0.90), Is.EqualTo(LuckyChestRules.DiamondPrize));
+            int[] deck = PartsMatchRules.Deal(1234, 8);
+            Assert.That(deck.Length, Is.EqualTo(12));
+            Assert.That(new System.Collections.Generic.HashSet<int>(deck).Count, Is.EqualTo(6));
+            foreach (int emblem in new System.Collections.Generic.HashSet<int>(deck))
+                Assert.That(System.Array.FindAll(deck, value => value == emblem).Length, Is.EqualTo(2));
+            Assert.That(PartsMatchRules.RewardDiamonds(6), Is.EqualTo(1));
+            Assert.That(PartsMatchRules.RewardDiamonds(5), Is.EqualTo(0));
         }
 
         private static ShopTuning Tuning(string key, float averageItemBonus)

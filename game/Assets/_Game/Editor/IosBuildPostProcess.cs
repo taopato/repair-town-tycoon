@@ -17,7 +17,9 @@ namespace RepairTown.EditorTools
         {
             if (target != BuildTarget.iOS) return;
             // The tracking question is asked only when Apple's App Tracking Transparency package is installed (RT_ATT).
-            bool tracking = File.Exists("Packages/manifest.json") && File.ReadAllText("Packages/manifest.json").Contains("\"com.unity.ads.ios-support\"");
+            // Absolute path: the export may run with a different working folder.
+            string manifest = Path.Combine(UnityEngine.Application.dataPath, "..", "Packages", "manifest.json");
+            bool tracking = File.Exists(manifest) && File.ReadAllText(manifest).Contains("\"com.unity.ads.ios-support\"");
 
             string plistPath = Path.Combine(path, "Info.plist");
             PlistDocument plist = new PlistDocument();

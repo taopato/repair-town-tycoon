@@ -18,7 +18,7 @@ MonoBehaviour:
   baseRepairSeconds: 24
   reward: 55
   baseQueueLimit: 4
-  unlockCost: 650
+  unlockCost: 1400
   queueCosts: f0000000e0010000i
   stationCosts: c80000007c010000i
   speedCosts: 78000000f000000090010000i

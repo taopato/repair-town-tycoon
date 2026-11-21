@@ -54,6 +54,7 @@ namespace RepairTown
             public float passUntil;
             public int id;
             public float stillFor;
+            public float pauseUntil;
         }
 
         private static readonly float[] WalkerLanes = { 0.22f, 0.36f, 0.50f };
@@ -188,6 +189,8 @@ namespace RepairTown
                 walker.root.SetParent(holder);
                 GameObject person = CreatePerson("Passer-by", Vector3.zero, BagColors[(i + 2) % BagColors.Length], walker.root, out _, out _, out _, out _);
                 walker.animator = person.GetComponentInChildren<Animator>();
+                // Slow walkers take slow steps instead of sliding; quick ones step faster.
+                if (walker.animator != null) walker.animator.speed = Mathf.Clamp(walker.speed / 1.3f, 0.75f, 1.35f);
                 if (kind == WalkerKind.Skater)
                 {
                     SoftCube("Skateboard deck", new Vector3(0f, 0.1f, 0f), new Vector3(0.26f, 0.05f, 0.82f), Coral, walker.root);
@@ -441,6 +444,7 @@ namespace RepairTown
         private void StepWalker(Walker walker, float dt)
         {
             if (walker.step >= walker.path.Count) { PathDone(walker); return; }
+            if (Time.time < walker.pauseUntil) { SetAnimation(walker.animator, "Idle"); return; }
             Vector3 target = walker.path[walker.step];
             Vector3 toTarget = target - walker.position;
             toTarget.y = 0f;
@@ -459,7 +463,7 @@ namespace RepairTown
                 if (move > 0f)
                 {
                     moved = true;
-                    if (move >= distance) { walker.position = target; walker.step++; walker.committed = -1; }
+                    if (move >= distance) { walker.position = target; walker.step++; walker.committed = -1; MaybePause(walker); }
                     else walker.position += direction * move;
                 }
             }
@@ -503,6 +507,13 @@ namespace RepairTown
                 if (!other.waiting && walker.speed > other.speed * 1.2f && Time.time >= walker.passUntil) walker.passUntil = Time.time + 1.6f;
             }
             return limit;
+        }
+
+        // Now and then someone stops for a moment on the way (a look in a window, a glance at a phone).
+        private static void MaybePause(Walker walker)
+        {
+            if (walker.kind == WalkerKind.Skater || walker.after != AfterPath.None || walker.step >= walker.path.Count - 1 || Random.value > 0.07f) return;
+            walker.pauseUntil = Time.time + Random.Range(1.4f, 3.2f);
         }
 
         // Six places at the bus stop in two rows; a new passenger takes the first one nobody stands on or walks to.

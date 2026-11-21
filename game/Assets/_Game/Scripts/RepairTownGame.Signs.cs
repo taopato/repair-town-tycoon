@@ -31,8 +31,8 @@ namespace RepairTown
             logo.transform.position = root.TransformPoint(new Vector3(-2.35f, 0f, -0.14f));
             logo.transform.rotation = root.rotation;
             roofSignLogo[shop.index] = logo.GetComponent<SpriteRenderer>();
-            roofSignName[shop.index] = SignText(root, new Vector3(0.55f, 0.36f, -0.12f), Navy, parent);
-            roofSignTrade[shop.index] = SignText(root, new Vector3(0.55f, -0.38f, -0.12f), Color.Lerp(shop.color, Navy, 0.35f), parent);
+            roofSignName[shop.index] = SignText(root, new Vector3(0.55f, 0.38f, -0.12f), Color.Lerp(shop.color, Navy, 0.55f), parent);
+            roofSignTrade[shop.index] = SignText(root, new Vector3(0.55f, -0.34f, -0.12f), Navy, parent);
             RefreshRoofSign(shop.index);
         }
 
@@ -99,7 +99,7 @@ namespace RepairTown
             roofSignName[index].text = company;
             FitText(roofSignName[index], 4.2f, 0.62f);
             roofSignTrade[index].text = trade.ToUpper(culture);
-            FitText(roofSignTrade[index], 4.2f, 0.72f);
+            FitText(roofSignTrade[index], 4.2f, 0.82f);
             roofSignLogo[index].sprite = RoofLogoSprite();
         }
     }

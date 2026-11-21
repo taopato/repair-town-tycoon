@@ -76,7 +76,12 @@ namespace RepairTown
         public long shopDayUtcTicks;
         public int freeChestAdsToday;
         public int skipAdsToday;
+        public long sideGamesDayUtcTicks; public int luckyFreeUsed; public int luckyAdUsed; public int matchFreeUsed; public int matchAdUsed;
         public long speedBoostUntilUtcTicks; // chest "faster repairs", kept across restarts
+        // Building time per workshop: when it ends (UTC ticks), what is built (BuildRules) and whether the ad half was used.
+        public long[] buildUntilUtcTicks = new long[4];
+        public int[] buildKind = new int[4];
+        public int[] buildAdUsed = new int[4];
         public string friendToken = "";
         public string friendCode = "";
         public string friendPlayerId = "";

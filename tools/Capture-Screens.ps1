@@ -39,7 +39,12 @@ $shots = @(
     @('10-arkadaslar',       @('--open', 'friends')),
     @('11-oduller',          @('--open', 'rewards')),
     @('12-ayarlar',          @('--render-settings-test')),
-    @('13-hedefler',         @('--render-goals-test'))
+    @('13-hedefler',         @('--render-goals-test')),
+    @('14-gece-yakin',       @('--focus-shop', '0', '--time', '0.92')),
+    @('15-insaat-arsasi',    @('--focus-shop', '1')),
+    @('16-sansli-sandiklar', @('--open', 'lucky')),
+    @('17-parca-esle',       @('--open', 'match')),
+    @('18-dukkan-insaati',   @('--open', 'building'))
 )
 
 $failed = @()

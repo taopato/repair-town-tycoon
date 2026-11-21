@@ -136,6 +136,17 @@ const fail = (status, code) => { throw new ApiError(status, code); };
 const routes = {
   'GET /v1/health': () => ({ ok: true }),
 
+  // Oyunun açılış/çökme raporu: kişisel veri yok; satır başına bir JSON, 2 MB'ta döner.
+  'POST /v1/diag': (body) => {
+    const pick = (value, max) => (typeof value === 'string' ? value : String(value == null ? '' : value)).replace(/[\u0000-\u0008\u000b-\u001f]/g, ' ').slice(0, max);
+    const entry = { at: new Date().toISOString(), build: pick(body.build, 80), device: pick(body.device, 60), os: pick(body.os, 80), memoryMb: Number(body.memoryMb) || 0, step: pick(body.step, 40), error: pick(body.error, 700), tail: pick(body.tail, 2600) };
+    const file = path.join(path.dirname(DATA_FILE), 'diag.log');
+    try { if (fs.existsSync(file) && fs.statSync(file).size > 2 * 1024 * 1024) fs.renameSync(file, file + '.1'); } catch (_) { }
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.appendFileSync(file, JSON.stringify(entry) + '\n');
+    return { ok: true };
+  },
+
   'POST /v1/register': (body) => {
     const deviceId = body.deviceId;
     if (typeof deviceId !== 'string' || deviceId.length < 8 || deviceId.length > 128) fail(400, 'bad_device');
@@ -291,7 +302,7 @@ async function handle(req, res) {
   }
   prune();
   let me = null;
-  if (route !== '/v1/register' && route !== '/v1/health') {
+  if (route !== '/v1/register' && route !== '/v1/health' && route !== '/v1/diag') {
     const header = req.headers.authorization || '';
     const token = body.token || url.searchParams.get('token') || (header.startsWith('Bearer ') ? header.slice(7).trim() : '');
     me = authenticate(token);

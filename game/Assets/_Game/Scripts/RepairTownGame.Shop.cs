@@ -10,15 +10,14 @@ namespace RepairTown
     public sealed partial class RepairTownGame
     {
         private GameObject shopPanel, chestPanel;
-        private RectTransform chestRoot, chestLid, chestGlow;
+        private RectTransform chestRoot, chestLid, chestGlow, chestRays;
+        private const float ChestLidRest = 115f;
         private Image chestBody, chestLidImage;
         private Text chestTitle, chestRewards;
         private Button chestCollect;
         private float nextShopRefresh;
         private static Sprite giftSprite;
 
-        private static readonly Color[] ChestColors = { new Color(0.66f, 0.43f, 0.24f), new Color(0.70f, 0.77f, 0.84f), new Color(0.99f, 0.74f, 0.20f) };
-        private static readonly Color[] ChestBands = { new Color(0.32f, 0.33f, 0.36f), new Color(0.22f, 0.32f, 0.46f), new Color(0.80f, 0.27f, 0.22f) };
 
         private string ST(string key)
         {
@@ -67,6 +66,8 @@ namespace RepairTown
             shopPanel = ModalCard("Shop", new Vector2(760f, 1080f), out Transform card);
             AddModalHeader(card, new Vector2(0f, 478f), new Vector2(720f, 92f));
             ModalLabel("shopTitle", new Vector2(0f, 478f), new Vector2(600f, 62f), 37, Color.white, card);
+            StyleRibbonHeader(card, new Color(0.22f, 0.42f, 0.60f));
+            MakeButton("shopX", "×", new Vector2(318f, 478f), new Vector2(64f, 56f), () => { shopPanel.SetActive(false); RefreshAll(); }, false, Coral, false, card);
             ModalLabel("shopChests", new Vector2(0f, 398f), new Vector2(680f, 36f), 22, Road, card);
             MakeButton("shopFree", "", new Vector2(0f, 330f), new Vector2(680f, 88f), () => OpenChest(BoxRules.Free), false, new Color(0.40f, 0.62f, 0.42f), false, card);
             MakeButton("shopSilver", "", new Vector2(0f, 232f), new Vector2(680f, 88f), () => OpenChest(BoxRules.Silver), false, new Color(0.42f, 0.56f, 0.70f), false, card);
@@ -84,11 +85,13 @@ namespace RepairTown
             StyleUpgradeRow("shopSkipAd", 5, Gold);
             StyleUpgradeRow("shopDiamonds", 9, new Color(0.30f, 0.62f, 0.85f));
             foreach (string key in new[] { "shopFree", "shopSilver", "shopGold" }) ReplaceRowIcon(key, GiftSprite());
+            ReplaceRowIcon("luckyLink", GiftSprite());
             BuildChestPanel();
         }
 
         private void OpenShopPanel()
         {
+            if (shopPanel == null) return;
             if (upgradesPanel != null) upgradesPanel.SetActive(false);
             if (workerPanel != null) workerPanel.SetActive(false);
             if (rewardsPanel != null) rewardsPanel.SetActive(false);
@@ -105,6 +108,8 @@ namespace RepairTown
             if (shopPanel == null) return;
             if (labels.ContainsKey("mobileShop")) labels["mobileShop"].text = ST("shopTab");
             if (labels.ContainsKey("friendsLink")) labels["friendsLink"].text = ST("friendsLink");
+            if (labels.ContainsKey("luckyLink")) labels["luckyLink"].text = SideGamesRowText(0);
+            if (labels.ContainsKey("matchLink")) labels["matchLink"].text = SideGamesRowText(1);
             if (!shopPanel.activeSelf) return;
             DateTime now = DateTime.UtcNow;
             if (!BoxRules.SameUtcDay(save.shopDayUtcTicks, now)) { save.shopDayUtcTicks = now.Ticks; save.freeChestAdsToday = 0; save.skipAdsToday = 0; }
@@ -218,17 +223,12 @@ namespace RepairTown
         {
             chestPanel = Panel("Chest reveal", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.03f, 0.07f, 0.11f, 0.86f));
             Transform root = chestPanel.transform;
-            chestGlow = UiPart("Chest glow", root, new Vector2(0f, 140f), new Vector2(520f, 520f), DiscSprite(), new Color(1f, 0.85f, 0.35f, 0.28f));
-            chestRoot = UiPart("Chest", root, new Vector2(0f, 120f), new Vector2(300f, 220f), null, Color.clear);
-            chestBody = UiPart("Chest body", chestRoot, new Vector2(0f, -40f), new Vector2(300f, 150f), RoundedUiSprite(), Color.white).GetComponent<Image>();
-            chestBody.type = Image.Type.Sliced;
-            UiPart("Chest band left", chestBody.transform, new Vector2(-95f, 0f), new Vector2(34f, 150f), null, Color.white);
-            UiPart("Chest band right", chestBody.transform, new Vector2(95f, 0f), new Vector2(34f, 150f), null, Color.white);
-            UiPart("Chest lock", chestBody.transform, new Vector2(0f, 40f), new Vector2(54f, 64f), RoundedUiSprite(), new Color(1f, 0.83f, 0.30f)).GetComponent<Image>().type = Image.Type.Sliced;
-            chestLid = UiPart("Chest lid", chestRoot, new Vector2(0f, 60f), new Vector2(316f, 90f), RoundedUiSprite(), Color.white);
+            chestRays = UiPart("Chest rays", root, new Vector2(0f, 140f), new Vector2(700f, 700f), SunburstSprite(), new Color(1f, 0.88f, 0.45f, 0.35f));
+            chestGlow = UiPart("Chest glow", root, new Vector2(0f, 140f), new Vector2(480f, 480f), DiscSprite(), new Color(1f, 0.85f, 0.35f, 0.30f));
+            chestRoot = UiPart("Chest", root, new Vector2(0f, 120f), new Vector2(300f, 260f), null, Color.clear);
+            chestBody = UiPart("Chest body", chestRoot, new Vector2(0f, -40f), new Vector2(300f, 188f), null, Color.white).GetComponent<Image>();
+            chestLid = UiPart("Chest lid", chestRoot, new Vector2(0f, ChestLidRest), new Vector2(300f, 131f), null, Color.white);
             chestLidImage = chestLid.GetComponent<Image>();
-            chestLidImage.type = Image.Type.Sliced;
-            UiPart("Lid band", chestLid, new Vector2(0f, 0f), new Vector2(316f, 22f), null, Color.white);
             chestTitle = UiText("Chest title", root, new Vector2(0f, 420f), new Vector2(760f, 80f), 44, new Color(1f, 0.86f, 0.40f));
             chestRewards = UiText("Chest rewards", root, new Vector2(0f, -150f), new Vector2(760f, 220f), 40, Color.white);
             chestCollect = MakeButton("chestCollect", "", new Vector2(0f, -360f), new Vector2(460f, 86f), () => { chestPanel.SetActive(false); RefreshAll(); }, false, Teal, false, root);
@@ -273,17 +273,16 @@ namespace RepairTown
         {
             chestPanel.SetActive(true);
             chestPanel.transform.SetAsLastSibling();
-            chestBody.color = ChestColors[kind];
-            chestLidImage.color = Color.Lerp(ChestColors[kind], Color.white, 0.12f);
-            foreach (Image band in chestRoot.GetComponentsInChildren<Image>())
-                if (band.name.Contains("band") || band.name.Contains("Band")) band.color = ChestBands[kind];
+            chestBody.sprite = ChestArt.Body(kind);
+            chestLidImage.sprite = ChestArt.Lid(kind);
             chestTitle.text = "";
             chestRewards.text = "";
             labels["chestCollect"].text = ST("collect");
             chestCollect.gameObject.SetActive(false);
-            chestLid.anchoredPosition = new Vector2(0f, 60f);
+            chestLid.anchoredPosition = new Vector2(0f, ChestLidRest);
             chestLid.localRotation = Quaternion.identity;
             chestGlow.localScale = Vector3.zero;
+            chestRays.localScale = Vector3.zero;
             float t = 0f;
             while (t < 0.9f && chestPanel.activeSelf)
             {
@@ -301,9 +300,10 @@ namespace RepairTown
             {
                 t += Time.unscaledDeltaTime;
                 float k = Mathf.Clamp01(t / 0.45f);
-                chestLid.anchoredPosition = new Vector2(-40f * k, 60f + 120f * k);
+                chestLid.anchoredPosition = new Vector2(-40f * k, ChestLidRest + 120f * k);
                 chestLid.localRotation = Quaternion.Euler(0f, 0f, 28f * k);
                 chestGlow.localScale = Vector3.one * Mathf.SmoothStep(0f, 1.1f, k);
+                chestRays.localScale = Vector3.one * Mathf.SmoothStep(0f, 1f, k);
                 yield return null;
             }
             chestTitle.text = ST("chestOpened");
@@ -312,8 +312,21 @@ namespace RepairTown
             while (chestPanel.activeSelf)
             {
                 chestGlow.localRotation = Quaternion.Euler(0f, 0f, Time.unscaledTime * 20f);
+                chestRays.localRotation = Quaternion.Euler(0f, 0f, -Time.unscaledTime * 15f);
                 chestGlow.localScale = Vector3.one * (1.05f + 0.06f * Mathf.Sin(Time.unscaledTime * 3f));
                 yield return null;
+            }
+        }
+
+        // The coloured ribbon header the other panels use, for panels built after PolishModals.
+        private static void StyleRibbonHeader(Transform card, Color color)
+        {
+            foreach (Transform child in card)
+            {
+                if (child.name != "Modal header") continue;
+                Image header = child.GetComponent<Image>();
+                header.sprite = RibbonSprite();
+                header.color = color;
             }
         }
 

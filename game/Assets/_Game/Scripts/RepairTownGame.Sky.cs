@@ -101,6 +101,7 @@ namespace RepairTown
                 if (renderer.name == "Streetlamp globe" || renderer.name == "Premium lantern globe") renderer.sharedMaterial = lampGlobeMaterial;
                 else if (renderer.name == "Neighbour shop window") renderer.sharedMaterial = windowGlowMaterial;
             }
+            BuildNightLights();
             foreach (Renderer renderer in lampPools.GetComponentsInChildren<Renderer>()) renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             StaticBatchingUtility.Combine(lampPools);
             lampPools.SetActive(false);
@@ -131,11 +132,11 @@ namespace RepairTown
                 sun.transform.rotation = Quaternion.Euler(elevation, yaw, 0f);
                 Color daylight = Color.Lerp(new Color(1f, 0.95f, 0.86f), new Color(1f, 0.70f, 0.45f), gold);
                 sun.color = Color.Lerp(new Color(0.55f, 0.63f, 0.92f), daylight, day);
-                sun.intensity = Mathf.Lerp(0.45f, Mathf.Lerp(1.3f, 1.1f, gold), day) * weatherShade;
+                sun.intensity = Mathf.Lerp(0.55f, Mathf.Lerp(1.3f, 1.1f, gold), day) * weatherShade;
                 sun.shadowStrength = Mathf.Lerp(0.25f, 0.48f, day);
             }
-            RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.30f, 0.37f, 0.58f), Color.Lerp(new Color(0.82f, 0.87f, 0.94f), new Color(0.95f, 0.80f, 0.70f), gold * 0.6f), day);
-            RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.24f, 0.28f, 0.40f), Color.Lerp(new Color(0.69f, 0.72f, 0.72f), new Color(0.85f, 0.66f, 0.52f), gold * 0.6f), day);
+            RenderSettings.ambientSkyColor = Color.Lerp(new Color(0.36f, 0.42f, 0.62f), Color.Lerp(new Color(0.82f, 0.87f, 0.94f), new Color(0.95f, 0.80f, 0.70f), gold * 0.6f), day);
+            RenderSettings.ambientEquatorColor = Color.Lerp(new Color(0.30f, 0.33f, 0.46f), Color.Lerp(new Color(0.69f, 0.72f, 0.72f), new Color(0.85f, 0.66f, 0.52f), gold * 0.6f), day);
             RenderSettings.ambientGroundColor = Color.Lerp(new Color(0.16f, 0.17f, 0.22f), new Color(0.47f, 0.44f, 0.40f), day);
             float overcast = 0.85f + 0.15f * weatherShade;
             RenderSettings.ambientSkyColor *= overcast;
@@ -148,6 +149,7 @@ namespace RepairTown
             windowGlowMaterial.SetColor("_EmissionColor", new Color(0.85f, 0.62f, 0.30f) * glow);
             HeadlightMaterial().SetColor("_EmissionColor", new Color(1f, 0.95f, 0.75f) * glow);
             SetNeonGlow(glow);
+            TickNightLights(glow);
             foreach (Material city in cityMaterials.Values) city.SetColor("_EmissionColor", new Color(0.85f, 0.70f, 0.42f) * glow);
             if (lampsShown != lamps)
             {

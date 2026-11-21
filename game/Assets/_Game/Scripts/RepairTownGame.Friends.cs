@@ -34,6 +34,7 @@ namespace RepairTown
             friendsPanel.AddComponent<PanelPop>();
             AddModalHeader(card, new Vector2(0f, 505f), new Vector2(720f, 100f));
             ModalLabel("frTitle", new Vector2(0f, 505f), new Vector2(640f, 65f), 38, Color.white, card);
+            StyleRibbonHeader(card, new Color(0.55f, 0.36f, 0.75f));
             ModalLabel("frStatus", new Vector2(0f, 430f), new Vector2(690f, 46f), 21, Road, card);
 
             ModalLabel("frCode", new Vector2(-135f, 360f), new Vector2(420f, 72f), 40, Navy, card);

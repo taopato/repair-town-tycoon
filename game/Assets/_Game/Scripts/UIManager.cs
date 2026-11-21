@@ -131,7 +131,12 @@ namespace RepairTown
             labels["settingsSound"].text = T("soundSetting") + ": " + (save.soundEnabled ? T("on") : T("off"));
             labels["settingsHaptics"].text = T("hapticsSetting") + ": " + (!save.hapticsOff ? T("on") : T("off"));
             // Only iPhones have the Taptic Engine plugin; elsewhere the row would do nothing.
-            if (buttons["settingsHaptics"].gameObject.activeSelf != (Haptics.Supported || Application.isEditor)) buttons["settingsHaptics"].gameObject.SetActive(Haptics.Supported || Application.isEditor);
+            bool hapticsShown = Haptics.Supported || Application.isEditor;
+            if (buttons["settingsHaptics"].gameObject.activeSelf != hapticsShown) buttons["settingsHaptics"].gameObject.SetActive(hapticsShown);
+            // Without the haptics row, privacy takes the whole width instead of leaving a gap on the left.
+            RectTransform privacyRow = buttons["settingsPrivacy"].GetComponent<RectTransform>();
+            privacyRow.anchoredPosition = new Vector2(hapticsShown ? 147f : 0f, -355f);
+            privacyRow.sizeDelta = new Vector2(hapticsShown ? 280f : 580f, 66f);
             labels["settingsProfile"].text = T("profileOpen");
             labels["settingsPhoto"].text = T("photoMode");
             labels["settingsClose"].text = T("continue");
@@ -169,7 +174,7 @@ namespace RepairTown
             labels["workerTitle"].text = game.WorkerName(selectedShop, selectedWorker);
             int skillLevel = shop.state.workerSkills[selectedWorker];
             labels["workerHint"].text = T("workersShort") + " " + shop.state.workers + "/" + MaxWorkers + "  •  " + T("workerHint") + " " + skillLevel + "/5";
-            labels["workerHire"].text = shop.state.workers >= MaxWorkers ? T("workerLimit") : T("hireWorker") + "  " + (shop.state.workers + 1) + " " + T("diamonds");
+            labels["workerHire"].text = shop.state.workers >= MaxWorkers ? T("workerLimit") : T("hireWithDiamonds") + "  " + (shop.state.workers + 1) + " " + T("diamonds");
             buttons["workerHire"].interactable = shop.state.unlocked && shop.state.workers < MaxWorkers && save.diamonds >= shop.state.workers + 1;
             long hireCoins = ShopController.HireCoinCost(shop.stationCosts, shop.state.workers);
             labels["workerCoinHire"].text = shop.state.workers >= MaxWorkers ? T("workerLimit") : T("hireWorker") + "  " + hireCoins.ToString("N0") + " " + T("coins");
@@ -184,7 +189,7 @@ namespace RepairTown
             labels["phoneTab"].text = save.phones.unlocked ? T("phones") : T("phonesLocked");
             labels["computerTab"].text = save.computers.unlocked ? T("computers") : T("computersLocked");
             labels["bicycleTab"].text = save.bicycles.unlocked ? T("bicycles") : T("bicyclesLocked");
-            labels["selected"].text = selectedResaleStore >= 0 ? T(selectedResaleStore == 0 ? "electronicsStore" : "furnishingsStore") : game.ShopDisplayName(selectedShop) + (UsePortraitLayout && selectedShop == 0 ? "  •  Lv " + save.applianceRenovation.level : "");
+            labels["selected"].text = selectedResaleStore >= 0 ? T(selectedResaleStore == 0 ? "electronicsStore" : "furnishingsStore") : game.ShopDisplayName(selectedShop) + (UsePortraitLayout ? "  •  Lv " + (selectedShop == 0 ? save.applianceRenovation.level : shops[selectedShop].state.masteryLevel + 1) : "");
             if (selectedResaleStore >= 0)
             {
                 ResaleStoreSave selectedStore = selectedResaleStore == 0 ? save.city.electronics : save.city.furnishings;

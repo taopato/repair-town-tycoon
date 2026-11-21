@@ -46,7 +46,9 @@ namespace RepairTown.EditorTools
                 PlayerSettings.SetScriptingBackend(NamedBuildTarget.iOS, ScriptingImplementation.IL2CPP);
                 PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
                 PlayerSettings.iOS.targetDevice = iOSTargetDevice.iPhoneOnly;
-                PlayerSettings.SplashScreen.show = false; // Unity 6 allows it on every plan; the game shows its own brand splash
+                // Keep Unity's splash: it puts frames on screen while the heavy first scene starts (iOS kills apps
+                // that show nothing for too long at launch).
+                PlayerSettings.SplashScreen.show = true;
                 PlayerSettings.iOS.targetOSVersionString = "15.0";
                 PlayerSettings.iOS.appleDeveloperTeamID = teamId.Trim();
                 bool manual = !string.IsNullOrWhiteSpace(profileId);

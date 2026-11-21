@@ -52,6 +52,10 @@ $unityArgs = @(
 # Unity.exe is a Windows GUI executable; PowerShell's direct call can return before it exits.
 $unityProcess = Start-Process -FilePath $EditorPath -ArgumentList $unityArgs -Wait -PassThru -WindowStyle Hidden
 if ($unityProcess.ExitCode -ne 0) { throw "Unity iOS export failed (exit $($unityProcess.ExitCode)). See $logPath" }
+$plistText = if (Test-Path -LiteralPath (Join-Path $outputPath 'Info.plist')) { Get-Content -LiteralPath (Join-Path $outputPath 'Info.plist') -Raw } else { '' }
+if ((Get-Content -LiteralPath (Join-Path $projectPath 'Packages\manifest.json') -Raw) -match 'com\.unity\.ads\.ios-support' -and $plistText -notmatch 'NSUserTrackingUsageDescription') {
+    throw "iOS export is missing NSUserTrackingUsageDescription; iOS would close the app when it asks for tracking. See $outputPath\Info.plist"
+}
 if (-not (Test-Path -LiteralPath (Join-Path $outputPath 'Info.plist') -PathType Leaf)) {
     throw "Unity reported success but Info.plist is missing. See $logPath"
 }
