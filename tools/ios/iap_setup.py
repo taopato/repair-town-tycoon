@@ -93,7 +93,7 @@ def ensure_price(product_id, dollars):
     point = next((p for p in points if p.get("attributes", {}).get("customerPrice") == dollars), None)
     if point is None:
         raise RuntimeError(f"No USA price point for USD {dollars}")
-    price_ref = "initial-price"
+    price_ref = "${initial-price}"
     payload = {"data": {"type": "inAppPurchasePriceSchedules", "relationships": {
         "inAppPurchase": {"data": {"type": "inAppPurchases", "id": product_id}},
         "baseTerritory": {"data": {"type": "territories", "id": "USA"}},
