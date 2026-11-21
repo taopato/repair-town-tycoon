@@ -6,6 +6,7 @@ does not submit anything for App Review or accept an Apple agreement.
 
 import json
 import os
+from pathlib import Path
 import sys
 import urllib.error
 import urllib.parse
@@ -107,6 +108,67 @@ def ensure_price(product_id, dollars):
     print("  USA price: USD", dollars)
 
 
+def ensure_availability(product_id, territories):
+    try:
+        current = call("GET", f"/v2/inAppPurchases/{product_id}/inAppPurchaseAvailability")
+        if current.get("data"):
+            print("  Availability already exists")
+            return
+    except RuntimeError as error:
+        if not str(error).startswith("HTTP 404 "):
+            raise
+    payload = {"data": {"type": "inAppPurchaseAvailabilities", "attributes": {
+        "availableInNewTerritories": True,
+    }, "relationships": {
+        "inAppPurchase": {"data": {"type": "inAppPurchases", "id": product_id}},
+        "availableTerritories": {"data": [
+            {"type": "territories", "id": territory} for territory in territories
+        ]},
+    }}}
+    call("POST", "/v1/inAppPurchaseAvailabilities", payload)
+    print("  Available territories:", len(territories))
+
+
+def ensure_screenshot(product_id, screenshot):
+    path = f"/v2/inAppPurchases/{product_id}/appStoreReviewScreenshot"
+    try:
+        existing = call("GET", path).get("data")
+    except RuntimeError as error:
+        if not str(error).startswith("HTTP 404 "):
+            raise
+        existing = None
+    if existing and existing.get("attributes", {}).get("assetDeliveryState", {}).get("state") == "COMPLETE":
+        print("  Review screenshot already complete")
+        return
+    if existing and existing.get("attributes", {}).get("uploaded"):
+        print("  Review screenshot already uploaded")
+        return
+    if existing:
+        raise RuntimeError("Review screenshot upload reserved but incomplete; inspect in App Store Connect")
+    content = screenshot.read_bytes()
+    payload = {"data": {"type": "inAppPurchaseAppStoreReviewScreenshots", "attributes": {
+        "fileName": screenshot.name, "fileSize": len(content),
+    }, "relationships": {"inAppPurchaseV2": {"data": {
+        "type": "inAppPurchases", "id": product_id,
+    }}}}}
+    reserved = call("POST", "/v1/inAppPurchaseAppStoreReviewScreenshots", payload)["data"]
+    for operation in reserved["attributes"].get("uploadOperations", []):
+        offset = operation["offset"]
+        chunk = content[offset:offset + operation["length"]]
+        headers = {entry["name"]: entry["value"] for entry in operation.get("requestHeaders", [])}
+        request = urllib.request.Request(operation["url"], data=chunk,
+                                         headers=headers, method=operation["method"])
+        with urllib.request.urlopen(request, timeout=120) as response:
+            if response.status >= 300:
+                raise RuntimeError(f"Screenshot upload status {response.status}")
+    if not reserved["attributes"].get("uploadOperations"):
+        raise RuntimeError("Apple returned no review screenshot upload operation")
+    call("PATCH", f"/v1/inAppPurchaseAppStoreReviewScreenshots/{reserved['id']}",
+         {"data": {"type": "inAppPurchaseAppStoreReviewScreenshots", "id": reserved["id"],
+                   "attributes": {"uploaded": True}}})
+    print("  Review screenshot uploaded")
+
+
 def main():
     bundle = os.environ["APP_BUNDLE_ID"]
     app_query = urllib.parse.urlencode({"filter[bundleId]": bundle})
@@ -126,6 +188,12 @@ def main():
                     checks.append(segment + "=" + ("missing" if str(error).startswith("HTTP 404 ") else str(error)))
             print("Inspect:", sku, product["attributes"].get("state"), *checks)
         return
+    territories = [item["id"] for item in pages("/v1/territories?limit=200")]
+    if not territories:
+        raise RuntimeError("Apple returned no territories")
+    screenshot = Path(__file__).resolve().parents[2] / "docs/screenshots/v20/26-iap-review.png"
+    if not screenshot.is_file():
+        raise RuntimeError("Review screenshot is missing")
     errors = []
     for row in PRODUCTS:
         sku, kind, dollars = row[:3]
@@ -146,6 +214,8 @@ def main():
             if version_id:
                 ensure_localizations(version_id, row)
             ensure_price(product["id"], dollars)
+            ensure_availability(product["id"], territories)
+            ensure_screenshot(product["id"], screenshot)
             current = call("GET", f"/v2/inAppPurchases/{product['id']}")["data"]
             print("  State:", current["attributes"]["state"])
         except RuntimeError as error:
