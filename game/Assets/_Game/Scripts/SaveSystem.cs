@@ -89,6 +89,14 @@ namespace RepairTown
         public long pendingPackSeconds;
         public int pendingGoldChests;
         public int quickSkipAdsToday;
+        // v21 arcade (Screw Rush, Wire Connect) daily plays, best scores and the 7-day login calendar.
+        public long arcadeDayUtcTicks;
+        public int[] arcadeFree = new int[2];
+        public int[] arcadeAd = new int[2];
+        public int bestScrew;
+        public int bestWire;
+        public long loginLastDayUtcTicks;
+        public int loginStreak;
         public string friendToken = "";
         public string friendCode = "";
         public string friendPlayerId = "";

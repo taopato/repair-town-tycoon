@@ -63,7 +63,8 @@ namespace RepairTown
         public static Mesh RoundedBox(Vector3 size)
         {
             if (Meshes.TryGetValue(size, out Mesh existing)) return existing;
-            float radius = Mathf.Min(0.13f, Mathf.Min(size.x, Mathf.Min(size.y, size.z)) * 0.32f);
+            // Up to 32 cm round edges with two steps per corner: furniture and buildings stop looking like crates.
+            float radius = Mathf.Min(0.32f, Mathf.Min(size.x, Mathf.Min(size.y, size.z)) * 0.34f);
             Vector3 half = size * 0.5f;
             var vertices = new List<Vector3>(96);
             var normals = new List<Vector3>(96);
@@ -75,9 +76,9 @@ namespace RepairTown
                 for (int sign = -1; sign <= 1; sign += 2)
                 {
                     int start = vertices.Count;
-                    for (int row = 0; row < 4; row++)
+                    for (int row = 0; row < GridCount; row++)
                     {
-                        for (int column = 0; column < 4; column++)
+                        for (int column = 0; column < GridCount; column++)
                         {
                             Vector3 point = Vector3.zero;
                             point[axis] = sign * half[axis];
@@ -92,13 +93,13 @@ namespace RepairTown
                             normals.Add(direction);
                         }
                     }
-                    for (int row = 0; row < 3; row++)
+                    for (int row = 0; row < GridCount - 1; row++)
                     {
-                        for (int column = 0; column < 3; column++)
+                        for (int column = 0; column < GridCount - 1; column++)
                         {
-                            int a = start + row * 4 + column;
+                            int a = start + row * GridCount + column;
                             int b = a + 1;
-                            int c = a + 4;
+                            int c = a + GridCount;
                             int d = c + 1;
                             if (sign > 0) { triangles.Add(a); triangles.Add(b); triangles.Add(c); triangles.Add(b); triangles.Add(d); triangles.Add(c); }
                             else { triangles.Add(a); triangles.Add(c); triangles.Add(b); triangles.Add(b); triangles.Add(c); triangles.Add(d); }
@@ -153,12 +154,20 @@ namespace RepairTown
             return cone;
         }
 
+        private const int GridCount = 6;
+
+        // Six points across a face: the edge, half-way round the corner, the flat start, and the same mirrored.
         private static float GridPoint(float half, float radius, int index)
         {
-            if (index == 0) return -half;
-            if (index == 1) return -half + radius;
-            if (index == 2) return half - radius;
-            return half;
+            switch (index)
+            {
+                case 0: return -half;
+                case 1: return -half + radius * 0.38f;
+                case 2: return -half + radius;
+                case 3: return half - radius;
+                case 4: return half - radius * 0.38f;
+                default: return half;
+            }
         }
     }
 }

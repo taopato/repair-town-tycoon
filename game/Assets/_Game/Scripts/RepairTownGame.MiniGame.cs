@@ -86,6 +86,7 @@ namespace RepairTown
             miniRunning = true;
             miniRound = 0;
             miniHits = 0;
+            miniPerfects = 0;
             miniTime = 0f;
             miniResult = "";
             foreach (Image dot in miniDots) dot.color = new Color(0.80f, 0.78f, 0.70f);
@@ -101,14 +102,18 @@ namespace RepairTown
             miniZone.anchoredPosition = new Vector2(miniZoneStart * MiniBarWidth, 0f);
             miniZone.sizeDelta = new Vector2(width * MiniBarWidth, 52f);
             miniTime = UnityEngine.Random.value;
+            DialSetZone();
         }
 
         private void MiniTap()
         {
             if (!miniRunning) return;
             bool hit = MiniGameRules.Hit(miniMarkerValue, miniZoneStart, miniRound);
+            float zone = MiniGameRules.ZoneWidth(miniRound);
+            bool perfect = hit && Mathf.Abs(miniMarkerValue - (miniZoneStart + zone * 0.5f)) <= zone * 0.15f;
             if (hit) { miniHits++; PlaySound(rewardSound); }
-            miniDots[miniRound].color = hit ? new Color(0.30f, 0.80f, 0.52f) : new Color(0.93f, 0.44f, 0.33f);
+            DialFeedback(hit, perfect);
+            miniDots[miniRound].color = perfect ? new Color(1f, 0.80f, 0.20f) : hit ? new Color(0.30f, 0.80f, 0.52f) : new Color(0.93f, 0.44f, 0.33f);
             miniRound++;
             if (miniRound >= MiniGameRules.Rounds) FinishMiniRun();
             else NewMiniZone();
@@ -118,7 +123,8 @@ namespace RepairTown
         {
             miniRunning = false;
             long coins = Math.Max(25, TimeSkipCoins(MiniGameRules.RewardSeconds(miniHits)));
-            int diamonds = MiniGameRules.RewardDiamonds(miniHits);
+            // Three perfect hits add a diamond.
+            int diamonds = MiniGameRules.RewardDiamonds(miniHits) + (miniPerfects >= MiniGameRules.Rounds ? 1 : 0);
             PlayerProfileStats.CreditCoins(save, coins);
             save.diamonds += diamonds;
             PlaySound(purchaseSound);

@@ -73,7 +73,7 @@ namespace RepairTown
         // Rounded ribbon with a light top half, so header bars look glossy instead of flat.
         private static Sprite RibbonSprite()
         {
-            if (ribbonSprite == null) ribbonSprite = RoundedSprite(64, 22f, 0.22f);
+            if (ribbonSprite == null) ribbonSprite = RoundedSprite(96, 40f, 0.22f);
             return ribbonSprite;
         }
 

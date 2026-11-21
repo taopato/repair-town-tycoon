@@ -334,6 +334,11 @@ namespace RepairTown
             BootStep("hourglass", BuildHourglass);
             BootStep("resale", BuildResalePanel);
             BootStep("manager", AddManagerRow);
+            BootStep("arcade", BuildArcade);
+            BootStep("screwRush", BuildScrewRush);
+            BootStep("wireConnect", BuildWireConnect);
+            BootStep("loginCalendar", BuildLoginCalendar);
+            BootStep("dial", BuildQuickFixDial);
             BootStep("restyle", RestyleV20);
             BootStep("packs", ClaimPendingPacks);
             BootMark("core:start");
@@ -344,6 +349,7 @@ namespace RepairTown
             if (!smokeMode && !renderMode && string.IsNullOrEmpty(save.companyName)) OpenCompanyPanel();
             if (!smokeMode && !renderMode && MonetizationRules.OfflineDoubleOffered(offlineEarned)) ShowWelcomeBack();
             else if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
+            if (!smokeMode && !renderMode && loginPanel != null) StartCoroutine(ShowLoginWhenFree());
             if (renderSettingsMode) ToggleSettings();
             if (renderProfileMode) { ToggleSettings(); ToggleProfile(); }
             if (renderGoalsMode) ToggleGoalsPanel();
@@ -1073,6 +1079,8 @@ namespace RepairTown
             if (tickTills != null) SafeTick("Kasa", tickTills, Time.unscaledDeltaTime);
             SafeTick("Kum saati", tickV20, Time.unscaledDeltaTime);
             SafeTick("İnşaatçılar", tickBuilders, Time.unscaledDeltaTime);
+            if (tickArcade == null) tickArcade = dt => TickArcade(dt);
+            SafeTick("Oyun salonu", tickArcade, Time.unscaledDeltaTime);
             if (saveDirty && Time.unscaledTime >= nextAutoSave)
             {
                 nextAutoSave = Time.unscaledTime + 5f;
@@ -1087,7 +1095,7 @@ namespace RepairTown
         }
 
         private void MarkSaveDirty() { saveDirty = true; }
-        private Action<float> tickV20, tickBuilders;
+        private Action<float> tickV20, tickBuilders, tickArcade;
 
         private void RequestRefresh() { uiRefreshPending = true; }
 
@@ -3640,8 +3648,9 @@ namespace RepairTown
         private static Sprite RoundedUiSprite()
         {
             if (roundedUiSprite != null) return roundedUiSprite;
-            const int size = 32;
-            const float radius = 8f;
+            // Big corners (30 canvas units) and a slight top-to-bottom shade, so cards read as soft objects, not boxes.
+            const int size = 96;
+            const float radius = 30f;
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             texture.filterMode = FilterMode.Bilinear;
             texture.wrapMode = TextureWrapMode.Clamp;
@@ -3652,11 +3661,12 @@ namespace RepairTown
                 float dx = Mathf.Max(radius - x - 0.5f, 0f, x - (size - radius) + 0.5f);
                 float dy = Mathf.Max(radius - y - 0.5f, 0f, y - (size - radius) + 0.5f);
                 float alpha = Mathf.Clamp01(radius + 0.5f - Mathf.Sqrt(dx * dx + dy * dy));
-                pixels[y * size + x] = new Color32(255, 255, 255, (byte)(alpha * 255f));
+                byte shade = (byte)Mathf.RoundToInt(Mathf.Lerp(238f, 255f, y / (float)(size - 1)));
+                pixels[y * size + x] = new Color32(shade, shade, shade, (byte)(alpha * 255f));
             }
             texture.SetPixels32(pixels);
             texture.Apply();
-            roundedUiSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(9, 9, 9, 9));
+            roundedUiSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(32, 32, 32, 32));
             return roundedUiSprite;
         }
 
@@ -3733,6 +3743,7 @@ namespace RepairTown
             RefreshManagerRow();
             RefreshResalePanel();
             RefreshSkipTray();
+            RefreshArcadeUi();
             RefreshConstructionCard();
             RefreshRoofSigns();
             RefreshLotSigns();

@@ -24,6 +24,45 @@ namespace RepairTown
             if (UsePortraitLayout) RestyleBottomBar();
             RestyleSettings();
             EnlargeSmallText();
+            SoftenWindows();
+            FitWindowsToScreen();
+        }
+
+        // A window taller than the screen is scaled down to fit (with a 40-unit margin).
+        private void FitWindowsToScreen()
+        {
+            Canvas.ForceUpdateCanvases();
+            float height = safeRoot.rect.height;
+            if (height <= 0f) return;
+            foreach (Transform backdrop in safeRoot)
+            {
+                RectTransform full = backdrop as RectTransform;
+                if (full == null || full.anchorMin != Vector2.zero || full.anchorMax != Vector2.one || backdrop.childCount == 0) continue;
+                RectTransform card = backdrop.GetChild(0) as RectTransform;
+                if (card == null || card.anchorMin != card.anchorMax) continue;
+                float tall = card.sizeDelta.y * card.localScale.y;
+                if (tall + 40f > height) card.localScale = Vector3.one * card.localScale.y * (height - 40f) / tall;
+            }
+        }
+
+        // Every large card gets a soft drop shadow and a thin warm edge, so windows float above the town.
+        private void SoftenWindows()
+        {
+            Sprite rounded = RoundedUiSprite();
+            foreach (Image image in canvas.GetComponentsInChildren<Image>(true))
+            {
+                if (image == null || image.sprite != rounded) continue;
+                Vector2 size = image.rectTransform.rect.size;
+                if (size.x < 560f || size.y < 360f || image.GetComponent<Outline>() != null) continue;
+                if (image.rectTransform.anchorMin != image.rectTransform.anchorMax) continue; // full-screen backdrops
+                Shadow shadow = image.GetComponent<Shadow>();
+                if (shadow == null) shadow = image.gameObject.AddComponent<Shadow>();
+                shadow.effectColor = new Color(0.02f, 0.06f, 0.10f, 0.30f);
+                shadow.effectDistance = new Vector2(0f, -12f);
+                Outline edge = image.gameObject.AddComponent<Outline>();
+                edge.effectColor = new Color(0.78f, 0.68f, 0.50f, 0.55f);
+                edge.effectDistance = new Vector2(2f, -2f);
+            }
         }
 
         // ---------- bottom bar ----------
@@ -127,8 +166,10 @@ namespace RepairTown
             MoveButton("settingsTurkish", new Vector2(40f, 140f), new Vector2(220f, 66f));
             MoveButton("settingsEnglish", new Vector2(270f, 140f), new Vector2(220f, 66f));
 
-            SettingsSection(card, "settingsSectionSound", -25f, 190f);
-            MoveButton("settingsSound", new Vector2(0f, 22f), new Vector2(720f, 76f));
+            // Without the haptics row (no Taptic Engine) the sound section is one row high.
+            bool haptics = Haptics.Supported || Application.isEditor;
+            SettingsSection(card, "settingsSectionSound", haptics ? -25f : -25f + 46f, haptics ? 190f : 98f);
+            MoveButton("settingsSound", new Vector2(0f, haptics ? 22f : 21f), new Vector2(720f, 76f));
             MoveButton("settingsHaptics", new Vector2(0f, -70f), new Vector2(720f, 76f));
 
             SettingsSection(card, "settingsSectionGame", -230f, 190f);

@@ -119,7 +119,7 @@ namespace RepairTown
             captionRect.offsetMin = new Vector2(100f, 4f);
             string benefit = rest.Trim().Replace("<", "‹");
             title = title.Replace("<", "‹");
-            lastShown = benefit.Length > 0 ? title + "\n<size=19>" + benefit.Replace("\n", " ") + "</size>" : title;
+            lastShown = benefit.Length > 0 ? title + "\n<size=23>" + benefit.Replace("\n", " ") + "</size>" : title;
             caption.text = lastShown;
         }
     }

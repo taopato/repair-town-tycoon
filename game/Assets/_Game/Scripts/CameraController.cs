@@ -180,8 +180,7 @@ namespace RepairTown
             float previous = Vector2.Distance(a.position - a.deltaPosition, b.position - b.deltaPosition);
             float current = Vector2.Distance(a.position, b.position);
             if (previous < 1f || current < 1f) return;
-            targetSize = Mathf.Clamp(targetSize * previous / current, minSize, maxSize);
-            camera.orthographicSize = targetSize;
+            ZoomAround((a.position + b.position) * 0.5f, Mathf.Clamp(targetSize * previous / current, minSize, maxSize));
         }
 
         private void HandleMouse(float dt)
@@ -191,7 +190,7 @@ namespace RepairTown
             if (pointerId == MousePointer && Input.GetMouseButton(0)) Move(Input.mousePosition, dt);
             if (pointerId == MousePointer && Input.GetMouseButtonUp(0)) End(Input.mousePosition, true);
             if (!overUi && Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f)
-                targetSize = Mathf.Clamp(targetSize * (1f - Input.mouseScrollDelta.y * 0.1f), minSize, maxSize);
+                ZoomAround(Input.mousePosition, Mathf.Clamp(targetSize * (1f - Input.mouseScrollDelta.y * 0.1f), minSize, maxSize));
         }
 
         private void Begin(int id, Vector2 position, bool canTap)
@@ -237,6 +236,18 @@ namespace RepairTown
             Vector2 right = new Vector2(Mathf.Cos(yaw), -Mathf.Sin(yaw));
             Vector2 forward = new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw));
             return (right * pixels.x + forward * (pixels.y / Mathf.Sin(Pitch * Mathf.Deg2Rad))) * unitsPerPixel;
+        }
+
+        // Zooms so the ground under the fingers (or the mouse) stays under them, like map apps.
+        private void ZoomAround(Vector2 screenPoint, float newSize)
+        {
+            Vector2 offset = screenPoint - new Vector2(camera.pixelWidth * 0.5f, camera.pixelHeight * 0.5f);
+            Vector2 before = ScreenToGround(offset);
+            targetSize = newSize;
+            camera.orthographicSize = targetSize;
+            Vector2 after = ScreenToGround(offset);
+            MoveTarget(before - after);
+            camera.transform.position = DesiredPosition();
         }
 
         private void MoveTarget(Vector2 ground)

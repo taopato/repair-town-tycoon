@@ -6,22 +6,23 @@ namespace RepairTown
     // and a domed lid. Baked once per kind (free / silver / gold) with 2×2 supersampled edges.
     public static class ChestArt
     {
-        private static readonly Color[] Bases = { new Color(0.66f, 0.43f, 0.24f), new Color(0.62f, 0.70f, 0.80f), new Color(0.98f, 0.74f, 0.22f) };
-        private static readonly Color[] Bands = { new Color(0.30f, 0.31f, 0.34f), new Color(0.22f, 0.32f, 0.46f), new Color(0.78f, 0.24f, 0.22f) };
-        private static readonly Color[] Locks = { new Color(0.98f, 0.78f, 0.30f), new Color(0.98f, 0.78f, 0.30f), new Color(1f, 0.93f, 0.62f) };
-        private static readonly Sprite[] bodies = new Sprite[3];
-        private static readonly Sprite[] lids = new Sprite[3];
+        // wood, silver, gold, iron, diamond (BoxRules kind ids)
+        private static readonly Color[] Bases = { new Color(0.66f, 0.43f, 0.24f), new Color(0.62f, 0.70f, 0.80f), new Color(0.98f, 0.74f, 0.22f), new Color(0.44f, 0.47f, 0.52f), new Color(0.42f, 0.84f, 0.98f) };
+        private static readonly Color[] Bands = { new Color(0.30f, 0.31f, 0.34f), new Color(0.22f, 0.32f, 0.46f), new Color(0.78f, 0.24f, 0.22f), new Color(0.20f, 0.21f, 0.24f), new Color(0.32f, 0.36f, 0.86f) };
+        private static readonly Color[] Locks = { new Color(0.98f, 0.78f, 0.30f), new Color(0.98f, 0.78f, 0.30f), new Color(1f, 0.93f, 0.62f), new Color(0.86f, 0.52f, 0.26f), new Color(1f, 1f, 1f) };
+        private static readonly Sprite[] bodies = new Sprite[5];
+        private static readonly Sprite[] lids = new Sprite[5];
 
         public static Sprite Body(int kind)
         {
-            kind = Mathf.Clamp(kind, 0, 2);
+            kind = Mathf.Clamp(kind, 0, 4);
             if (bodies[kind] == null) bodies[kind] = Bake(256, 160, (x, y) => BodyColour(kind, x, y));
             return bodies[kind];
         }
 
         public static Sprite Lid(int kind)
         {
-            kind = Mathf.Clamp(kind, 0, 2);
+            kind = Mathf.Clamp(kind, 0, 4);
             if (lids[kind] == null) lids[kind] = Bake(256, 112, (x, y) => LidColour(kind, x, y));
             return lids[kind];
         }
@@ -53,6 +54,18 @@ namespace RepairTown
                     if ((x - bx) * (x - bx) + (y - by) * (y - by) < 20f) c = Mul(Bands[k], 1.7f);
             }
             if (y < 18f) c = Mul(c, 0.82f);
+            if (k == 3 && !InBand(x) && (Mathf.Abs(y - 140f) < 7f || Mathf.Abs(y - 24f) < 7f))
+            {
+                float rx = Mathf.Repeat(x - 10f, 22f) - 11f, ry = Mathf.Abs(y - 140f) < 7f ? y - 140f : y - 24f;
+                if (rx * rx + ry * ry < 18f) c = Color.Lerp(Mul(Bases[k], 1.5f), Color.white, ry > 0f ? 0.25f : 0f);
+            }
+            if (k == 4 && !InBand(x))
+            {
+                float facet = Mathf.Repeat(x * 0.8f + y, 46f);
+                if (facet < 4f) c = Color.Lerp(c, Color.white, 0.45f);
+                else if (facet > 30f) c = Mul(c, 0.90f);
+                if (Sparkle(x, y, 82f, 120f, 9f) || Sparkle(x, y, 176f, 46f, 7f)) c = Color.white;
+            }
             float plate = RoundRect(x, y, 104f, 88f, 152f, 150f, 8f);
             if (plate < 0f)
             {
@@ -75,7 +88,26 @@ namespace RepairTown
             if (y < 18f) c = Color.Lerp(Mul(Bands[k], 0.9f), Bands[k], (y - 8f) / 10f);
             if (InBand(x)) c = Color.Lerp(Mul(Bands[k], 0.85f), Mul(Bands[k], 1.25f), y / 112f);
             if (y > 70f && y < 78f && x > 70f && x < 120f) c = Color.Lerp(c, Color.white, 0.35f);
+            if (k == 4)
+            {
+                // A cut gem on top of the diamond chest's lid.
+                float gx = Mathf.Abs(x - 128f), gy = y - 84f;
+                if (gy > -16f && gy < 14f && gx < 22f - Mathf.Abs(gy + 1f) * 0.9f) c = gy > 0f ? new Color(0.88f, 0.98f, 1f) : new Color(0.55f, 0.88f, 1f);
+                if (Sparkle(x, y, 196f, 88f, 8f)) c = Color.white;
+            }
+            if (k == 3 && !InBand(x) && Mathf.Abs(y - 40f) < 6f)
+            {
+                float rx = Mathf.Repeat(x - 10f, 22f) - 11f, ry = y - 40f;
+                if (rx * rx + ry * ry < 16f) c = Mul(Bases[k], 1.5f);
+            }
             return c;
+        }
+
+        // A four-pointed sparkle centred at (cx, cy).
+        private static bool Sparkle(float x, float y, float cx, float cy, float r)
+        {
+            float dx = Mathf.Abs(x - cx), dy = Mathf.Abs(y - cy);
+            return (dx < 1.6f && dy < r) || (dy < 1.6f && dx < r) || dx + dy < r * 0.35f;
         }
 
         private static Sprite Bake(int width, int height, System.Func<float, float, Color?> paint)

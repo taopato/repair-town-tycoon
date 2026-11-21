@@ -195,9 +195,10 @@ namespace RepairTown
         private static Sprite CandyButtonSprite()
         {
             if (candyButtonSprite != null) return candyButtonSprite;
-            const int size = 64;
-            const float radius = 16f;
-            const int lip = 6;
+            // Pill-shaped buttons with a darker lip at the bottom.
+            const int size = 96;
+            const float radius = 44f;
+            const int lip = 8;
             Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
             texture.filterMode = FilterMode.Bilinear;
             texture.wrapMode = TextureWrapMode.Clamp;
@@ -208,12 +209,12 @@ namespace RepairTown
                 float dx = Mathf.Max(radius - x - 0.5f, 0f, x - (size - radius) + 0.5f);
                 float dy = Mathf.Max(radius - y - 0.5f, 0f, y - (size - radius) + 0.5f);
                 float alpha = Mathf.Clamp01(radius + 0.5f - Mathf.Sqrt(dx * dx + dy * dy));
-                byte shade = (byte)(y < lip ? 178 : y > size - 4 ? 255 : 244);
+                byte shade = (byte)(y < lip ? 178 : y > size - 6 ? 255 : Mathf.RoundToInt(Mathf.Lerp(232f, 250f, y / (float)size)));
                 pixels[y * size + x] = new Color32(shade, shade, shade, (byte)(alpha * 255f));
             }
             texture.SetPixels32(pixels);
             texture.Apply();
-            candyButtonSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(18, 22, 18, 18));
+            candyButtonSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(46, 50, 46, 46));
             return candyButtonSprite;
         }
     }

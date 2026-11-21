@@ -127,8 +127,10 @@ namespace RepairTown
             labels["dailyRewardsLink"].text = T("dailyRewardsLink");
             labels["cityRewardsLink"].text = T("cityRewardsLink");
             labels["settingsLanguageLabel"].text = T("languageSetting");
-            buttons["settingsTurkish"].GetComponent<Image>().color = save.language == "tr" ? Teal : Road;
-            buttons["settingsEnglish"].GetComponent<Image>().color = save.language == "en" ? Teal : Road;
+            buttons["settingsTurkish"].GetComponent<Image>().color = save.language == "tr" ? Teal : new Color(0.90f, 0.87f, 0.80f);
+            buttons["settingsEnglish"].GetComponent<Image>().color = save.language == "en" ? Teal : new Color(0.90f, 0.87f, 0.80f);
+            labels["settingsTurkish"].color = save.language == "tr" ? Color.white : Navy;
+            labels["settingsEnglish"].color = save.language == "en" ? Color.white : Navy;
             labels["settingsSound"].text = T("soundSetting") + ": " + (save.soundEnabled ? T("on") : T("off"));
             labels["settingsHaptics"].text = T("hapticsSetting") + ": " + (!save.hapticsOff ? T("on") : T("off"));
             // Only iPhones have the Taptic Engine plugin; elsewhere the row would do nothing.

@@ -51,7 +51,13 @@ $shots = @(
     @('22-yenileme-insaati', @('--open', 'refit')),
     @('23-sehir-paneli',     @('--open', 'city')),
     @('24-magaza-elmas',     @('--open', 'store')),
-    @('25-yonetici-satiri',  @('--open', 'upgrades'))
+    @('25-yonetici-satiri',  @('--open', 'upgrades')),
+    @('26-oyun-salonu',      @('--open', 'arcade')),
+    @('27-hizli-tamir',      @('--open', 'quickfix')),
+    @('28-vida-avi',         @('--open', 'screw')),
+    @('29-kablo-bagla',      @('--open', 'wire')),
+    @('30-gunluk-odul',      @('--open', 'login')),
+    @('31-elmas-sandik',     @('--open', 'diamondChest'))
 )
 
 $failed = @()

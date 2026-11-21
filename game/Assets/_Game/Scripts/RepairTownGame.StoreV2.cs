@@ -35,6 +35,11 @@ namespace RepairTown
                 case "freeSub": return tr ? "15 dk altın" : "15 min of gold";
                 case "silverSub": return tr ? "90 dk altın + şans" : "90 min of gold + luck";
                 case "goldSub": return tr ? "5 saat altın + elmas" : "5 h of gold + diamonds";
+                case "ironChest": return tr ? "Metal" : "Iron";
+                case "ironSub": return tr ? "40 dk altın + şans" : "40 min of gold + luck";
+                case "diamondChest": return tr ? "Elmas" : "Diamond";
+                case "diamondSub": return tr ? "12 saat altın + 40–100 elmas" : "12 h of gold + 40–100 diamonds";
+                case "legend": return tr ? "EFSANEVİ" : "LEGENDARY";
                 case "bundleTitle": return tr ? "3 Altın Sandık" : "3 Gold Chests";
                 case "bundleSub": return tr ? "15 saatlik altın, hızlı tamir ve elmas şansı" : "15 h of gold, faster repairs and diamond chances";
                 case "goldSmall": return tr ? "4 saatlik altın" : "4 hours of gold";
@@ -88,39 +93,42 @@ namespace RepairTown
             Tile("shopOffer", new Vector2(0f, y - 110f), new Vector2(800f, 220f), new Color(0.98f, 0.60f, 0.20f), null, 0, () => PurchaseService.Buy(MonetizationRules.StarterPack), wide: true);
             OfferArt(buttons["shopOffer"].transform);
             y -= 244f;
-            y = SectionTitle("shopChestsTitle", y);
-            Color[] chestTops = { new Color(0.55f, 0.75f, 0.52f), new Color(0.56f, 0.68f, 0.82f), new Color(0.98f, 0.74f, 0.30f) };
-            string[] chestKeys = { "shopFree", "shopSilver", "shopGold" };
-            for (int i = 0; i < 3; i++)
+            y = SectionTitle("shopSectionChests", y);
+            // Five chests, cheapest first: wood (free), iron, silver, gold, diamond.
+            Color[] chestTops = { new Color(0.55f, 0.75f, 0.52f), new Color(0.58f, 0.62f, 0.68f), new Color(0.56f, 0.68f, 0.82f), new Color(0.98f, 0.74f, 0.30f), new Color(0.45f, 0.80f, 0.98f) };
+            string[] chestKeys = { "shopFree", "shopIron", "shopSilver", "shopGold", "shopDiamond" };
+            for (int i = 0; i < chestKeys.Length; i++)
             {
-                int kind = i;
-                Tile(chestKeys[i], new Vector2(-268f + i * 268f, y - 150f), new Vector2(256f, 300f), chestTops[i], null, 0, () => OpenChest(kind));
+                int kind = BoxRules.DisplayOrder[i];
+                Vector2 at = i < 3 ? new Vector2(-268f + i * 268f, y - 150f) : new Vector2(-134f + (i - 3) * 268f, y - 468f);
+                Tile(chestKeys[i], at, new Vector2(256f, 300f), chestTops[i], null, 0, () => OpenChest(kind));
                 ChestPicture(buttons[chestKeys[i]].transform, kind);
             }
-            y -= 318f;
+            Ribbon(buttons["shopDiamond"].transform, "shopDiamondTag", new Color(0.45f, 0.32f, 0.78f));
+            y -= 636f;
             Tile("shopBundle", new Vector2(0f, y - 64f), new Vector2(800f, 128f), new Color(0.90f, 0.55f, 0.20f), null, 0, () => PurchaseService.Buy(MonetizationRules.ChestBundle), wide: true);
             ChestPicture(buttons["shopBundle"].transform, BoxRules.Gold, wideRow: true);
             y -= 146f;
-            y = SectionTitle("shopGoldTitle", y);
+            y = SectionTitle("shopSectionGold", y);
             Tile("shopGoldSmall", new Vector2(-268f, y - 150f), new Vector2(256f, 300f), new Color(0.99f, 0.82f, 0.38f), CoinSprite(), 3, () => PurchaseService.Buy(MonetizationRules.GoldSmall));
             Tile("shopGoldBig", new Vector2(0f, y - 150f), new Vector2(256f, 300f), new Color(0.98f, 0.70f, 0.24f), CoinSprite(), 6, () => PurchaseService.Buy(MonetizationRules.GoldBig));
             Tile("shopSkip", new Vector2(268f, y - 150f), new Vector2(256f, 300f), new Color(0.62f, 0.56f, 0.86f), HourglassSprite(), 1, SkipHourWithDiamonds);
             Ribbon(buttons["shopGoldBig"].transform, "shopGoldBigTag", new Color(0.86f, 0.25f, 0.30f));
             y -= 318f;
-            Tile("shopSkipAd", new Vector2(0f, y - 54f), new Vector2(800f, 108f), new Color(0.99f, 0.78f, 0.30f), null, 0, SkipWithAd, wide: true);
+            Tile("shopSkipAd", new Vector2(0f, y - 54f), new Vector2(800f, 108f), new Color(0.99f, 0.78f, 0.30f), HourglassSprite(), 1, SkipWithAd, wide: true);
             y -= 126f;
             shopDiamondsY = -y;
-            y = SectionTitle("shopDiamondsTitle", y);
+            y = SectionTitle("shopSectionDiamonds", y);
             Tile("shopGems50", new Vector2(-268f, y - 150f), new Vector2(256f, 300f), new Color(0.55f, 0.82f, 0.95f), GemSprite(), 1, () => PurchaseService.Buy(MonetizationRules.Gems50));
             Tile("shopGems300", new Vector2(0f, y - 150f), new Vector2(256f, 300f), new Color(0.40f, 0.72f, 0.95f), GemSprite(), 3, () => PurchaseService.Buy(MonetizationRules.Gems300));
             Tile("shopGems1000", new Vector2(268f, y - 150f), new Vector2(256f, 300f), new Color(0.32f, 0.56f, 0.92f), GemSprite(), 5, () => PurchaseService.Buy(MonetizationRules.Gems1000));
             Ribbon(buttons["shopGems300"].transform, "shopGems300Tag", new Color(0.86f, 0.25f, 0.30f));
             Ribbon(buttons["shopGems1000"].transform, "shopGems1000Tag", new Color(0.20f, 0.55f, 0.40f));
             y -= 318f;
-            y = SectionTitle("shopMoreTitle", y);
+            y = SectionTitle("shopSectionMore", y);
             Tile("shopNoAds", new Vector2(0f, y - 60f), new Vector2(800f, 120f), new Color(0.93f, 0.44f, 0.33f), NoAdsSprite(), 1, () => PurchaseService.Buy(MonetizationRules.RemoveAds), wide: true);
             y -= 138f;
-            Tile("shopFriends", new Vector2(0f, y - 54f), new Vector2(800f, 108f), new Color(0.50f, 0.48f, 0.72f), null, 0, () => { shopPanel.SetActive(false); OpenFriendsPanel(); }, wide: true);
+            Tile("shopFriends", new Vector2(0f, y - 54f), new Vector2(800f, 108f), new Color(0.50f, 0.48f, 0.72f), GiftSprite(), 1, () => { shopPanel.SetActive(false); OpenFriendsPanel(); }, wide: true);
             y -= 126f;
             MakeButton("shopRestore", "", new Vector2(0f, y - 36f), new Vector2(460f, 66f), PurchaseService.Restore, false, Navy, false, shopContent);
             TopAnchor(buttons["shopRestore"].GetComponent<RectTransform>(), new Vector2(0f, y - 36f));
@@ -233,8 +241,8 @@ namespace RepairTown
             }
             else
             {
-                Stretch(title.rectTransform, 10f, 10f, size.y * 0.30f, size.y * 0.52f - (size.y * 0.30f) - 4f);
-                Stretch(sub.rectTransform, 10f, 10f, size.y * 0.20f + 4f, size.y * 0.10f);
+                Stretch(title.rectTransform, 10f, 10f, 106f, size.y * 0.52f - 110f);
+                Stretch(sub.rectTransform, 10f, 10f, 74f, 32f);
                 chip.anchorMin = chip.anchorMax = new Vector2(0.5f, 0f); chip.pivot = new Vector2(0.5f, 0f);
                 chip.anchoredPosition = new Vector2(0f, 12f); chip.sizeDelta = new Vector2(size.x - 34f, 58f);
             }
@@ -285,11 +293,11 @@ namespace RepairTown
         private void ChestPicture(Transform tile, int kind, bool wideRow = false)
         {
             RectTransform band = (RectTransform)tile.Find("Tile top");
-            float scale = wideRow ? 0.36f : 0.5f;
+            float scale = wideRow ? 0.26f : 0.5f;
             int copies = wideRow ? 3 : 1;
             for (int i = 0; i < copies; i++)
             {
-                float x = copies == 1 ? 0f : (i - 1) * 46f;
+                float x = copies == 1 ? 0f : (i - 1) * 40f;
                 UiPart("Chest body", band, new Vector2(x, -14f * scale * 2f), new Vector2(256f * scale, 160f * scale), ChestArt.Body(kind), Color.white);
                 UiPart("Chest lid", band, new Vector2(x, (80f + 56f - 14f) * scale), new Vector2(256f * scale, 112f * scale), ChestArt.Lid(kind), Color.white);
             }
@@ -353,10 +361,10 @@ namespace RepairTown
             ResetShopDayIfNeeded();
             DateTime now = DateTime.UtcNow;
             labels["shopTitle"].text = ST("shopTitle");
-            labels["shopChestsTitle"].text = SV("chests");
-            labels["shopGoldTitle"].text = SV("gold");
-            labels["shopDiamondsTitle"].text = SV("diamonds");
-            labels["shopMoreTitle"].text = SV("more");
+            labels["shopSectionChests"].text = SV("chests");
+            labels["shopSectionGold"].text = SV("gold");
+            labels["shopSectionDiamonds"].text = SV("diamonds");
+            labels["shopSectionMore"].text = SV("more");
             labels["shopLegal"].text = T("storeLegal");
             labels["shopRestore"].text = T("storeRestore");
             buttons["shopRestore"].interactable = PurchaseService.Ready;
@@ -371,7 +379,10 @@ namespace RepairTown
             TimeSpan wait = new TimeSpan(Math.Max(0L, save.freeChestReadyUtcTicks - now.Ticks));
             string countdown = ((int)wait.TotalHours).ToString("00") + ":" + wait.Minutes.ToString("00") + ":" + wait.Seconds.ToString("00");
             SetTile("shopFree", SV("freeChest"), SV("freeSub"), freeReady ? SV("free") : adOpen ? "▶ " + ST("freeAd").Split(' ')[0] : countdown, freeReady || adOpen, freeReady ? new Color(0.20f, 0.62f, 0.40f) : adOpen ? Gold : Road);
+            SetTile("shopIron", SV("ironChest"), SV("ironSub"), BoxRules.DiamondCost[BoxRules.Iron] + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
             SetTile("shopSilver", SV("silverChest"), SV("silverSub"), BoxRules.DiamondCost[BoxRules.Silver] + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
+            SetTile("shopDiamond", SV("diamondChest"), SV("diamondSub"), BoxRules.DiamondCost[BoxRules.Diamond] + " " + T("diamonds"), true, new Color(0.45f, 0.32f, 0.78f));
+            labels["shopDiamondTag"].text = SV("legend");
             SetTile("shopGold", SV("goldChest"), SV("goldSub"), BoxRules.DiamondCost[BoxRules.Gold] + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
             SetTile("shopBundle", SV("bundleTitle"), SV("bundleSub"), Price(MonetizationRules.ChestBundle), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
 

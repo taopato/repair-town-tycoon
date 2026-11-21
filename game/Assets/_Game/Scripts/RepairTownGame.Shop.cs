@@ -193,8 +193,9 @@ namespace RepairTown
             if (reward.diamonds > 0) lines += "\n+" + reward.diamonds + " " + T("diamonds");
             if (reward.speedMinutes > 0) lines += "\n" + reward.speedMinutes + " " + ST("fasterRepairs");
             Debug.Log("[Mağaza] Sandık " + kind + " açıldı: " + gold + " altın, " + reward.diamonds + " elmas, " + reward.speedMinutes + " dk hız");
-            shopPanel.SetActive(false);
-            StartCoroutine(PlayChestReveal(kind, lines));
+            if (shopPanel != null) shopPanel.SetActive(false);
+            if (chestPanel != null) StartCoroutine(PlayChestReveal(kind, lines));
+            else Notice(lines.Replace("\n", "  "));
             RefreshAll();
         }
 
