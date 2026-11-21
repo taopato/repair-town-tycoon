@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System.IO;
+using System.Text.RegularExpressions;
 using UnityEditor;
 using UnityEditor.Callbacks;
 using UnityEditor.iOS.Xcode;
@@ -25,6 +26,14 @@ namespace RepairTown.EditorTools
             PlistDocument plist = new PlistDocument();
             plist.ReadFromFile(plistPath);
             PlistElementDict root = plist.root;
+            // The Google Mobile Ads SDK raises an uncaught native NSException during launch
+            // when this key is absent. The Unity settings asset alone does not guarantee
+            // that the exported app's Info.plist contains it.
+            string adsSettings = Path.Combine(UnityEngine.Application.dataPath, "GoogleMobileAds", "Resources", "GoogleMobileAdsSettings.asset");
+            if (!File.Exists(adsSettings)) throw new FileNotFoundException("Google Mobile Ads settings are required for the iOS export", adsSettings);
+            Match appId = Regex.Match(File.ReadAllText(adsSettings), @"(?m)^\s*adMobIOSAppId:\s*(ca-app-pub-\d+~\d+)\s*$");
+            if (!appId.Success) throw new System.InvalidOperationException("Set a valid iOS AdMob app ID in Google Mobile Ads settings before exporting iOS.");
+            root.SetString("GADApplicationIdentifier", appId.Groups[1].Value);
             root.SetBoolean("ITSAppUsesNonExemptEncryption", false); // only the system's HTTPS
             root.SetBoolean("UIRequiresFullScreen", true);
             root.SetString("CFBundleDevelopmentRegion", "en");

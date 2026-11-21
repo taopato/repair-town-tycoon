@@ -62,14 +62,24 @@ if (-not (Test-Path -LiteralPath (Join-Path $outputPath 'Info.plist') -PathType 
 [xml]$builtPlist = Get-Content -LiteralPath (Join-Path $outputPath 'Info.plist') -Raw
 $builtNodes = @($builtPlist.plist.dict.ChildNodes | Where-Object NodeType -eq Element)
 $hasEncryptionDeclaration = $false
+$hasAdMobAppId = $false
 for ($i = 0; $i -lt $builtNodes.Count - 1; $i++) {
     if ($builtNodes[$i].Name -eq 'key' -and $builtNodes[$i].InnerText -eq 'ITSAppUsesNonExemptEncryption') {
         $hasEncryptionDeclaration = $builtNodes[$i + 1].Name -eq 'false'
         break
     }
 }
+for ($i = 0; $i -lt $builtNodes.Count - 1; $i++) {
+    if ($builtNodes[$i].Name -eq 'key' -and $builtNodes[$i].InnerText -eq 'GADApplicationIdentifier') {
+        $hasAdMobAppId = $builtNodes[$i + 1].Name -eq 'string' -and $builtNodes[$i + 1].InnerText -match '^ca-app-pub-\d+~\d+$'
+        break
+    }
+}
 if (-not $hasEncryptionDeclaration) {
     throw "iOS export is missing the expected encryption declaration. See $outputPath\Info.plist"
+}
+if (-not $hasAdMobAppId) {
+    throw "iOS export is missing GADApplicationIdentifier; Google Mobile Ads can abort on launch. See $outputPath\Info.plist"
 }
 
 & tar.exe -czf $archivePath -C $iosRoot RepairTown

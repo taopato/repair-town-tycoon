@@ -49,6 +49,11 @@ printf '%s' "$ASC_KEY_P8_BASE64" | base64 -D > "$KEY_PATH"
 
 cd "$PROJECT_DIR"
 
+if ! /usr/libexec/PlistBuddy -c 'Print :GADApplicationIdentifier' Info.plist | grep -Eq '^ca-app-pub-[0-9]+~[0-9]+$'; then
+  echo '::error::iOS app Info.plist has no valid GADApplicationIdentifier; Google Mobile Ads may abort at launch'
+  exit 1
+fi
+
 echo "== CocoaPods"
 if [ -f Podfile ]; then
   if ! grep -q "post_install" Podfile; then
