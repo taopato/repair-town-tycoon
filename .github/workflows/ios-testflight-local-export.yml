@@ -14,6 +14,10 @@ on:
         description: "Upload signed IPA to TestFlight"
         type: boolean
         default: true
+      symbolicate_launch_crash:
+        description: "Resolve the supplied iOS launch-crash offsets (diagnostic build only)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -80,6 +84,14 @@ jobs:
           PROFILE_BASE64: ${{ secrets.IOS_PROFILE_BASE64 }}
           UPLOAD: ${{ inputs.upload }}
         run: bash tools/ios/testflight.sh
+
+      - name: Resolve launch crash symbols
+        if: ${{ inputs.symbolicate_launch_crash }}
+        run: |
+          DSYM="$RUNNER_TEMP/repair-town-ios/RepairTown.xcarchive/dSYMs/UnityFramework.framework.dSYM/Contents/Resources/DWARF/UnityFramework"
+          if [ ! -f "$DSYM" ]; then echo "::error::UnityFramework dSYM missing"; exit 1; fi
+          xcrun dwarfdump --uuid "$DSYM"
+          xcrun atos -arch arm64 -o "$DSYM" -l 0x108e30000 0x108f0d990 0x108f0db0c
 
       - name: Remove the signing keychain
         if: always()
