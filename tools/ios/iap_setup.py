@@ -24,7 +24,7 @@ PRODUCTS = (
     ("gems_1000", "CONSUMABLE", "12.99", "1000 elmas", "1000 diamonds", "Oyun içinde 1000 elmas verir.", "Adds 1,000 diamonds to the game."),
     ("gold_small", "CONSUMABLE", "1.99", "4 saatlik altın", "4 hours of gold", "Dört saatlik oyun geliri kadar altın verir.", "Adds gold equal to four hours of game income."),
     ("gold_big", "CONSUMABLE", "4.99", "24 saatlik altın", "24 hours of gold", "Yirmi dört saatlik oyun geliri kadar altın verir.", "Adds gold equal to twenty-four hours of game income."),
-    ("chest_bundle", "CONSUMABLE", "5.99", "3 altın sandık", "3 gold chests", "Oyunda üç altın sandık açar.", "Opens three gold chests in the game."),
+    ("chest_bundle", "CONSUMABLE", "5.99", "3 altın sandık", "3 gold chests", "3 altın sandık Sandıklarım'a eklenir.", "3 gold chests are added to My chests."),
 )
 
 
@@ -69,9 +69,16 @@ def ensure_version(product_id):
 
 
 def ensure_localizations(version_id, row):
-    existing = {item["attributes"]["locale"] for item in pages(f"/v1/inAppPurchaseVersions/{version_id}/localizations?limit=100")}
+    existing = {item["attributes"]["locale"]: item for item in pages(f"/v1/inAppPurchaseVersions/{version_id}/localizations?limit=100")}
     for locale, name, description in (("tr", row[3], row[5]), ("en-US", row[4], row[6])):
         if locale in existing:
+            current = existing[locale]
+            if current["attributes"].get("name") != name or current["attributes"].get("description") != description:
+                call("PATCH", f"/v2/inAppPurchaseLocalizations/{current['id']}", {"data": {
+                    "type": "inAppPurchaseLocalizations", "id": current["id"],
+                    "attributes": {"name": name, "description": description},
+                }})
+                print("  Localization updated:", locale)
             continue
         payload = {"data": {"type": "inAppPurchaseLocalizations", "attributes": {
             "locale": locale, "name": name, "description": description,
