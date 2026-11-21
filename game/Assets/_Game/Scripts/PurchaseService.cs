@@ -107,6 +107,10 @@ namespace RepairTown
                 new ProductDefinition(MonetizationRules.StarterPack, ProductType.NonConsumable),
                 new ProductDefinition(MonetizationRules.Gems50, ProductType.Consumable),
                 new ProductDefinition(MonetizationRules.Gems300, ProductType.Consumable),
+                new ProductDefinition(MonetizationRules.Gems1000, ProductType.Consumable),
+                new ProductDefinition(MonetizationRules.GoldSmall, ProductType.Consumable),
+                new ProductDefinition(MonetizationRules.GoldBig, ProductType.Consumable),
+                new ProductDefinition(MonetizationRules.ChestBundle, ProductType.Consumable),
             });
         }
 

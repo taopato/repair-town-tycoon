@@ -5,7 +5,7 @@ namespace RepairTown
 {
     // Screenshot flags for tools/Capture-Screens.ps1 (Windows test build, never saves):
     //   --shot <name>        file name in Artifacts/Screenshots
-    //   --open <panel>       shop | chest | friends | lucky | match | building | workers | company | rewards | store | upgrades | settings | goals | city
+    //   --open <panel>       shop | chest | friends | lucky | match | building | workers | till | hourglass | resale | refit | store | city | upgrades | company | rewards | store | upgrades | settings | goals | city
     //   --focus-shop <0-3>   zoom into that workshop
     public sealed partial class RepairTownGame
     {
@@ -52,6 +52,18 @@ namespace RepairTown
                 case "settings": ToggleSettings(); break;
                 case "goals": ToggleGoalsPanel(); break;
                 case "city": ToggleCityPanel(); break;
+                case "till":
+                    EnsureTillArrays();
+                    for (int i = 0; i < shops.Length; i++) { RefreshTillCapacity(i); save.tills[i] = shops[i].state.unlocked ? tillCapacity[i] * (i + 1) / 2 : 0; }
+                    break;
+                case "hourglass": ToggleSkipTray(); break;
+                case "resale": GoToResaleStore(0); cameraController.Snap(); break;
+                case "refit":
+                    StartConstruction(0, BuildRules.LevelUp, 90);
+                    selectedShop = 0;
+                    cameraController.ZoomToShop(ShopCenter(0));
+                    cameraController.Snap();
+                    break;
             }
         }
     }

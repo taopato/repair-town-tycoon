@@ -62,6 +62,13 @@ namespace RepairTown
 
         private void BuildShopPanel()
         {
+            BuildShopPanelV2();
+            ReplaceRowIcon("luckyLink", GiftSprite());
+        }
+
+        // v19 list layout, kept for reference; v20 builds the storefront in RepairTownGame.StoreV2.cs.
+        private void BuildShopPanelV19()
+        {
             RestoreSpeedBoost();
             shopPanel = ModalCard("Shop", new Vector2(760f, 1080f), out Transform card);
             AddModalHeader(card, new Vector2(0f, 478f), new Vector2(720f, 92f));
@@ -111,8 +118,12 @@ namespace RepairTown
             if (labels.ContainsKey("luckyLink")) labels["luckyLink"].text = SideGamesRowText(0);
             if (labels.ContainsKey("matchLink")) labels["matchLink"].text = SideGamesRowText(1);
             if (!shopPanel.activeSelf) return;
+            RefreshShopUiV2();
+        }
+
+        private void RefreshShopUiV19()
+        {
             DateTime now = DateTime.UtcNow;
-            if (!BoxRules.SameUtcDay(save.shopDayUtcTicks, now)) { save.shopDayUtcTicks = now.Ticks; save.freeChestAdsToday = 0; save.skipAdsToday = 0; }
             labels["shopTitle"].text = ST("shopTitle");
             labels["shopChests"].text = ST("chests");
             labels["shopTime"].text = ST("timeSkips");
@@ -210,6 +221,7 @@ namespace RepairTown
             long gold = Math.Max(50, TimeSkipCoins(seconds));
             save.coins += gold;
             save.totalEarned += gold;
+            AdvanceBuilds(seconds);
             Save();
             Notice(ST("skipped") + " +" + gold.ToString("N0") + " " + T("coins"));
             Celebrate();

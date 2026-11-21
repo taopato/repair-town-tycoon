@@ -10,6 +10,7 @@ namespace RepairTown
         private readonly TextMesh[] roofSignTrade = new TextMesh[4];
         private readonly SpriteRenderer[] roofSignLogo = new SpriteRenderer[4];
         private readonly string[] roofSignShown = new string[4];
+        private readonly SpriteRenderer[] roofSignCompany = new SpriteRenderer[4];
 
         private void BuildRoofSign(ShopRuntime shop)
         {
@@ -31,7 +32,16 @@ namespace RepairTown
             logo.transform.position = root.TransformPoint(new Vector3(-2.35f, 0f, -0.14f));
             logo.transform.rotation = root.rotation;
             roofSignLogo[shop.index] = logo.GetComponent<SpriteRenderer>();
-            roofSignName[shop.index] = SignText(root, new Vector3(0.55f, 0.38f, -0.12f), Color.Lerp(shop.color, Navy, 0.55f), parent);
+            // The trade badge on the left says what the shop repairs; the company logo sits small at the top right.
+            roofSignLogo[shop.index].sprite = TradeArt.Badge(shop.index, shop.color);
+            roofSignRoot[shop.index] = root;
+            GameObject company = new GameObject("Roof sign company logo", typeof(SpriteRenderer));
+            company.transform.SetParent(parent, false);
+            company.transform.position = root.TransformPoint(new Vector3(2.85f, 0.62f, -0.16f));
+            company.transform.rotation = root.rotation;
+            company.transform.localScale = Vector3.one * 0.36f;
+            roofSignCompany[shop.index] = company.GetComponent<SpriteRenderer>();
+            roofSignName[shop.index] = SignText(root, new Vector3(0.45f, 0.38f, -0.12f), Color.Lerp(shop.color, Navy, 0.55f), parent);
             roofSignTrade[shop.index] = SignText(root, new Vector3(0.55f, -0.34f, -0.12f), Navy, parent);
             RefreshRoofSign(shop.index);
         }
@@ -100,7 +110,7 @@ namespace RepairTown
             FitText(roofSignName[index], 4.2f, 0.62f);
             roofSignTrade[index].text = trade.ToUpper(culture);
             FitText(roofSignTrade[index], 4.2f, 0.82f);
-            roofSignLogo[index].sprite = RoofLogoSprite();
+            if (roofSignCompany[index] != null) roofSignCompany[index].sprite = RoofLogoSprite();
         }
     }
 }

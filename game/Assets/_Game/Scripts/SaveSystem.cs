@@ -82,6 +82,13 @@ namespace RepairTown
         public long[] buildUntilUtcTicks = new long[4];
         public int[] buildKind = new int[4];
         public int[] buildAdUsed = new int[4];
+        // Tills and managers per workshop; purchases waiting to be paid out; quick-skip ads today.
+        public long[] tills = new long[4];
+        public bool[] managers = new bool[4];
+        public bool tillHintShown;
+        public long pendingPackSeconds;
+        public int pendingGoldChests;
+        public int quickSkipAdsToday;
         public string friendToken = "";
         public string friendCode = "";
         public string friendPlayerId = "";

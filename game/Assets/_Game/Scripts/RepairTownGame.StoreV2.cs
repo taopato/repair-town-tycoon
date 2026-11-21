@@ -1,0 +1,474 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Events;
+using UnityEngine.UI;
+
+namespace RepairTown
+{
+    // The Shop tab as a scrolling storefront: a starter offer, chest cards, gold and diamond packs for real money
+    // (Apple / Google in-app purchases), time skips and no-ads. Tiles have a coloured top with a picture, a name,
+    // one line of detail and a price chip.
+    public sealed partial class RepairTownGame
+    {
+        private ScrollRect shopScroll;
+        private RectTransform shopContent;
+        private float shopDiamondsY;
+        private static Sprite gemSprite, noAdsSprite;
+
+        private string SV(string key)
+        {
+            bool tr = save.language == "tr";
+            switch (key)
+            {
+                case "offerTitle": return tr ? "BAŞLANGIÇ PAKETİ" : "STARTER PACK";
+                case "offerBody": return tr ? "100 elmas  •  5.000 altın  •  reklamsız oyun" : "100 diamonds  •  5,000 gold  •  no ads";
+                case "offerOnce": return tr ? "Tek seferlik fırsat" : "One-time offer";
+                case "chests": return tr ? "SANDIKLAR" : "CHESTS";
+                case "gold": return tr ? "ALTIN" : "GOLD";
+                case "diamonds": return tr ? "ELMAS" : "DIAMONDS";
+                case "more": return tr ? "DAHA FAZLASI" : "MORE";
+                case "free": return tr ? "ÜCRETSİZ" : "FREE";
+                case "freeChest": return tr ? "Ücretsiz" : "Free";
+                case "silverChest": return tr ? "Gümüş" : "Silver";
+                case "goldChest": return tr ? "Altın" : "Gold";
+                case "freeSub": return tr ? "15 dk altın" : "15 min of gold";
+                case "silverSub": return tr ? "90 dk altın + şans" : "90 min of gold + luck";
+                case "goldSub": return tr ? "5 saat altın + elmas" : "5 h of gold + diamonds";
+                case "bundleTitle": return tr ? "3 Altın Sandık" : "3 Gold Chests";
+                case "bundleSub": return tr ? "15 saatlik altın, hızlı tamir ve elmas şansı" : "15 h of gold, faster repairs and diamond chances";
+                case "goldSmall": return tr ? "4 saatlik altın" : "4 hours of gold";
+                case "goldBig": return tr ? "24 saatlik altın" : "24 hours of gold";
+                case "skipHour": return tr ? "1 saat ileri" : "Skip 1 hour";
+                case "skipAdRow": return tr ? "Reklam izle: 30 dk ileri sar" : "Watch an ad: skip 30 min";
+                case "popular": return tr ? "EN POPÜLER" : "MOST POPULAR";
+                case "bestValue": return tr ? "EN İYİ DEĞER" : "BEST VALUE";
+                case "noAds": return tr ? "Reklamsız oyun" : "No ads";
+                case "noAdsSub": return tr ? "Otomatik reklamlar bir daha çıkmaz; ödüllü reklamlar isteğe bağlı kalır" : "Automatic ads never show again; rewarded ads stay optional";
+                case "owned": return tr ? "Alındı" : "Owned";
+                case "wait": return tr ? "Bekle" : "Wait";
+                case "packGold": return tr ? "Altın paketi eklendi:" : "Gold pack added:";
+                default: return key;
+            }
+        }
+
+        private void BuildShopPanelV2()
+        {
+            RestoreSpeedBoost();
+            shopPanel = ModalCard("Shop", new Vector2(860f, 1560f), out Transform card);
+            AddModalHeader(card, new Vector2(0f, 718f), new Vector2(820f, 96f));
+            StyleRibbonHeader(card, new Color(0.22f, 0.42f, 0.60f));
+            ModalLabel("shopTitle", new Vector2(-20f, 718f), new Vector2(620f, 62f), 40, Color.white, card);
+            MakeButton("shopX", "×", new Vector2(365f, 718f), new Vector2(66f, 58f), CloseShopPanel, false, Coral, false, card);
+
+            GameObject viewport = new GameObject("Shop viewport", typeof(RectTransform), typeof(RectMask2D), typeof(Image));
+            viewport.transform.SetParent(card, false);
+            RectTransform viewRect = viewport.GetComponent<RectTransform>();
+            viewRect.anchorMin = viewRect.anchorMax = viewRect.pivot = new Vector2(0.5f, 0.5f);
+            viewRect.anchoredPosition = new Vector2(0f, -38f);
+            viewRect.sizeDelta = new Vector2(830f, 1440f);
+            viewport.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
+            GameObject content = new GameObject("Shop content", typeof(RectTransform));
+            content.transform.SetParent(viewport.transform, false);
+            shopContent = content.GetComponent<RectTransform>();
+            shopContent.anchorMin = new Vector2(0.5f, 1f);
+            shopContent.anchorMax = new Vector2(0.5f, 1f);
+            shopContent.pivot = new Vector2(0.5f, 1f);
+            shopContent.anchoredPosition = Vector2.zero;
+            shopScroll = card.gameObject.AddComponent<ScrollRect>();
+            shopScroll.viewport = viewRect;
+            shopScroll.content = shopContent;
+            shopScroll.horizontal = false;
+            shopScroll.vertical = true;
+            shopScroll.movementType = ScrollRect.MovementType.Elastic;
+            shopScroll.scrollSensitivity = 30f;
+
+            float y = -12f;
+            // Starter offer.
+            Tile("shopOffer", new Vector2(0f, y - 110f), new Vector2(800f, 220f), new Color(0.98f, 0.60f, 0.20f), null, 0, () => PurchaseService.Buy(MonetizationRules.StarterPack), wide: true);
+            OfferArt(buttons["shopOffer"].transform);
+            y -= 244f;
+            y = SectionTitle("shopChestsTitle", y);
+            Color[] chestTops = { new Color(0.55f, 0.75f, 0.52f), new Color(0.56f, 0.68f, 0.82f), new Color(0.98f, 0.74f, 0.30f) };
+            string[] chestKeys = { "shopFree", "shopSilver", "shopGold" };
+            for (int i = 0; i < 3; i++)
+            {
+                int kind = i;
+                Tile(chestKeys[i], new Vector2(-268f + i * 268f, y - 150f), new Vector2(256f, 300f), chestTops[i], null, 0, () => OpenChest(kind));
+                ChestPicture(buttons[chestKeys[i]].transform, kind);
+            }
+            y -= 318f;
+            Tile("shopBundle", new Vector2(0f, y - 64f), new Vector2(800f, 128f), new Color(0.90f, 0.55f, 0.20f), null, 0, () => PurchaseService.Buy(MonetizationRules.ChestBundle), wide: true);
+            ChestPicture(buttons["shopBundle"].transform, BoxRules.Gold, wideRow: true);
+            y -= 146f;
+            y = SectionTitle("shopGoldTitle", y);
+            Tile("shopGoldSmall", new Vector2(-268f, y - 150f), new Vector2(256f, 300f), new Color(0.99f, 0.82f, 0.38f), CoinSprite(), 3, () => PurchaseService.Buy(MonetizationRules.GoldSmall));
+            Tile("shopGoldBig", new Vector2(0f, y - 150f), new Vector2(256f, 300f), new Color(0.98f, 0.70f, 0.24f), CoinSprite(), 6, () => PurchaseService.Buy(MonetizationRules.GoldBig));
+            Tile("shopSkip", new Vector2(268f, y - 150f), new Vector2(256f, 300f), new Color(0.62f, 0.56f, 0.86f), HourglassSprite(), 1, SkipHourWithDiamonds);
+            Ribbon(buttons["shopGoldBig"].transform, "shopGoldBigTag", new Color(0.86f, 0.25f, 0.30f));
+            y -= 318f;
+            Tile("shopSkipAd", new Vector2(0f, y - 54f), new Vector2(800f, 108f), new Color(0.99f, 0.78f, 0.30f), null, 0, SkipWithAd, wide: true);
+            y -= 126f;
+            shopDiamondsY = -y;
+            y = SectionTitle("shopDiamondsTitle", y);
+            Tile("shopGems50", new Vector2(-268f, y - 150f), new Vector2(256f, 300f), new Color(0.55f, 0.82f, 0.95f), GemSprite(), 1, () => PurchaseService.Buy(MonetizationRules.Gems50));
+            Tile("shopGems300", new Vector2(0f, y - 150f), new Vector2(256f, 300f), new Color(0.40f, 0.72f, 0.95f), GemSprite(), 3, () => PurchaseService.Buy(MonetizationRules.Gems300));
+            Tile("shopGems1000", new Vector2(268f, y - 150f), new Vector2(256f, 300f), new Color(0.32f, 0.56f, 0.92f), GemSprite(), 5, () => PurchaseService.Buy(MonetizationRules.Gems1000));
+            Ribbon(buttons["shopGems300"].transform, "shopGems300Tag", new Color(0.86f, 0.25f, 0.30f));
+            Ribbon(buttons["shopGems1000"].transform, "shopGems1000Tag", new Color(0.20f, 0.55f, 0.40f));
+            y -= 318f;
+            y = SectionTitle("shopMoreTitle", y);
+            Tile("shopNoAds", new Vector2(0f, y - 60f), new Vector2(800f, 120f), new Color(0.93f, 0.44f, 0.33f), NoAdsSprite(), 1, () => PurchaseService.Buy(MonetizationRules.RemoveAds), wide: true);
+            y -= 138f;
+            Tile("shopFriends", new Vector2(0f, y - 54f), new Vector2(800f, 108f), new Color(0.50f, 0.48f, 0.72f), null, 0, () => { shopPanel.SetActive(false); OpenFriendsPanel(); }, wide: true);
+            y -= 126f;
+            MakeButton("shopRestore", "", new Vector2(0f, y - 36f), new Vector2(460f, 66f), PurchaseService.Restore, false, Navy, false, shopContent);
+            TopAnchor(buttons["shopRestore"].GetComponent<RectTransform>(), new Vector2(0f, y - 36f));
+            y -= 84f;
+            Text legal = ContentText("shopLegal", new Vector2(0f, y - 30f), new Vector2(780f, 56f), 20, Road);
+            legal.alignment = TextAnchor.MiddleCenter;
+            y -= 72f;
+            MakeButton("shopClose", "", new Vector2(0f, y - 40f), new Vector2(560f, 76f), CloseShopPanel, false, Coral, false, shopContent);
+            TopAnchor(buttons["shopClose"].GetComponent<RectTransform>(), new Vector2(0f, y - 40f));
+            y -= 100f;
+            shopContent.sizeDelta = new Vector2(820f, -y);
+            BuildChestPanel();
+        }
+
+        private void CloseShopPanel()
+        {
+            shopPanel.SetActive(false);
+            RefreshAll();
+        }
+
+        // ---------- building blocks ----------
+
+        private static void TopAnchor(RectTransform rect, Vector2 centre)
+        {
+            rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 1f);
+            rect.pivot = new Vector2(0.5f, 0.5f);
+            rect.anchoredPosition = centre;
+        }
+
+        private float SectionTitle(string key, float y)
+        {
+            Text title = ContentText(key, new Vector2(-300f, y - 26f), new Vector2(220f, 40f), 26, Road);
+            title.font = buttonFont;
+            title.alignment = TextAnchor.MiddleLeft;
+            RectTransform line = UiPart("Section line", shopContent, Vector2.zero, new Vector2(560f, 3f), null, new Color(0.27f, 0.36f, 0.41f, 0.25f));
+            TopAnchor(line, new Vector2(110f, y - 26f));
+            return y - 56f;
+        }
+
+        private Text ContentText(string key, Vector2 centre, Vector2 size, int fontSize, Color color)
+        {
+            GameObject obj = new GameObject(key, typeof(RectTransform), typeof(Text));
+            obj.transform.SetParent(shopContent, false);
+            RectTransform rect = obj.GetComponent<RectTransform>();
+            rect.sizeDelta = size;
+            TopAnchor(rect, centre);
+            Text text = obj.GetComponent<Text>();
+            text.font = font;
+            text.fontSize = fontSize;
+            text.color = color;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 17;
+            text.resizeTextMaxSize = fontSize;
+            text.raycastTarget = false;
+            labels[key] = text;
+            return text;
+        }
+
+        // A tile: coloured top with a picture, then name, detail and a price chip. Wide tiles lay out in a row.
+        private void Tile(string key, Vector2 centre, Vector2 size, Color top, Sprite icon, int iconCount, UnityAction action, bool wide = false)
+        {
+            GameObject obj = new GameObject(key, typeof(RectTransform), typeof(Image), typeof(Button));
+            obj.transform.SetParent(shopContent, false);
+            RectTransform rect = obj.GetComponent<RectTransform>();
+            rect.sizeDelta = size;
+            TopAnchor(rect, centre);
+            Image face = obj.GetComponent<Image>();
+            face.sprite = RoundedUiSprite();
+            face.type = Image.Type.Sliced;
+            face.color = new Color(1f, 0.995f, 0.975f);
+            Shadow shadow = obj.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0.05f, 0.10f, 0.15f, 0.22f);
+            shadow.effectDistance = new Vector2(0f, -4f);
+            obj.AddComponent<ButtonPressFeedback>();
+            Button button = obj.GetComponent<Button>();
+            button.onClick.AddListener(action);
+            buttons[key] = button;
+
+            RectTransform band = UiPart("Tile top", obj.transform, Vector2.zero, Vector2.zero, RoundedUiSprite(), top);
+            band.GetComponent<Image>().type = Image.Type.Sliced;
+            if (wide)
+            {
+                band.anchorMin = new Vector2(0f, 0f); band.anchorMax = new Vector2(0f, 1f); band.pivot = new Vector2(0f, 0.5f);
+                band.anchoredPosition = new Vector2(8f, 0f); band.sizeDelta = new Vector2(size.y * 1.25f, -16f);
+            }
+            else
+            {
+                band.anchorMin = new Vector2(0f, 1f); band.anchorMax = new Vector2(1f, 1f); band.pivot = new Vector2(0.5f, 1f);
+                band.anchoredPosition = new Vector2(0f, -8f); band.sizeDelta = new Vector2(-16f, size.y * 0.48f);
+            }
+            if (icon != null) IconPile(band, icon, iconCount, wide ? size.y * 0.62f : 92f);
+
+            Text title = TileText(key + "Title", obj.transform, 27, Navy, true);
+            Text sub = TileText(key + "Sub", obj.transform, 20, Road, false);
+            RectTransform chip = UiPart("Price chip", obj.transform, Vector2.zero, Vector2.zero, CandyButtonSprite(), Teal);
+            chip.GetComponent<Image>().type = Image.Type.Sliced;
+            Text price = TileText(key + "Price", chip, 26, Color.white, true);
+            price.rectTransform.anchorMin = Vector2.zero; price.rectTransform.anchorMax = Vector2.one;
+            price.rectTransform.offsetMin = new Vector2(8f, 2f); price.rectTransform.offsetMax = new Vector2(-8f, -2f);
+            price.alignment = TextAnchor.MiddleCenter;
+            if (wide)
+            {
+                float left = 8f + size.y * 1.25f + 18f;
+                Stretch(title.rectTransform, left, 210f, size.y * 0.5f, size.y * 0.5f - 6f);
+                Stretch(sub.rectTransform, left, 210f, 6f, size.y * 0.5f - 4f);
+                title.alignment = TextAnchor.LowerLeft; sub.alignment = TextAnchor.UpperLeft;
+                chip.anchorMin = chip.anchorMax = new Vector2(1f, 0.5f); chip.pivot = new Vector2(1f, 0.5f);
+                chip.anchoredPosition = new Vector2(-16f, 0f); chip.sizeDelta = new Vector2(180f, 66f);
+            }
+            else
+            {
+                Stretch(title.rectTransform, 10f, 10f, size.y * 0.30f, size.y * 0.52f - (size.y * 0.30f) - 4f);
+                Stretch(sub.rectTransform, 10f, 10f, size.y * 0.20f + 4f, size.y * 0.10f);
+                chip.anchorMin = chip.anchorMax = new Vector2(0.5f, 0f); chip.pivot = new Vector2(0.5f, 0f);
+                chip.anchoredPosition = new Vector2(0f, 12f); chip.sizeDelta = new Vector2(size.x - 34f, 58f);
+            }
+            labels[key + "Chip"] = price;
+        }
+
+        // Positions a child by margins from the left, right and bottom, with a height.
+        private static void Stretch(RectTransform rect, float left, float right, float bottom, float height)
+        {
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.offsetMin = new Vector2(left, bottom);
+            rect.offsetMax = new Vector2(-right, bottom + height);
+        }
+
+        private Text TileText(string key, Transform parent, int fontSize, Color color, bool bold)
+        {
+            GameObject obj = new GameObject(key, typeof(RectTransform), typeof(Text));
+            obj.transform.SetParent(parent, false);
+            Text text = obj.GetComponent<Text>();
+            text.font = bold ? buttonFont : font;
+            text.fontSize = fontSize;
+            text.color = color;
+            text.alignment = TextAnchor.MiddleCenter;
+            text.resizeTextForBestFit = true;
+            text.resizeTextMinSize = 16;
+            text.resizeTextMaxSize = fontSize;
+            text.raycastTarget = false;
+            labels[key] = text;
+            return text;
+        }
+
+        // One to six of the same picture, slightly fanned, centred in the band.
+        private void IconPile(RectTransform band, Sprite icon, int count, float size)
+        {
+            count = Mathf.Max(1, count);
+            for (int i = 0; i < count; i++)
+            {
+                float t = count == 1 ? 0f : i / (float)(count - 1) - 0.5f;
+                Vector2 at = new Vector2(t * size * (count > 3 ? 1.3f : 0.9f), (i % 2 == 0 ? -6f : 8f) * (count > 1 ? 1f : 0f));
+                RectTransform part = UiPart("Tile icon", band, at, new Vector2(size, size), icon, Color.white);
+                part.localRotation = Quaternion.Euler(0f, 0f, t * -18f);
+                if (icon == GemSprite()) part.GetComponent<Image>().color = new Color(0.80f, 0.95f, 1f);
+            }
+        }
+
+        private void ChestPicture(Transform tile, int kind, bool wideRow = false)
+        {
+            RectTransform band = (RectTransform)tile.Find("Tile top");
+            float scale = wideRow ? 0.36f : 0.5f;
+            int copies = wideRow ? 3 : 1;
+            for (int i = 0; i < copies; i++)
+            {
+                float x = copies == 1 ? 0f : (i - 1) * 46f;
+                UiPart("Chest body", band, new Vector2(x, -14f * scale * 2f), new Vector2(256f * scale, 160f * scale), ChestArt.Body(kind), Color.white);
+                UiPart("Chest lid", band, new Vector2(x, (80f + 56f - 14f) * scale), new Vector2(256f * scale, 112f * scale), ChestArt.Lid(kind), Color.white);
+            }
+        }
+
+        private void OfferArt(Transform tile)
+        {
+            RectTransform band = (RectTransform)tile.Find("Tile top");
+            UiPart("Offer glow", band, Vector2.zero, new Vector2(230f, 230f), SunburstSprite(), new Color(1f, 0.95f, 0.70f, 0.45f));
+            UiPart("Offer coins", band, new Vector2(-36f, -28f), new Vector2(96f, 96f), CoinSprite(), Color.white);
+            UiPart("Offer gem", band, new Vector2(38f, 22f), new Vector2(92f, 92f), GemSprite(), new Color(0.80f, 0.95f, 1f));
+        }
+
+        private void Ribbon(Transform tile, string key, Color color)
+        {
+            RectTransform tag = UiPart("Tile ribbon", tile, Vector2.zero, new Vector2(200f, 40f), RoundedUiSprite(), color);
+            tag.GetComponent<Image>().type = Image.Type.Sliced;
+            tag.anchorMin = tag.anchorMax = new Vector2(0.5f, 1f);
+            tag.pivot = new Vector2(0.5f, 0.5f);
+            tag.anchoredPosition = new Vector2(0f, 0f);
+            Text text = TileText(key, tag, 20, Color.white, true);
+            text.rectTransform.anchorMin = Vector2.zero; text.rectTransform.anchorMax = Vector2.one;
+            text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
+        }
+
+        private static Sprite GemSprite()
+        {
+            if (gemSprite != null) return gemSprite;
+            Vector2[] shape = { new Vector2(48f, 8f), new Vector2(90f, 56f), new Vector2(74f, 80f), new Vector2(22f, 80f), new Vector2(6f, 56f) };
+            gemSprite = SmoothSprite(96, (x, y) =>
+            {
+                if (!InPolygon(shape, x, y)) return false;
+                // Facet lines left as gaps.
+                bool table = Mathf.Abs(y - 58f) < 1.6f && x > 12f && x < 84f;
+                bool facetL = Mathf.Abs((x - 34f) - (y - 58f) * -0.6f) < 1.4f && y < 58f;
+                bool facetR = Mathf.Abs((x - 62f) - (y - 58f) * 0.6f) < 1.4f && y < 58f;
+                return !table && !facetL && !facetR;
+            });
+            return gemSprite;
+        }
+
+        private static Sprite NoAdsSprite()
+        {
+            if (noAdsSprite != null) return noAdsSprite;
+            noAdsSprite = SmoothSprite(96, (x, y) =>
+            {
+                float dx = x - 48f, dy = y - 48f, d = Mathf.Sqrt(dx * dx + dy * dy);
+                bool ring = d <= 42f && d >= 34f;
+                bool slash = Mathf.Abs(dx + dy) < 5f && d < 38f;
+                bool screen = x >= 26f && x <= 70f && y >= 36f && y <= 62f && !(x >= 30f && x <= 66f && y >= 40f && y <= 58f);
+                return ring || slash || screen;
+            });
+            return noAdsSprite;
+        }
+
+        // ---------- refresh ----------
+
+        private void RefreshShopUiV2()
+        {
+            if (!shopPanel.activeSelf) return;
+            ResetShopDayIfNeeded();
+            DateTime now = DateTime.UtcNow;
+            labels["shopTitle"].text = ST("shopTitle");
+            labels["shopChestsTitle"].text = SV("chests");
+            labels["shopGoldTitle"].text = SV("gold");
+            labels["shopDiamondsTitle"].text = SV("diamonds");
+            labels["shopMoreTitle"].text = SV("more");
+            labels["shopLegal"].text = T("storeLegal");
+            labels["shopRestore"].text = T("storeRestore");
+            buttons["shopRestore"].interactable = PurchaseService.Ready;
+            labels["shopClose"].text = ST("close");
+
+            bool offer = !save.starterPackClaimed;
+            if (buttons["shopOffer"].gameObject.activeSelf != offer) buttons["shopOffer"].gameObject.SetActive(offer);
+            SetTile("shopOffer", SV("offerTitle"), SV("offerBody") + "\n" + SV("offerOnce"), Price(MonetizationRules.StarterPack), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
+
+            bool freeReady = BoxRules.FreeBoxReady(save.freeChestReadyUtcTicks, now);
+            bool adOpen = !freeReady && AdService.RewardedReady && save.freeChestAdsToday < BoxRules.FreeBoxAdsPerDay;
+            TimeSpan wait = new TimeSpan(Math.Max(0L, save.freeChestReadyUtcTicks - now.Ticks));
+            string countdown = ((int)wait.TotalHours).ToString("00") + ":" + wait.Minutes.ToString("00") + ":" + wait.Seconds.ToString("00");
+            SetTile("shopFree", SV("freeChest"), SV("freeSub"), freeReady ? SV("free") : adOpen ? "▶ " + ST("freeAd").Split(' ')[0] : countdown, freeReady || adOpen, freeReady ? new Color(0.20f, 0.62f, 0.40f) : adOpen ? Gold : Road);
+            SetTile("shopSilver", SV("silverChest"), SV("silverSub"), BoxRules.DiamondCost[BoxRules.Silver] + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
+            SetTile("shopGold", SV("goldChest"), SV("goldSub"), BoxRules.DiamondCost[BoxRules.Gold] + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
+            SetTile("shopBundle", SV("bundleTitle"), SV("bundleSub"), Price(MonetizationRules.ChestBundle), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
+
+            SetTile("shopGoldSmall", SV("goldSmall"), "+" + PackGold(MonetizationRules.GoldSmall).ToString("N0"), Price(MonetizationRules.GoldSmall), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
+            SetTile("shopGoldBig", SV("goldBig"), "+" + PackGold(MonetizationRules.GoldBig).ToString("N0"), Price(MonetizationRules.GoldBig), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
+            labels["shopGoldBigTag"].text = SV("popular");
+            SetTile("shopSkip", SV("skipHour"), "+" + TimeSkipCoins(3600).ToString("N0") + " " + T("coins"), BoxRules.SkipHourDiamonds + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
+            bool skipAd = save.skipAdsToday < BoxRules.SkipAdsPerDay && AdService.RewardedReady;
+            SetTile("shopSkipAd", SV("skipAdRow"), ST("today") + " " + save.skipAdsToday + "/" + BoxRules.SkipAdsPerDay + "  •  +" + TimeSkipCoins(1800).ToString("N0") + " " + T("coins"), skipAd ? "▶ " + VT("watchAd") : SV("wait"), skipAd, Gold);
+
+            SetTile("shopGems50", "50", T("diamonds"), Price(MonetizationRules.Gems50), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
+            SetTile("shopGems300", "300", T("diamonds"), Price(MonetizationRules.Gems300), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
+            SetTile("shopGems1000", "1000", T("diamonds"), Price(MonetizationRules.Gems1000), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
+            labels["shopGems300Tag"].text = SV("popular");
+            labels["shopGems1000Tag"].text = SV("bestValue");
+            SetTile("shopNoAds", SV("noAds"), SV("noAdsSub"), save.removeAds ? SV("owned") : Price(MonetizationRules.RemoveAds), PurchaseService.Ready && !save.removeAds, new Color(0.20f, 0.62f, 0.40f));
+            string[] friends = ST("friendsLink").Split('\n');
+            SetTile("shopFriends", friends[0], friends.Length > 1 ? friends[1] : "", "›", true, Navy);
+        }
+
+        private void SetTile(string key, string title, string sub, string price, bool interactable, Color chip)
+        {
+            if (labels[key + "Title"].text != title) labels[key + "Title"].text = title;
+            if (labels[key + "Sub"].text != sub) labels[key + "Sub"].text = sub;
+            if (labels[key + "Price"].text != price) labels[key + "Price"].text = price;
+            buttons[key].interactable = interactable;
+            Image chipImage = labels[key + "Price"].transform.parent.GetComponent<Image>();
+            chipImage.color = interactable ? chip : new Color(0.62f, 0.66f, 0.68f);
+        }
+
+        private static string Price(string productId) { return PurchaseService.PriceText(productId); }
+
+        // Gold a pack gives now: hours of this town's income, never less than a floor.
+        private long PackGold(string productId)
+        {
+            double seconds = MonetizationRules.PackSeconds(productId);
+            long floor = MonetizationRules.PackFloor(productId);
+            return Math.Max(floor, TimeSkipCoins(seconds));
+        }
+
+        // Purchases that pay out in game terms (gold by income, chests) are turned into rewards here.
+        private void ClaimPendingPacks()
+        {
+            if (save.pendingPackSeconds > 0)
+            {
+                double seconds = save.pendingPackSeconds;
+                long floor = MonetizationRules.FloorForSeconds(seconds);
+                save.pendingPackSeconds = 0;
+                long gold = Math.Max(floor, TimeSkipCoins(seconds));
+                PlayerProfileStats.CreditCoins(save, gold);
+                Celebrate();
+                Notice(SV("packGold") + " +" + gold.ToString("N0") + " " + T("coins"));
+                Debug.Log("[Mağaza] Altın paketi: " + gold);
+            }
+            if (save.pendingGoldChests > 0)
+            {
+                int count = save.pendingGoldChests;
+                save.pendingGoldChests = 0;
+                RevealChestBundle(count);
+            }
+            Save();
+        }
+
+        // Several gold chests at once: rewards added together, shown with one reveal.
+        private void RevealChestBundle(int count)
+        {
+            long gold = 0; int diamonds = 0, speed = 0;
+            for (int i = 0; i < count; i++)
+            {
+                BoxRules.Reward reward = BoxRules.Open(BoxRules.Gold, UnityEngine.Random.value);
+                gold += Math.Max(50, TimeSkipCoins(reward.goldMinutes * 60d));
+                diamonds += reward.diamonds;
+                speed += reward.speedMinutes;
+            }
+            PlayerProfileStats.CreditCoins(save, gold);
+            save.diamonds += diamonds;
+            if (speed > 0)
+            {
+                long from = Math.Max(save.speedBoostUntilUtcTicks, DateTime.UtcNow.Ticks);
+                save.speedBoostUntilUtcTicks = from + TimeSpan.FromMinutes(speed).Ticks;
+                RestoreSpeedBoost();
+            }
+            Save();
+            string lines = count + " × " + SV("goldChest") + "\n+" + gold.ToString("N0") + " " + T("coins");
+            if (diamonds > 0) lines += "\n+" + diamonds + " " + T("diamonds");
+            if (speed > 0) lines += "\n" + speed + " " + ST("fasterRepairs");
+            if (shopPanel != null) shopPanel.SetActive(false);
+            StartCoroutine(PlayChestReveal(BoxRules.Gold, lines));
+            RefreshAll();
+        }
+
+        private void OpenShopAtDiamonds()
+        {
+            OpenShopPanel();
+            Canvas.ForceUpdateCanvases();
+            float span = Mathf.Max(1f, shopContent.sizeDelta.y - shopScroll.viewport.rect.height);
+            shopScroll.verticalNormalizedPosition = Mathf.Clamp01(1f - (shopDiamondsY - 10f) / span);
+        }
+    }
+}

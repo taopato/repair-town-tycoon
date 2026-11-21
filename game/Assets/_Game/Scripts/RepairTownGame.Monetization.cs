@@ -12,6 +12,7 @@ namespace RepairTown
         private GameObject offlinePanel;
         private readonly Button[] lotBubbles = new Button[4];
         private int upgradePurchasesWhileOpen;
+        private int interstitialsThisSession;
         private float nextMonetizationRefresh;
         private bool offlineDoubled;
 
@@ -26,6 +27,7 @@ namespace RepairTown
             if (!MonetizationRules.GrantPurchase(save, productId, orderId)) return;
             PlaySound(purchaseSound);
             Notice(T("purchaseThanks"));
+            ClaimPendingPacks();
             Save();
             RefreshAll();
         }
@@ -72,13 +74,16 @@ namespace RepairTown
         {
             if (upgradePurchasesWhileOpen == 0 || AdService.Instance == null) return;
             upgradePurchasesWhileOpen = 0;
+            if (interstitialsThisSession >= MonetizationRules.MaxInterstitialsPerSession) return;
             float now = Time.realtimeSinceStartup;
             if (!MonetizationRules.InterstitialAllowed(save, now, now - AdService.Instance.LastInterstitialAt, now - AdService.Instance.LastRewardedAt)) return;
-            AdService.TryShowInterstitial();
+            if (AdService.TryShowInterstitial()) interstitialsThisSession++;
         }
 
+        // Diamond counter, "not enough diamonds" and the old store links open the new shop at the diamond packs.
         private void OpenStore()
         {
+            if (shopPanel != null) { OpenShopAtDiamonds(); return; }
             if (upgradesPanel != null) upgradesPanel.SetActive(false);
             if (workerPanel != null) workerPanel.SetActive(false);
             if (rewardsPanel != null) rewardsPanel.SetActive(false);
@@ -221,7 +226,7 @@ namespace RepairTown
         {
             return (storePanel != null && storePanel.activeSelf) || (offlinePanel != null && offlinePanel.activeSelf)
                 || (companyPanel != null && companyPanel.activeSelf) || (miniGamePanel != null && miniGamePanel.activeSelf)
-                || (campaignPanel != null && campaignPanel.activeSelf) || (moveCityPanel != null && moveCityPanel.activeSelf) || ShopPanelOpen() || FriendsPanelOpen() || SideGamePanelOpen();
+                || (campaignPanel != null && campaignPanel.activeSelf) || (moveCityPanel != null && moveCityPanel.activeSelf) || ShopPanelOpen() || FriendsPanelOpen() || SideGamePanelOpen() || ResalePanelOpen();
         }
 
         private void RefreshMonetizationUi()

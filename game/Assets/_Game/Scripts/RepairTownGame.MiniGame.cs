@@ -127,12 +127,16 @@ namespace RepairTown
             RefreshAll();
         }
 
-        // Coins the shops would earn live in this many seconds (offline income without its efficiency cut).
+        // Coins the shops would earn live in this many seconds. Not capped like offline income: a "5 hours of gold"
+        // chest or a 24-hour gold pack pays its full time.
         private long TimeSkipCoins(double seconds)
         {
+            if (seconds <= 0d) return 0;
             EnsureOfflineTuning();
-            long offline = EconomyRules.OfflineReward(new[] { save.appliances, save.phones, save.computers, save.bicycles }, offlineTuning, seconds);
-            return CityRules.ScaleReward((long)(offline / EconomyRules.OfflineEfficiency), save.cityIndex);
+            ShopSave[] states = { save.appliances, save.phones, save.computers, save.bicycles };
+            double perSecond = 0d;
+            for (int i = 0; i < states.Length; i++) perSecond += RegisterRules.IncomePerSecond(i, states[i], offlineTuning[i]);
+            return CityRules.ScaleReward((long)Math.Floor(perSecond * seconds), save.cityIndex);
         }
 
         private void TickMiniGame(float dt)

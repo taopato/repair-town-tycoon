@@ -104,10 +104,11 @@ namespace RepairTown
                 T("cityMainGoals") + " " + Math.Min(save.mission, MissionRewards.Length) + "/7  •  " + T("cityDevelopment") + " " + CityCompletionService.DevelopmentLevel(save) + "/10\n" + T("cityUpgradeReminder");
             labels["cityStoreOne"].text = T("electronicsStore") + "  +" + ResaleIncome(save.city.electronics, 8) + "/20s";
             labels["cityStoreTwo"].text = T("furnishingsStore") + "  +" + ResaleIncome(save.city.furnishings, 12) + "/20s";
-            labels["cityStoreOneUpgrade"].text = ResaleUpgradeLabel(save.city.electronics, 0);
-            labels["cityStoreTwoUpgrade"].text = ResaleUpgradeLabel(save.city.furnishings, 1);
-            buttons["cityStoreOneUpgrade"].interactable = save.computers.unlocked && (!save.city.electronics.unlocked ? save.coins >= 750 : save.city.electronics.shelves < 3 ? save.coins >= 180L * (save.city.electronics.shelves + 1) : save.city.electronics.storage < 3 ? save.coins >= 220L * (save.city.electronics.storage + 1) : save.city.electronics.sales < 3 && save.coins >= 260L * (save.city.electronics.sales + 1));
-            buttons["cityStoreTwoUpgrade"].interactable = save.computers.unlocked && (!save.city.furnishings.unlocked ? save.coins >= 1400 : save.city.furnishings.shelves < 3 ? save.coins >= 360L * (save.city.furnishings.shelves + 1) : save.city.furnishings.storage < 3 ? save.coins >= 440L * (save.city.furnishings.storage + 1) : save.city.furnishings.sales < 3 && save.coins >= 520L * (save.city.furnishings.sales + 1));
+            // The rows only take you to the store; upgrading happens on the store's own card.
+            labels["cityStoreOneUpgrade"].text = game.VT("goTo") + "  ›\n" + ResaleUpgradeLabel(save.city.electronics, 0);
+            labels["cityStoreTwoUpgrade"].text = game.VT("goTo") + "  ›\n" + ResaleUpgradeLabel(save.city.furnishings, 1);
+            buttons["cityStoreOneUpgrade"].interactable = save.computers.unlocked;
+            buttons["cityStoreTwoUpgrade"].interactable = save.computers.unlocked;
             labels["cityFinalHint"].text = T("cityFinalHint") + " " + Math.Min(120, TotalSavedJobs()) + "/120";
             labels["cityFinal"].text = save.city.finalContractClaimed ? T("cityFinalDone") : T("cityFinalClaim");
             buttons["cityFinal"].interactable = !save.city.finalContractClaimed && save.mission >= MissionRewards.Length && TotalSavedJobs() >= 120 && save.city.electronics.unlocked && save.city.furnishings.unlocked;
@@ -134,9 +135,12 @@ namespace RepairTown
             bool hapticsShown = Haptics.Supported || Application.isEditor;
             if (buttons["settingsHaptics"].gameObject.activeSelf != hapticsShown) buttons["settingsHaptics"].gameObject.SetActive(hapticsShown);
             // Without the haptics row, privacy takes the whole width instead of leaving a gap on the left.
-            RectTransform privacyRow = buttons["settingsPrivacy"].GetComponent<RectTransform>();
-            privacyRow.anchoredPosition = new Vector2(hapticsShown ? 147f : 0f, -355f);
-            privacyRow.sizeDelta = new Vector2(hapticsShown ? 280f : 580f, 66f);
+            if (!game.settingsRestyled)
+            {
+                RectTransform privacyRow = buttons["settingsPrivacy"].GetComponent<RectTransform>();
+                privacyRow.anchoredPosition = new Vector2(hapticsShown ? 147f : 0f, -355f);
+                privacyRow.sizeDelta = new Vector2(hapticsShown ? 280f : 580f, 66f);
+            }
             labels["settingsProfile"].text = T("profileOpen");
             labels["settingsPhoto"].text = T("photoMode");
             labels["settingsClose"].text = T("continue");

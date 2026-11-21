@@ -330,6 +330,12 @@ namespace RepairTown
             Haptics.Enabled = !save.hapticsOff;
             BootStep("guide", BuildGuide);
             BootStep("language", BuildLanguageToggle);
+            BootStep("tills", BuildTills);
+            BootStep("hourglass", BuildHourglass);
+            BootStep("resale", BuildResalePanel);
+            BootStep("manager", AddManagerRow);
+            BootStep("restyle", RestyleV20);
+            BootStep("packs", ClaimPendingPacks);
             BootMark("core:start");
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
             RefreshAll();
@@ -563,8 +569,8 @@ namespace RepairTown
                 save.computers.unlocked = true;
                 save.appliances.stations = 3;
                 RefreshAll();
-                buttons["cityStoreOneUpgrade"].onClick.Invoke();
-                for (int i = 0; i < 9; i++) buttons["cityStoreOneUpgrade"].onClick.Invoke();
+                UpgradeResaleStore(0);
+                for (int i = 0; i < 9; i++) UpgradeResaleStore(0);
                 bool storeButtons = save.city.electronics.unlocked && save.city.electronics.shelves == 3 && save.city.electronics.storage == 3 && save.city.electronics.sales == 3 && ResaleIncome(save.city.electronics, 8) == 80;
                 for (int i = 0; i < 5; i++) buttons["workerCoinSkill"].onClick.Invoke();
                 bool coinTraining = save.appliances.workerSkills[0] == 5 && save.diamonds == 5;
@@ -1063,6 +1069,10 @@ namespace RepairTown
             TickPhoto();
             TickRatePrompt();
             SafeTick("Ses", tickAmbience, Time.unscaledDeltaTime);
+            if (tickV20 == null) { tickV20 = dt => TickHourglass(); tickBuilders = dt => TickBuilders(dt); }
+            if (tickTills != null) SafeTick("Kasa", tickTills, Time.unscaledDeltaTime);
+            SafeTick("Kum saati", tickV20, Time.unscaledDeltaTime);
+            SafeTick("İnşaatçılar", tickBuilders, Time.unscaledDeltaTime);
             if (saveDirty && Time.unscaledTime >= nextAutoSave)
             {
                 nextAutoSave = Time.unscaledTime + 5f;
@@ -1077,6 +1087,7 @@ namespace RepairTown
         }
 
         private void MarkSaveDirty() { saveDirty = true; }
+        private Action<float> tickV20, tickBuilders;
 
         private void RequestRefresh() { uiRefreshPending = true; }
 
@@ -1165,8 +1176,7 @@ namespace RepairTown
                 Vector3 storeCenter = ResaleCenter(store);
                 if (Mathf.Abs(point.x - storeCenter.x) > 5f || Mathf.Abs(point.z - storeCenter.z) > 5f) continue;
                 FocusResaleStore(store);
-                cityPanel.SetActive(true);
-                RefreshAll();
+                OpenResalePanel(store);
                 return;
             }
             if (cameraController.ZoomedIn) cameraController.ZoomOut();
@@ -1307,7 +1317,8 @@ namespace RepairTown
             if (save.language != "tr" && save.language != "en") save.language = Application.systemLanguage == SystemLanguage.Turkish ? "tr" : "en";
             if (hadSave)
             {
-                offlineEarned = CalculateOfflineReward(save, DateTime.UtcNow);
+                // Shops with a manager earned while away; the others only filled their till.
+                offlineEarned = SplitOfflineIncome(DateTime.UtcNow);
                 if (offlineEarned > 0) PlayerProfileStats.CreditCoins(save, offlineEarned);
             }
             DailyMissions.EnsureCurrent(save, DateTime.UtcNow);
@@ -2176,7 +2187,8 @@ namespace RepairTown
                 if (customer.TryMarkPaid())
                 {
                     long reward = (long)Math.Round(customer.reward * CampaignRules.IncomeMultiplier(save, DateTime.UtcNow) * NightShiftRules.IncomeFactor(customer.shop.state.nightShift, currentDaylight));
-                    PlayerProfileStats.CreditCoins(save, reward);
+                    // Into the shop's till (or straight to the player when a manager runs the shop).
+                    reward = PayIntoShop(shop, reward, station.position);
                     if (customer.vip && UnityEngine.Random.value < 0.35f) { save.diamonds++; Notice(T("vipDiamond")); }
                     completedJobIncome += reward;
                     PlaySound(rewardSound);
@@ -2186,8 +2198,8 @@ namespace RepairTown
                     else if (shop.index == 1) save.phoneJobs++;
                     else if (shop.index == 2) save.computerJobs++;
                     else save.bicycleJobs++;
-                    if (rewardPopups != null) rewardPopups.Show(station.position + new Vector3(0f, 2.1f, 0f), "+" + reward);
-                    FlyCoins(station.position + new Vector3(0f, 1.4f, 0f));
+                    if (reward > 0 && rewardPopups != null) rewardPopups.Show(station.position + new Vector3(0f, 2.1f, 0f), "+" + reward);
+                    if (reward > 0 && ManagerHired(shop.index)) FlyCoins(station.position + new Vector3(0f, 1.4f, 0f));
                     EmoteBubble.Show(customer.body, UnityEngine.Random.value < 0.3f ? "emote_heart" : "emote_faceHappy", 1.6f);
                     CheckMissions();
                     MarkSaveDirty();
@@ -3718,6 +3730,9 @@ namespace RepairTown
             RefreshSkyUi();
             RefreshNightShiftUi();
             RefreshShopUi();
+            RefreshManagerRow();
+            RefreshResalePanel();
+            RefreshSkipTray();
             RefreshConstructionCard();
             RefreshRoofSigns();
             RefreshLotSigns();

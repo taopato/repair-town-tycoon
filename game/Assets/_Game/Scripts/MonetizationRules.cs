@@ -9,15 +9,22 @@ namespace RepairTown
         public const string StarterPack = "starter_pack";
         public const string Gems50 = "gems_50";
         public const string Gems300 = "gems_300";
-        public static readonly string[] Products = { RemoveAds, StarterPack, Gems50, Gems300 };
+        public const string Gems1000 = "gems_1000";
+        public const string GoldSmall = "gold_small";
+        public const string GoldBig = "gold_big";
+        public const string ChestBundle = "chest_bundle";
+        public static readonly string[] Products = { RemoveAds, StarterPack, Gems50, Gems300, Gems1000, GoldSmall, GoldBig, ChestBundle };
+        public const int BundleChests = 3;
 
         public static readonly TimeSpan BoostPerAd = TimeSpan.FromMinutes(5);
         public static readonly TimeSpan MaxBoost = TimeSpan.FromMinutes(30);
         public const int DiamondsPerAd = 3;
         public const int DiamondAdsPerDay = 5;
         public const long MinOfflineForDouble = 100;
-        public const double FirstInterstitialAfterSeconds = 360;
-        public const double InterstitialGapSeconds = 240;
+        // Automatic ads are rare: not in the first 15 minutes, then at most one every 10 minutes and 3 per session.
+        public const double FirstInterstitialAfterSeconds = 900;
+        public const double InterstitialGapSeconds = 600;
+        public const int MaxInterstitialsPerSession = 3;
         public const double QuietAfterRewardedSeconds = 120;
         public const int StarterDiamonds = 100;
         public const long StarterCoins = 5000;
@@ -115,9 +122,29 @@ namespace RepairTown
                 case Gems300:
                     save.diamonds += 300;
                     break;
+                case Gems1000:
+                    save.diamonds += 1000;
+                    break;
+                case GoldSmall:
+                case GoldBig:
+                    save.pendingPackSeconds += (long)PackSeconds(productId);
+                    break;
+                case ChestBundle:
+                    save.pendingGoldChests += BundleChests;
+                    break;
             }
             return true;
         }
+
+        // Gold packs pay hours of the town's current income, never less than a floor.
+        public static double PackSeconds(string productId)
+        {
+            return productId == GoldSmall ? 4 * 3600d : productId == GoldBig ? 24 * 3600d : 0d;
+        }
+
+        public static long PackFloor(string productId) { return FloorForSeconds(PackSeconds(productId)); }
+
+        public static long FloorForSeconds(double seconds) { return (long)(seconds / 3600d * 1250d); }
 
         // A non-consumable found in the store's purchase history (reinstall, new phone): only the entitlement returns.
         public static bool RestoreEntitlement(GameSave save, string productId)

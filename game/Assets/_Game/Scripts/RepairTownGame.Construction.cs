@@ -27,6 +27,7 @@ namespace RepairTown
                 case "refit": return tr ? "Yenileniyor" : "Refitting";
                 case "finishFor": return tr ? "Hemen bitir:" : "Finish now:";
                 case "halveAd": return tr ? "Reklamla yarıya indir" : "Halve it with an ad";
+                case "halveShort": return tr ? "Yarıya indir" : "Halve";
                 case "started": return tr ? "İnşaat başladı! Ustaların dükkân açılınca işe başlar." : "Building started! Your technicians start when it opens.";
                 case "levelStarted": return tr ? "Dükkân yenileniyor; kısa süre kapalı." : "The shop is refitting; closed for a moment.";
                 case "opened": return tr ? "Dükkân açıldı!" : "The shop is open!";
@@ -62,14 +63,22 @@ namespace RepairTown
             foreach (ShopRuntime shop in shops)
             {
                 int index = shop.index;
-                Button bubble = MakeButton("buildBubble" + index, "", Vector2.zero, new Vector2(320f, 100f), () => SkipConstruction(index), false, new Color(0.96f, 0.62f, 0.18f));
+                // A countdown card with two choices: halve the wait with an ad, or finish now with diamonds.
+                Button bubble = MakeButton("buildBubble" + index, "", Vector2.zero, new Vector2(340f, 156f), () => { }, false, new Color(0.10f, 0.18f, 0.25f, 0.94f));
                 RectTransform rect = bubble.GetComponent<RectTransform>();
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-                labels["buildBubble" + index].fontSize = 23;
-                labels["buildBubble" + index].resizeTextMaxSize = 23;
+                Text clock = labels["buildBubble" + index];
+                clock.fontSize = 28;
+                clock.resizeTextMaxSize = 28;
+                clock.rectTransform.anchorMin = new Vector2(0f, 0.52f);
+                clock.rectTransform.offsetMin = new Vector2(10f, 0f);
+                clock.rectTransform.offsetMax = new Vector2(-10f, -6f);
+                MakeButton("buildAd" + index, "", new Vector2(-82f, -36f), new Vector2(156f, 64f), () => HalveBuildWithAd(index), false, new Color(0.50f, 0.42f, 0.78f), false, bubble.transform);
+                MakeButton("buildGem" + index, "", new Vector2(82f, -36f), new Vector2(156f, 64f), () => FinishBuildWithDiamonds(index), false, Teal, false, bubble.transform);
+                foreach (string key in new[] { "buildAd" + index, "buildGem" + index }) { labels[key].fontSize = 22; labels[key].resizeTextMaxSize = 22; }
                 bubble.gameObject.SetActive(false);
                 buildBubbles[index] = bubble;
-                buildCrews[index] = BuildCrew(shop);
+                buildCrews[index] = BuildWorkingCrew(shop);
                 buildScaffolds[index] = BuildScaffold(shop);
             }
             for (int i = 0; i < shops.Length; i++) ApplyConstructionState(i, false);
@@ -152,6 +161,8 @@ namespace RepairTown
                 shop.lockedCover.SetActive(opening);
             }
             if (buildCrews[index] != null) buildCrews[index].SetActive(building);
+            if (building) EvacuateShop(index);
+            else EndEvacuation(index);
             if (buildScaffolds[index] != null) buildScaffolds[index].SetActive(refit);
             // Our technicians wait beside the shop while builders work inside.
             for (int i = 0; i < shop.stations.Count; i++)
@@ -173,6 +184,34 @@ namespace RepairTown
                 }
             }
             if (!building && buildBubbles[index] != null) buildBubbles[index].gameObject.SetActive(false);
+        }
+
+        private void FinishBuildWithDiamonds(int index)
+        {
+            if (!ShopUnderConstruction(index)) return;
+            int cost = BuildRules.SkipDiamonds(BuildSecondsLeft(index));
+            if (save.diamonds < cost) { OpenStore(); return; }
+            save.diamonds -= cost;
+            save.buildUntilUtcTicks[index] = DateTime.UtcNow.Ticks;
+            Debug.Log("[İnşaat] Dükkân " + index + " " + cost + " elmasla bitirildi");
+            TickConstruction(0f, true);
+            RefreshAll();
+        }
+
+        private void HalveBuildWithAd(int index)
+        {
+            if (!ShopUnderConstruction(index) || save.buildAdUsed[index] != 0 || !AdService.RewardedReady) return;
+            AdService.ShowRewarded(ok =>
+            {
+                if (!ok || !ShopUnderConstruction(index)) return;
+                save.buildAdUsed[index] = 1;
+                long left = save.buildUntilUtcTicks[index] - DateTime.UtcNow.Ticks;
+                save.buildUntilUtcTicks[index] = DateTime.UtcNow.Ticks + left / 2;
+                Debug.Log("[İnşaat] Dükkân " + index + " reklamla yarıya indi");
+                Save();
+                TickConstruction(0f, true);
+                RefreshAll();
+            });
         }
 
         private void SkipConstruction(int index)
@@ -219,10 +258,16 @@ namespace RepairTown
                 double left = BuildSecondsLeft(i);
                 TimeSpan span = TimeSpan.FromSeconds(Math.Ceiling(left));
                 string clock = (span.TotalHours >= 1 ? ((int)span.TotalHours) + ":" : "") + span.Minutes.ToString("00") + ":" + span.Seconds.ToString("00");
-                string action = save.diamonds >= BuildRules.SkipDiamonds(left) || save.buildAdUsed[i] != 0 || !AdService.RewardedReady
-                    ? CT("finishFor") + " " + BuildRules.SkipDiamonds(left) + " " + T("diamonds")
-                    : CT("halveAd");
-                labels["buildBubble" + i].text = CT(save.buildKind[i] == BuildRules.Opening ? "building" : "refit") + "  " + clock + "\n" + action;
+                labels["buildBubble" + i].text = CT(save.buildKind[i] == BuildRules.Opening ? "building" : "refit") + "  " + clock;
+                bool adOffer = save.buildAdUsed[i] == 0;
+                Button ad = buttons["buildAd" + i], gem = buttons["buildGem" + i];
+                if (ad.gameObject.activeSelf != adOffer) ad.gameObject.SetActive(adOffer);
+                ad.interactable = AdService.RewardedReady;
+                labels["buildAd" + i].text = "▶ " + CT("halveShort");
+                labels["buildGem" + i].text = BuildRules.SkipDiamonds(left) + " " + T("diamonds");
+                RectTransform gemRect = gem.GetComponent<RectTransform>();
+                gemRect.anchoredPosition = new Vector2(adOffer ? 82f : 0f, -36f);
+                gemRect.sizeDelta = new Vector2(adOffer ? 156f : 300f, 64f);
             }
             PositionBuildBubbles();
             RefreshConstructionCard();
