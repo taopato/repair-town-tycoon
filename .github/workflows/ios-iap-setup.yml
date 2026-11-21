@@ -1,0 +1,30 @@
+name: iOS IAP setup
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: inspect or apply draft products (never submit for review)
+        required: true
+        type: choice
+        options:
+          - inspect
+          - apply
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure in-app purchase drafts
+        env:
+          IAP_MODE: ${{ inputs.mode }}
+          APP_BUNDLE_ID: ${{ vars.IOS_BUNDLE_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: python3 tools/ios/iap_setup.py

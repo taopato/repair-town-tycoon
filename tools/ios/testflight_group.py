@@ -15,7 +15,7 @@ import urllib.request
 
 
 API = "https://api.appstoreconnect.apple.com/v1"
-BUILD = os.environ["BUILD_NUMBER"]
+BUILD = os.environ.get("BUILD_NUMBER", "")
 GROUP_NAME = os.environ.get("GROUP_NAME", "Repair Town İç Test")
 
 
