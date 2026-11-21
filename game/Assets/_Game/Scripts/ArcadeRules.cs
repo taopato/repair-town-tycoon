@@ -75,7 +75,7 @@ namespace RepairTown
         public const int Gold = 0, Diamonds = 1, Chest = 2;
         public static readonly int[] Kind = { Gold, Diamonds, Chest, Gold, Chest, Diamonds, Chest };
         // Minutes of income for gold days, diamonds for diamond days, BoxRules kind for chest days.
-        public static readonly int[] Amount = { 15, 3, BoxRules.Iron, 60, BoxRules.Silver, 10, BoxRules.Gold };
+        public static readonly int[] Amount = { 15, 3, BoxRules.Iron, 60, BoxRules.Gold, 10, BoxRules.Diamond };
 
         // Which day today's reward is (0..6), or -1 when today's reward was already taken.
         public static int TodayIndex(GameSave save, DateTime utcNow)

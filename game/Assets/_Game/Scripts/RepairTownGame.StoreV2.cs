@@ -94,18 +94,18 @@ namespace RepairTown
             OfferArt(buttons["shopOffer"].transform);
             y -= 244f;
             y = SectionTitle("shopSectionChests", y);
-            // Five chests, cheapest first: wood (free), iron, silver, gold, diamond.
-            Color[] chestTops = { new Color(0.55f, 0.75f, 0.52f), new Color(0.58f, 0.62f, 0.68f), new Color(0.56f, 0.68f, 0.82f), new Color(0.98f, 0.74f, 0.30f), new Color(0.45f, 0.80f, 0.98f) };
-            string[] chestKeys = { "shopFree", "shopIron", "shopSilver", "shopGold", "shopDiamond" };
+            // My chests: earned in the game (wood on a timer), opened here. Not sold for diamonds.
+            Color[] chestTops = { new Color(0.55f, 0.75f, 0.52f), new Color(0.58f, 0.62f, 0.68f), new Color(0.98f, 0.74f, 0.30f), new Color(0.45f, 0.80f, 0.98f) };
+            string[] chestKeys = { "shopFree", "shopIron", "shopGold", "shopDiamond" };
             for (int i = 0; i < chestKeys.Length; i++)
             {
                 int kind = BoxRules.DisplayOrder[i];
-                Vector2 at = i < 3 ? new Vector2(-268f + i * 268f, y - 150f) : new Vector2(-134f + (i - 3) * 268f, y - 468f);
-                Tile(chestKeys[i], at, new Vector2(256f, 300f), chestTops[i], null, 0, () => OpenChest(kind));
+                Tile(chestKeys[i], new Vector2(-300f + i * 200f, y - 150f), new Vector2(190f, 300f), chestTops[i], null, 0, () => TapChestTile(kind));
                 ChestPicture(buttons[chestKeys[i]].transform, kind);
             }
             Ribbon(buttons["shopDiamond"].transform, "shopDiamondTag", new Color(0.45f, 0.32f, 0.78f));
-            y -= 636f;
+            ((RectTransform)buttons["shopDiamond"].transform.Find("Tile ribbon")).sizeDelta = new Vector2(166f, 36f);
+            y -= 318f;
             Tile("shopBundle", new Vector2(0f, y - 64f), new Vector2(800f, 128f), new Color(0.90f, 0.55f, 0.20f), null, 0, () => PurchaseService.Buy(MonetizationRules.ChestBundle), wide: true);
             ChestPicture(buttons["shopBundle"].transform, BoxRules.Gold, wideRow: true);
             y -= 146f;
@@ -361,7 +361,7 @@ namespace RepairTown
             ResetShopDayIfNeeded();
             DateTime now = DateTime.UtcNow;
             labels["shopTitle"].text = ST("shopTitle");
-            labels["shopSectionChests"].text = SV("chests");
+            labels["shopSectionChests"].text = CHT("myChests");
             labels["shopSectionGold"].text = SV("gold");
             labels["shopSectionDiamonds"].text = SV("diamonds");
             labels["shopSectionMore"].text = SV("more");
@@ -378,12 +378,13 @@ namespace RepairTown
             bool adOpen = !freeReady && AdService.RewardedReady && save.freeChestAdsToday < BoxRules.FreeBoxAdsPerDay;
             TimeSpan wait = new TimeSpan(Math.Max(0L, save.freeChestReadyUtcTicks - now.Ticks));
             string countdown = ((int)wait.TotalHours).ToString("00") + ":" + wait.Minutes.ToString("00") + ":" + wait.Seconds.ToString("00");
-            SetTile("shopFree", SV("freeChest"), SV("freeSub"), freeReady ? SV("free") : adOpen ? "▶ " + ST("freeAd").Split(' ')[0] : countdown, freeReady || adOpen, freeReady ? new Color(0.20f, 0.62f, 0.40f) : adOpen ? Gold : Road);
-            SetTile("shopIron", SV("ironChest"), SV("ironSub"), BoxRules.DiamondCost[BoxRules.Iron] + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
-            SetTile("shopSilver", SV("silverChest"), SV("silverSub"), BoxRules.DiamondCost[BoxRules.Silver] + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
-            SetTile("shopDiamond", SV("diamondChest"), SV("diamondSub"), BoxRules.DiamondCost[BoxRules.Diamond] + " " + T("diamonds"), true, new Color(0.45f, 0.32f, 0.78f));
+            EnsureChestArray();
+            SetTile("shopFree", CHT("wood"), CHT("woodSub"), freeReady ? CHT("open") : adOpen ? "▶ " + CHT("open") : countdown, freeReady || adOpen, freeReady ? new Color(0.20f, 0.62f, 0.40f) : adOpen ? Gold : Road);
+            ChestTile("shopIron", BoxRules.Iron, "ironSub");
+            ChestTile("shopGold", BoxRules.Gold, "goldSub");
+            ChestTile("shopDiamond", BoxRules.Diamond, "diamondSub");
             labels["shopDiamondTag"].text = SV("legend");
-            SetTile("shopGold", SV("goldChest"), SV("goldSub"), BoxRules.DiamondCost[BoxRules.Gold] + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
+            labels["shopSectionChests"].text = CHT("myChests");
             SetTile("shopBundle", SV("bundleTitle"), SV("bundleSub"), Price(MonetizationRules.ChestBundle), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
 
             SetTile("shopGoldSmall", SV("goldSmall"), "+" + PackGold(MonetizationRules.GoldSmall).ToString("N0"), Price(MonetizationRules.GoldSmall), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
@@ -401,6 +402,13 @@ namespace RepairTown
             SetTile("shopNoAds", SV("noAds"), SV("noAdsSub"), save.removeAds ? SV("owned") : Price(MonetizationRules.RemoveAds), PurchaseService.Ready && !save.removeAds, new Color(0.20f, 0.62f, 0.40f));
             string[] friends = ST("friendsLink").Split('\n');
             SetTile("shopFriends", friends[0], friends.Length > 1 ? friends[1] : "", "›", true, Navy);
+        }
+
+        // An earned chest: "Open (2)" while some wait, otherwise how to earn one (the tile stays tappable for the hint).
+        private void ChestTile(string key, int kind, string subKey)
+        {
+            int owned = save.chests[kind];
+            SetTile(key, ChestName(kind), owned > 0 ? CHT("owned") + " " + owned : CHT(subKey), owned > 0 ? CHT("open") + (owned > 1 ? " (" + owned + ")" : "") : CHT("earn"), true, owned > 0 ? new Color(0.20f, 0.62f, 0.40f) : new Color(0.62f, 0.66f, 0.68f));
         }
 
         private void SetTile(string key, string title, string sub, string price, bool interactable, Color chip)
@@ -441,7 +449,7 @@ namespace RepairTown
             {
                 int count = save.pendingGoldChests;
                 save.pendingGoldChests = 0;
-                RevealChestBundle(count);
+                AddChest(BoxRules.Gold, count);
             }
             Save();
         }

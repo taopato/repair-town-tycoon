@@ -23,9 +23,8 @@ namespace RepairTown
             Transform parent = shop.building.transform;
             for (int side = 0; side < 2; side++)
                 Cylinder("Roof sign post", c + new Vector3(side == 0 ? -2.2f : 2.2f, 4.3f, 3.95f), new Vector3(0.09f, 0.95f, 0.09f), Navy, parent);
-            // Two-tone board: shop colour frame with a cream face, both turned to the camera.
-            Board("Roof sign frame", root, Vector3.zero, new Vector3(6.6f, 2.0f, 0.14f), shop.color, parent);
-            Board("Roof sign face", root, new Vector3(0f, 0f, -0.06f), new Vector3(6.25f, 1.68f, 0.06f), Cream, parent);
+            // A rounded plate (shop colour frame, cream face, soft shadow) turned to the camera.
+            SignPlate("Roof sign plate", root, new Vector2(6.6f, 2.0f), shop.color, parent);
             // The company logo, baked once into a sprite (sprites render in every build without extra shaders).
             GameObject logo = new GameObject("Roof sign logo", typeof(SpriteRenderer));
             logo.transform.SetParent(parent, false);

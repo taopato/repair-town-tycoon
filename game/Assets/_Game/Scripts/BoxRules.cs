@@ -8,7 +8,8 @@ namespace RepairTown
         // Kind ids stay stable for saves; value order is Free (wood) < Iron < Silver < Gold < Diamond.
         public const int Free = 0, Silver = 1, Gold = 2, Iron = 3, Diamond = 4;
         public static readonly int[] DiamondCost = { 0, 30, 90, 12, 240 };
-        public static readonly int[] DisplayOrder = { Free, Iron, Silver, Gold, Diamond };
+        // Chests in play since v22 (silver stays only for old saves): wood, iron, gold, diamond.
+        public static readonly int[] DisplayOrder = { Free, Iron, Gold, Diamond };
         public const int FreeBoxHours = 4;
         public const int FreeBoxAdsPerDay = 2;
         public const int SkipHourDiamonds = 20;
@@ -27,7 +28,7 @@ namespace RepairTown
             switch (kind)
             {
                 case Diamond:
-                    return new Reward { goldMinutes = 720, speedMinutes = 30, diamonds = 40 + (roll < 0.30 ? 60 : 0) };
+                    return new Reward { goldMinutes = 720, speedMinutes = 30, diamonds = 25 + (roll < 0.30 ? 25 : 0) };
                 case Gold:
                     return new Reward { goldMinutes = 300, speedMinutes = 15, diamonds = roll < 0.25 ? 30 : 0 };
                 case Iron:

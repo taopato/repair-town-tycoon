@@ -339,6 +339,7 @@ namespace RepairTown
             BootStep("wireConnect", BuildWireConnect);
             BootStep("loginCalendar", BuildLoginCalendar);
             BootStep("dial", BuildQuickFixDial);
+            BootStep("chestBadge", BuildShopTabBadge);
             BootStep("restyle", RestyleV20);
             BootStep("packs", ClaimPendingPacks);
             BootMark("core:start");
@@ -829,6 +830,7 @@ namespace RepairTown
         {
             if (smokeMode && !missionTestMode && !progressionTestMode) return 0;
             int totalReward = 0;
+            bool contractChest = false;
             while (save.mission < MissionRewards.Length && MissionComplete(save.mission))
             {
                 int reward = MissionRewards[save.mission];
@@ -849,9 +851,10 @@ namespace RepairTown
                     save.contractTier++;
                     save.contractStartJobs += needed;
                     if (save.contractTier % 3 == 0) save.diamonds += 2;
+                    if (save.contractTier % 5 == 0 && !smokeMode && !economyMode) { AddChest(BoxRules.Gold, 1, true); contractChest = true; }
                 }
             }
-            if (totalReward > 0) Notice(T("missionComplete") + " +" + totalReward + " " + T("coins"));
+            if (totalReward > 0) Notice(T("missionComplete") + " +" + totalReward + " " + T("coins") + (contractChest ? "  +  " + ChestName(BoxRules.Gold) + " " + CHT("added") : ""));
             return totalReward;
         }
 
@@ -953,7 +956,43 @@ namespace RepairTown
                 Destroy(target);
                 Destroy(pixels);
             }
+            // --burst N: N-1 more frames, half a second apart (name-02.png ...), to judge how people move.
+            int burst = 0;
+            if (passed && ShotName() != null && int.TryParse(ArgAfter("--burst"), out burst))
+            {
+                string burstFolder = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots"));
+                for (int k = 2; k <= burst && passed; k++)
+                {
+                    yield return new WaitForSecondsRealtime(0.5f);
+                    passed = CaptureFrame(Path.Combine(burstFolder, ShotName() + "-" + k.ToString("00") + ".png"));
+                }
+            }
             Application.Quit(passed ? 0 : 1);
+        }
+
+        private bool CaptureFrame(string path)
+        {
+            Camera camera = Camera.main;
+            RenderTexture target = new RenderTexture(Screen.width, Screen.height, 24);
+            Texture2D pixels = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                pixels.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                pixels.Apply();
+                System.IO.File.WriteAllBytes(path, pixels.EncodeToPNG());
+                return true;
+            }
+            catch (Exception error) { Debug.LogError("FAIL burst frame: " + error); return false; }
+            finally
+            {
+                camera.targetTexture = null;
+                RenderTexture.active = null;
+                Destroy(target);
+                Destroy(pixels);
+            }
         }
 
 
@@ -2529,6 +2568,7 @@ namespace RepairTown
             if (!DailyMissions.TryClaim(save, index, out bool allClaimed)) return;
             PlaySound(rewardSound);
             Notice(allClaimed ? T("dailyAllClaimed") : T("dailyClaimedNotice"));
+            if (allClaimed) AddChest(BoxRules.Iron);
             Save(); RefreshAll();
         }
 
@@ -3873,8 +3913,8 @@ namespace RepairTown
                 case "dailyTaken": return tr ? "ALINDI" : "CLAIMED";
                 case "dailyWait": return tr ? "BEKLE" : "WAIT";
                 case "dailyClaimedNotice": return tr ? "Günlük ödül alındı" : "Daily reward claimed";
-                case "dailyAllClaimed": return tr ? "Günlük hedefler tamam! +1 elmas" : "Daily goals complete! +1 diamond";
-                case "goalsReset": return tr ? "Her gün UTC 00:00'da yenilenir. Üçünü bitir: +1 elmas." : "Resets daily at 00:00 UTC. Complete all three: +1 diamond.";
+                case "dailyAllClaimed": return tr ? "Günlük hedefler tamam! +1 elmas ve demir sandık" : "Daily goals complete! +1 diamond and an iron chest";
+                case "goalsReset": return tr ? "Her gün UTC 00:00'da yenilenir. Üçünü bitir: +1 elmas + demir sandık." : "Resets daily at 00:00 UTC. Complete all three: +1 diamond + an iron chest.";
                 case "languageSetting": return tr ? "Dil" : "Language";
                 case "soundSetting": return tr ? "Ses efektleri" : "Sound effects";
                 case "on": return tr ? "Açık" : "On";

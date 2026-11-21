@@ -37,7 +37,7 @@ namespace RepairTown
                 case "match": return tr ? "Parça Eşle" : "Parts Match";
                 case "matchSub": return tr ? "Eşleri bul" : "Find the pairs";
                 case "login": return tr ? "Günlük Ödül" : "Daily Reward";
-                case "loginSub": return tr ? "7. gün altın sandık" : "Gold chest on day 7";
+                case "loginSub": return tr ? "7. gün elmas sandık" : "Diamond chest on day 7";
                 case "free": return tr ? "Ücretsiz" : "Free";
                 case "ad": return tr ? "▶ Reklamla" : "▶ With an ad";
                 case "tomorrow": return tr ? "Yarın" : "Tomorrow";
@@ -411,6 +411,7 @@ namespace RepairTown
                 UiPart("Screw hole", plate, at, new Vector2(118f, 118f), DiscSprite(), new Color(0.26f, 0.30f, 0.34f));
                 UiPart("Screw hole shine", plate, at + new Vector2(0f, -6f), new Vector2(104f, 104f), RingSprite(), new Color(1f, 1f, 1f, 0.18f));
                 screws[i] = SpriteButton(plate, "Screw", at, new Vector2(112f, 112f), ScrewSprite(), new Color(0.88f, 0.90f, 0.93f), () => TapScrew(hole));
+                UiPart("Screw shine", screws[i].transform, new Vector2(-14f, 16f), new Vector2(40f, 22f), DiscSprite(), new Color(1f, 1f, 1f, 0.45f));
                 screws[i].gameObject.SetActive(false);
             }
             screwPop = UiText("Screw pop", plate, Vector2.zero, new Vector2(160f, 60f), 40, new Color(1f, 0.82f, 0.25f));
@@ -550,6 +551,9 @@ namespace RepairTown
                 RectTransform line = UiPart("Wire", board, Vector2.zero, new Vector2(10f, 18f), RoundedUiSprite(), Color.white);
                 line.GetComponent<Image>().type = Image.Type.Sliced;
                 wireLines[i] = line.GetComponent<Image>();
+                RectTransform head = UiPart("Wire head", line, Vector2.zero, new Vector2(34f, 30f), RoundedUiSprite(), new Color(0.12f, 0.14f, 0.18f));
+                head.anchorMin = head.anchorMax = new Vector2(1f, 0.5f);
+                head.GetComponent<Image>().type = Image.Type.Sliced;
                 line.gameObject.SetActive(false);
             }
             for (int i = 0; i < ArcadeRules.WireColors; i++)
@@ -763,7 +767,7 @@ namespace RepairTown
             int kind = LoginCalendar.Kind[day], amount = LoginCalendar.Amount[day];
             if (kind == LoginCalendar.Gold) return "+" + Math.Max(50, TimeSkipCoins(amount * 60d)).ToString("N0");
             if (kind == LoginCalendar.Diamonds) return "+" + amount + " " + T("diamonds");
-            return AT(amount == BoxRules.Iron ? "iron" : amount == BoxRules.Silver ? "silver" : "gold");
+            return ChestName(amount) + (save.language == "tr" ? " sandık" : " chest");
         }
 
         private void ClaimLogin()
@@ -775,8 +779,11 @@ namespace RepairTown
             Debug.Log("[Giriş ödülü] Gün " + (day + 1));
             if (kind == LoginCalendar.Chest)
             {
-                loginPanel.SetActive(false);
-                RevealChest(amount);
+                AddChest(amount);
+                Celebrate();
+                Save();
+                RefreshAll();
+                RefreshLoginCalendar();
                 return;
             }
             if (kind == LoginCalendar.Gold) PlayerProfileStats.CreditCoins(save, Math.Max(50, TimeSkipCoins(amount * 60d)));
@@ -800,6 +807,7 @@ namespace RepairTown
         private void TickArcade(float dt)
         {
             TickArcadeHud();
+            TickShopTabBadge();
             TickScrewRush(dt);
             TickWireConnect(dt);
             if (miniGamePanel != null && miniGamePanel.activeSelf) DialTick();
@@ -839,8 +847,8 @@ namespace RepairTown
             {
                 float dx = x - 48f, dy = y - 48f, d = Mathf.Sqrt(dx * dx + dy * dy);
                 bool head = d <= 44f;
-                bool slotA = Mathf.Abs(dx - dy) < 5f && d < 30f;
-                bool slotB = Mathf.Abs(dx + dy) < 5f && d < 30f;
+                bool slotA = Mathf.Abs(dx) < 5f && d < 28f;
+                bool slotB = Mathf.Abs(dy) < 5f && d < 28f;
                 bool rim = d > 38f && d < 40.5f;
                 return head && !slotA && !slotB && !rim;
             });

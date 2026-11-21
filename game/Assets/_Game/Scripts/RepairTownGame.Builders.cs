@@ -5,8 +5,9 @@ using Random = UnityEngine.Random;
 
 namespace RepairTown
 {
-    // Builders who actually work: each one hammers at a spot inside (dust puffs), walks out through the door to the
-    // material pile, picks up a crate or planks and carries it back. When a shop closes for building, the customers
+    // Builders with one job each, so the site reads at a glance: a carrier walks out of the door to the material
+    // pile and brings crates in (they stack up inside), a hammerer works at two spots in turn (dust puffs), and a
+    // painter rolls paint up and down a wall. Nobody wanders. When a shop closes for building, the customers
     // leave (the one at the bench is served first), the helpers wait outside with our technicians.
     public sealed partial class RepairTownGame
     {
@@ -14,31 +15,34 @@ namespace RepairTown
         {
             public Transform body;
             public Animator animator;
-            public Vector3 spot;
-            public Vector3 door;
-            public Vector3 pile;
-            public Quaternion workFacing;
+            public int role;               // 0 carrier, 1 hammerer, 2 painter
+            public Vector3[] spots;        // carrier: drop point, pile; others: two work spots
+            public Quaternion[] facings;
+            public int at;                 // index of the spot the builder is at or walking to
+            public readonly Queue<Vector3> path = new Queue<Vector3>();
             public Transform load;
-            public Transform hammer;
-            public int state;          // 0 working, 1 to the door (out), 2 to the pile, 3 picking up, 4 to the door (in), 5 to the spot
+            public Transform tool;
+            public Vector3 toolRest;
             public float timer;
             public float stride;
+            public Vector3 door, outside;
         }
 
         private readonly List<BuilderBot>[] builderBots = new List<BuilderBot>[4];
         private readonly Transform[][] dustPuffs = new Transform[4][];
         private readonly float[][] dustBorn = new float[4][];
+        private readonly Transform[][] crateStacks = new Transform[4][];
+        private readonly int[] cratesInside = new int[4];
         private readonly bool[] evacuated = new bool[4];
-        private const float BuilderSpeed = 1.7f;
+        private const float BuilderSpeed = 1.6f;
 
-        // Replaces the three statues with working builders and a material pile in front of the shop.
         private GameObject BuildWorkingCrew(ShopRuntime shop)
         {
             GameObject crew = new GameObject("Construction crew " + shop.index);
             Vector3 c = shop.center;
             Vector3 door = DoorPoint(shop) + new Vector3(0f, -0.04f, 0f);
+            Vector3 outside = door + new Vector3(0f, 0f, -1.1f);
             Vector3 pile = c + new Vector3(3.9f, 0.08f, DoorOffset - 1.8f);
-            // Planks, crates and a paint bucket.
             Color wood = new Color(0.78f, 0.58f, 0.34f), crate = new Color(0.66f, 0.46f, 0.26f);
             for (int i = 0; i < 3; i++) Cube("Pile plank", pile + new Vector3(0.6f, 0.08f + i * 0.12f, 0.2f), new Vector3(1.6f, 0.1f, 0.34f), Color.Lerp(wood, crate, i * 0.3f), crew.transform);
             Cube("Pile crate", pile + new Vector3(-0.5f, 0.28f, -0.1f), new Vector3(0.55f, 0.55f, 0.55f), crate, crew.transform);
@@ -46,38 +50,65 @@ namespace RepairTown
             Cylinder("Paint bucket", pile + new Vector3(0.2f, 0.2f, -0.55f), new Vector3(0.28f, 0.2f, 0.28f), new Color(0.30f, 0.62f, 0.85f), crew.transform);
             Cube("Site sign", pile + new Vector3(-1.2f, 0.55f, 0.4f), new Vector3(0.7f, 0.5f, 0.06f), new Color(0.98f, 0.72f, 0.18f), crew.transform);
 
-            Vector3[] spots = { c + new Vector3(-2.6f, 0.08f, 0.7f), c + new Vector3(0.2f, 0.08f, 1.9f), c + new Vector3(2.6f, 0.08f, 0.4f) };
-            float[] turns = { 140f, 200f, 220f };
+            // Crates brought in stack up just inside the door.
+            Vector3 drop = door + new Vector3(-1.3f, 0f, 1.3f);
+            crateStacks[shop.index] = new Transform[3];
+            for (int i = 0; i < 3; i++)
+            {
+                crateStacks[shop.index][i] = Cube("Brought crate", drop + new Vector3(-0.55f + (i % 2) * 0.05f, 0.24f + i * 0.42f, 0.35f), new Vector3(0.48f, 0.4f, 0.42f), i == 1 ? wood : crate, crew.transform).transform;
+                crateStacks[shop.index][i].gameObject.SetActive(false);
+            }
+            cratesInside[shop.index] = 0;
+
+            Vector3[][] spots =
+            {
+                new[] { drop, pile + new Vector3(-0.2f, 0f, -0.9f) },
+                new[] { c + new Vector3(-2.6f, 0.08f, 0.7f), c + new Vector3(-1.0f, 0.08f, 1.9f) },
+                new[] { c + new Vector3(2.6f, 0.08f, 0.4f), c + new Vector3(1.2f, 0.08f, 1.9f) },
+            };
+            float[][] turns = { new[] { 300f, 30f }, new[] { 270f, 0f }, new[] { 90f, 0f } };
             List<BuilderBot> bots = new List<BuilderBot>();
             for (int i = 0; i < spots.Length; i++)
             {
-                GameObject builder = CreatePerson("Builder", spots[i], new Color(0.98f, 0.66f, 0.20f), crew.transform, out _, out _, out _, out _);
-                builder.transform.rotation = Quaternion.Euler(0f, turns[i], 0f);
+                GameObject builder = CreatePerson("Builder", spots[i][0], new Color(0.98f, 0.66f, 0.20f), crew.transform, out _, out _, out _, out _);
+                builder.transform.rotation = Quaternion.Euler(0f, turns[i][0], 0f);
                 Bounds bounds = new Bounds(builder.transform.position, Vector3.zero);
                 foreach (Renderer part in builder.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(part.bounds);
                 Sphere("Builder hard hat", new Vector3(bounds.center.x, bounds.max.y - 0.04f, bounds.center.z), new Vector3(bounds.size.x * 0.62f, 0.2f, bounds.size.x * 0.62f), new Color(1f, 0.82f, 0.10f), builder.transform);
-                // Carried load (hidden until picked up) and a hammer held out in front.
-                Transform load = Cube("Builder load", builder.transform.position + builder.transform.rotation * new Vector3(0f, 1.0f, 0.42f), new Vector3(0.5f, 0.34f, 0.4f), i == 1 ? wood : crate, builder.transform).transform;
+                Transform load = Cube("Builder load", builder.transform.position + builder.transform.rotation * new Vector3(0f, 1.0f, 0.42f), new Vector3(0.5f, 0.34f, 0.4f), crate, builder.transform).transform;
                 load.gameObject.SetActive(false);
-                Transform hammer = new GameObject("Builder hammer").transform;
-                hammer.SetParent(builder.transform, false);
-                hammer.localPosition = new Vector3(0.28f, 0.95f, 0.38f);
-                Cube("Hammer handle", hammer.position + new Vector3(0f, 0.16f, 0f), new Vector3(0.06f, 0.34f, 0.06f), new Color(0.55f, 0.36f, 0.20f), hammer);
-                Cube("Hammer head", hammer.position + new Vector3(0f, 0.34f, 0f), new Vector3(0.22f, 0.1f, 0.1f), new Color(0.40f, 0.42f, 0.46f), hammer);
+                Transform tool = new GameObject(i == 2 ? "Paint roller" : "Builder hammer").transform;
+                tool.SetParent(builder.transform, false);
+                tool.localPosition = new Vector3(0.28f, 0.95f, 0.38f);
+                if (i == 2)
+                {
+                    Cube("Roller handle", tool.position + new Vector3(0f, 0.18f, 0f), new Vector3(0.05f, 0.36f, 0.05f), new Color(0.40f, 0.42f, 0.46f), tool);
+                    Cylinder("Roller", tool.position + new Vector3(0f, 0.38f, 0.04f), new Vector3(0.12f, 0.16f, 0.12f), new Color(0.30f, 0.62f, 0.85f), tool).transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                }
+                else if (i == 1)
+                {
+                    Cube("Hammer handle", tool.position + new Vector3(0f, 0.16f, 0f), new Vector3(0.06f, 0.34f, 0.06f), new Color(0.55f, 0.36f, 0.20f), tool);
+                    Cube("Hammer head", tool.position + new Vector3(0f, 0.34f, 0f), new Vector3(0.22f, 0.1f, 0.1f), new Color(0.40f, 0.42f, 0.46f), tool);
+                }
+                tool.gameObject.SetActive(i != 0);
                 bots.Add(new BuilderBot
                 {
                     body = builder.transform,
                     animator = builder.GetComponentInChildren<Animator>(),
-                    spot = spots[i], door = door, pile = pile,
-                    workFacing = Quaternion.Euler(0f, turns[i], 0f),
-                    load = load, hammer = hammer,
-                    state = 0,
-                    timer = 1.2f + i * 1.3f,
+                    role = i,
+                    spots = spots[i],
+                    facings = new[] { Quaternion.Euler(0f, turns[i][0], 0f), Quaternion.Euler(0f, turns[i][1], 0f) },
+                    at = 0,
+                    load = load,
+                    tool = tool,
+                    toolRest = tool.localPosition,
+                    timer = 0.8f + i * 1.1f,
                     stride = i * 0.7f,
+                    door = door,
+                    outside = outside,
                 });
             }
             builderBots[shop.index] = bots;
-            // Dust puffs, reused.
             dustPuffs[shop.index] = new Transform[6];
             dustBorn[shop.index] = new float[6];
             for (int i = 0; i < 6; i++)
@@ -103,35 +134,64 @@ namespace RepairTown
 
         private void TickBuilder(int shopIndex, BuilderBot bot, float dt)
         {
-            bot.timer -= dt;
-            switch (bot.state)
+            if (bot.path.Count > 0)
             {
-                case 0:
-                    SetAnimation(bot.animator, "Repair");
-                    bot.body.rotation = Quaternion.Slerp(bot.body.rotation, bot.workFacing, Mathf.Min(1f, dt * 6f));
-                    float swing = Mathf.Sin(Time.time * 9f + bot.stride * 3f);
-                    bot.hammer.localRotation = Quaternion.Euler(-35f + swing * 55f, 0f, 0f);
-                    if (swing > 0.97f) Puff(shopIndex, bot.body.position + bot.body.rotation * new Vector3(0f, 0.3f, 0.7f));
-                    if (bot.timer <= 0f) { bot.state = 1; bot.hammer.gameObject.SetActive(false); }
-                    break;
-                case 1: if (WalkTo(bot, bot.door, dt)) bot.state = 2; break;
-                case 2: if (WalkTo(bot, bot.pile + new Vector3(Mathf.Sin(bot.stride * 5f) * 0.6f, 0f, -0.9f), dt)) { bot.state = 3; bot.timer = 0.7f; } break;
-                case 3:
-                    SetAnimation(bot.animator, "Repair");
-                    if (bot.timer <= 0f) { bot.load.gameObject.SetActive(true); bot.state = 4; }
-                    break;
-                case 4: if (WalkTo(bot, bot.door, dt)) bot.state = 5; break;
-                case 5:
-                    if (WalkTo(bot, bot.spot, dt))
-                    {
-                        bot.load.gameObject.SetActive(false);
-                        bot.hammer.gameObject.SetActive(true);
-                        Puff(shopIndex, bot.body.position + bot.body.rotation * new Vector3(0f, 0.2f, 0.6f));
-                        bot.state = 0;
-                        bot.timer = Random.Range(2.6f, 4.8f);
-                    }
-                    break;
+                if (bot.role != 0) bot.tool.gameObject.SetActive(false);
+                if (WalkTo(bot, bot.path.Peek(), dt)) bot.path.Dequeue();
+                if (bot.path.Count == 0) ArriveBuilder(shopIndex, bot);
+                return;
             }
+            bot.timer -= dt;
+            SetAnimation(bot.animator, "Repair");
+            bot.body.rotation = Quaternion.Slerp(bot.body.rotation, bot.facings[bot.at], Mathf.Min(1f, dt * 6f));
+            if (bot.role == 1)
+            {
+                float swing = Mathf.Sin(Time.time * 9f + bot.stride * 3f);
+                bot.tool.localRotation = Quaternion.Euler(-35f + swing * 55f, 0f, 0f);
+                if (swing > 0.97f) Puff(shopIndex, bot.body.position + bot.body.rotation * new Vector3(0f, 0.3f, 0.7f));
+            }
+            else if (bot.role == 2)
+            {
+                bot.tool.localPosition = bot.toolRest + new Vector3(0f, Mathf.Sin(Time.time * 3.2f + bot.stride) * 0.35f, 0.06f);
+                bot.tool.localRotation = Quaternion.Euler(-20f, 0f, 0f);
+            }
+            if (bot.timer <= 0f) PlanBuilderMove(bot);
+        }
+
+        // Carrier: inside -> door -> pile and back with a crate. Others: to their other work spot.
+        private static void PlanBuilderMove(BuilderBot bot)
+        {
+            bot.path.Clear();
+            if (bot.role == 0)
+            {
+                bool toPile = bot.at == 0;
+                bot.at = toPile ? 1 : 0;
+                if (toPile) { bot.path.Enqueue(bot.door); bot.path.Enqueue(bot.outside); bot.path.Enqueue(bot.spots[1]); }
+                else { bot.path.Enqueue(bot.outside); bot.path.Enqueue(bot.door); bot.path.Enqueue(bot.spots[0]); }
+                return;
+            }
+            bot.at = 1 - bot.at;
+            bot.path.Enqueue(bot.spots[bot.at]);
+        }
+
+        private void ArriveBuilder(int shopIndex, BuilderBot bot)
+        {
+            if (bot.role == 0)
+            {
+                if (bot.at == 1) { bot.load.gameObject.SetActive(true); bot.timer = 0.7f; return; }
+                bot.load.gameObject.SetActive(false);
+                Transform[] stack = crateStacks[shopIndex];
+                if (stack != null)
+                {
+                    cratesInside[shopIndex] = cratesInside[shopIndex] >= stack.Length ? 0 : cratesInside[shopIndex] + 1;
+                    for (int i = 0; i < stack.Length; i++) stack[i].gameObject.SetActive(i < cratesInside[shopIndex]);
+                }
+                Puff(shopIndex, bot.body.position + bot.body.rotation * new Vector3(0f, 0.2f, 0.6f));
+                bot.timer = 0.9f;
+                return;
+            }
+            bot.tool.gameObject.SetActive(true);
+            bot.timer = Random.Range(4f, 7f);
         }
 
         // Moves towards a point; true on arrival.

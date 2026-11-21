@@ -66,7 +66,7 @@ namespace RepairTown.Tests
                 previousCost = BoxRules.DiamondCost[kind];
                 previousGold = gold;
             }
-            Assert.GreaterOrEqual(BoxRules.Open(BoxRules.Diamond, 0.9).diamonds, 40);
+            Assert.GreaterOrEqual(BoxRules.Open(BoxRules.Diamond, 0.9).diamonds, 25);
         }
     }
 }

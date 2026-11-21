@@ -7,6 +7,25 @@ namespace RepairTown
     // "Parts Match": memory game with 12 tool cards; the pairs found in 45 seconds decide the reward.
     public sealed partial class RepairTownGame
     {
+        private readonly Image[] matchPatterns = new Image[12];
+        private static Sprite cardBackSprite;
+
+        // Card back: a thin inner frame, diagonal stripes and a ring in the middle (tinted faint white).
+        private static Sprite CardBackSprite()
+        {
+            if (cardBackSprite != null) return cardBackSprite;
+            cardBackSprite = SmoothSprite(128, (x, y) =>
+            {
+                bool frame = (x > 8f && x < 120f && y > 8f && y < 120f) && !(x > 13f && x < 115f && y > 13f && y < 115f);
+                bool inside = x > 18f && x < 110f && y > 18f && y < 110f;
+                bool stripe = inside && Mathf.Repeat(x + y, 22f) < 5f;
+                float d = Mathf.Sqrt((x - 64f) * (x - 64f) + (y - 64f) * (y - 64f));
+                bool hole = d < 34f;
+                return frame || (stripe && !hole);
+            });
+            return cardBackSprite;
+        }
+
         private const int MatchCount = PartsMatchRules.Cards;
         private const float MatchFlipTime = 0.2f, MatchMissDelay = 0.65f, MatchPopTime = 0.5f, MatchBarWidth = 640f;
         private static readonly Color MatchBack = new Color(0.22f, 0.42f, 0.60f);
@@ -54,6 +73,7 @@ namespace RepairTown
                 Shadow shadow = button.gameObject.AddComponent<Shadow>();
                 shadow.effectColor = new Color(0.04f, 0.10f, 0.15f, 0.26f);
                 shadow.effectDistance = new Vector2(0f, -4f);
+                matchPatterns[i] = SideImage(button.transform, "Card back pattern", Vector2.zero, new Vector2(132f, 152f), CardBackSprite(), new Color(1f, 1f, 1f, 0.22f)).GetComponent<Image>();
                 matchIconRects[i] = SideImage(button.transform, "Part", Vector2.zero, new Vector2(104f, 104f), LogoArt.Emblem(LogoArt.Gear), Color.white);
                 matchIcons[i] = matchIconRects[i].GetComponent<Image>();
             }
@@ -213,7 +233,8 @@ namespace RepairTown
             matchCards[i].localScale = new Vector3(Mathf.Abs(1f - 2f * flip) * pop, pop, 1f);
             matchBacks[i].color = face ? (matchFound[i] ? MatchFoundColor : SideCardWhite) : MatchBack;
             matchIcons[i].sprite = LogoArt.Emblem(face ? matchDeck[i] : LogoArt.Gear);
-            matchIcons[i].color = face ? LogoArt.MainColor(matchDeck[i]) : new Color(1f, 1f, 1f, 0.22f);
+            matchIcons[i].color = face ? LogoArt.MainColor(matchDeck[i]) : new Color(1f, 1f, 1f, 0.55f);
+            if (matchPatterns[i] != null) matchPatterns[i].enabled = !face;
             matchIconRects[i].sizeDelta = face ? new Vector2(104f, 104f) : new Vector2(78f, 78f);
         }
 

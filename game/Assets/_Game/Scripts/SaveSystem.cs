@@ -97,6 +97,8 @@ namespace RepairTown
         public int bestWire;
         public long loginLastDayUtcTicks;
         public int loginStreak;
+        // v22 chests waiting to be opened, by BoxRules kind.
+        public int[] chests = new int[5];
         public string friendToken = "";
         public string friendCode = "";
         public string friendPlayerId = "";

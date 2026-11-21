@@ -60,7 +60,7 @@ namespace RepairTown
         {
             if (labels.Count == 0) return;
             RefreshRenovationMarkers();
-            if (CityCompletionService.TryClaimCompletion(save))
+            if (CityCompletionService.TryClaimCompletion(save) && game.GrantTownChest())
             {
                 Save();
                 cityPanel.SetActive(false);
