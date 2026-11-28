@@ -82,7 +82,7 @@ namespace RepairTown
             if (taken < reward && Time.unscaledTime >= tillFullNoticeAt[index])
             {
                 tillFullNoticeAt[index] = Time.unscaledTime + 4f;
-                if (rewardPopups != null) rewardPopups.Show(at + new Vector3(0f, 2.6f, 0f), VT("tillFull"));
+                if (rewardPopups != null && !AnyPanelOpen()) rewardPopups.Show(at + new Vector3(0f, 2.6f, 0f), VT("tillFull"));
                 if (!save.tillHintShown) { save.tillHintShown = true; Notice(VT("tillFirstFull")); }
             }
             return taken;

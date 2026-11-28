@@ -72,9 +72,7 @@ namespace RepairTown
             {
                 GameObject builder = CreatePerson("Builder", spots[i][0], new Color(0.98f, 0.66f, 0.20f), crew.transform, out _, out _, out _, out _);
                 builder.transform.rotation = Quaternion.Euler(0f, turns[i][0], 0f);
-                Bounds bounds = new Bounds(builder.transform.position, Vector3.zero);
-                foreach (Renderer part in builder.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(part.bounds);
-                Sphere("Builder hard hat", new Vector3(bounds.center.x, bounds.max.y - 0.04f, bounds.center.z), new Vector3(bounds.size.x * 0.62f, 0.2f, bounds.size.x * 0.62f), new Color(1f, 0.82f, 0.10f), builder.transform);
+                AttachBuilderHelmet(builder);
                 Transform load = Cube("Builder load", builder.transform.position + builder.transform.rotation * new Vector3(0f, 1.0f, 0.42f), new Vector3(0.5f, 0.34f, 0.4f), crate, builder.transform).transform;
                 load.gameObject.SetActive(false);
                 Transform tool = new GameObject(i == 2 ? "Paint roller" : "Builder hammer").transform;
@@ -119,6 +117,22 @@ namespace RepairTown
             }
             crew.SetActive(false);
             return crew;
+        }
+
+        private static void AttachBuilderHelmet(GameObject builder)
+        {
+            Animator animator = builder.GetComponentInChildren<Animator>();
+            Transform head = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
+            if (head == null) head = builder.transform;
+            Bounds bounds = new Bounds(builder.transform.position, Vector3.zero);
+            foreach (Renderer part in builder.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(part.bounds);
+            Vector3 size = new Vector3(bounds.size.x * 0.62f, 0.28f, bounds.size.x * 0.62f);
+            Vector3 top = new Vector3(head.position.x, bounds.max.y - 0.08f, head.position.z);
+            GameObject helmet = Sphere("Builder hard hat", top, size, new Color(1f, 0.82f, 0.10f), head);
+            // Bone transforms inherit the imported model scale; compensate to keep the hat the same world size.
+            Vector3 scale = head.lossyScale;
+            helmet.transform.localScale = new Vector3(size.x / Mathf.Max(0.001f, Mathf.Abs(scale.x)),
+                size.y / Mathf.Max(0.001f, Mathf.Abs(scale.y)), size.z / Mathf.Max(0.001f, Mathf.Abs(scale.z)));
         }
 
         private void TickBuilders(float dt)

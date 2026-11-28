@@ -10,8 +10,8 @@ namespace RepairTown
     {
         private const float WestStreetX = -24.5f;
         private const float EastStreetX = 35.5f;
-        private const float SideStreetWidth = 3.3f;
-        private const float SidewalkOffset = 2.45f;
+        private const float SideStreetWidth = 3.9f;
+        private const float SidewalkOffset = 2.8f;
         private const float SidewalkWidth = 1.6f;
         // Side streets run the whole map north to south and cross the main street.
         private const float MapNorthZ = 105f;
@@ -88,8 +88,8 @@ namespace RepairTown
                 // Zebras where the far pavement and the park path cross; a stop line for northbound cars.
                 for (int stripe = 0; stripe < 3; stripe++)
                 {
-                    Cube("Side zebra", new Vector3(street, 0.088f, SouthWalkZ - 0.55f + stripe * 0.55f), new Vector3(2.9f, 0.012f, 0.3f), Cream, ground);
-                    Cube("Side zebra", new Vector3(street, 0.088f, ParkWalkZ - 0.45f + stripe * 0.45f), new Vector3(2.9f, 0.012f, 0.28f), Cream, ground);
+                    Cube("Side zebra", new Vector3(street, 0.088f, SouthWalkZ - 0.55f + stripe * 0.55f), new Vector3(3.5f, 0.012f, 0.3f), Cream, ground);
+                    Cube("Side zebra", new Vector3(street, 0.088f, ParkWalkZ - 0.45f + stripe * 0.45f), new Vector3(3.5f, 0.012f, 0.28f), Cream, ground);
                 }
                 crosswalks.Add(new Rect(street - SideStreetWidth * 0.5f, SouthWalkZ - 0.8f, SideStreetWidth, 1.6f));
                 crosswalkSignals.Add(null);
@@ -98,7 +98,7 @@ namespace RepairTown
                 Cube("Side street stop line", new Vector3(street + 0.8f, 0.088f, SouthWalkZ - 1.0f), new Vector3(1.5f, 0.012f, 0.18f), Cream, ground);
                 // Zebra across the side street on the front pavement line.
                 for (int stripe = 0; stripe < 4; stripe++)
-                    Cube("Side zebra", new Vector3(street, 0.088f, -6.0f + stripe * 0.48f), new Vector3(2.9f, 0.012f, 0.3f), Cream, ground);
+                    Cube("Side zebra", new Vector3(street, 0.088f, -6.0f + stripe * 0.48f), new Vector3(3.5f, 0.012f, 0.3f), Cream, ground);
                 crosswalks.Add(new Rect(street - SideStreetWidth * 0.5f, -6.3f, SideStreetWidth, 2.0f));
                 crosswalkSignals.Add(null);
                 junctions.Add(new Rect(street - SideStreetWidth * 0.5f - 0.3f, -9.65f, SideStreetWidth + 0.6f, 3.3f));

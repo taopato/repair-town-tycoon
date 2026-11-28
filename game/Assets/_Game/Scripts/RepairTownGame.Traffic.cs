@@ -20,7 +20,7 @@ namespace RepairTown
             public float speed;
             public float current;
             public Vector3 heading;
-            public float halfLength = 1.25f;
+            public float halfLength = 1.6f;
             public Vehicle waitingFor;
             public bool waiting;
             public VehicleJob job;
@@ -86,7 +86,7 @@ namespace RepairTown
             // Two buses half a loop apart.
             for (int b = 0; b < 2; b++)
             {
-                Vehicle bus = new Vehicle { id = 200 + b, root = BuildBus(root), speed = 3.0f, halfLength = 3.2f };
+                Vehicle bus = new Vehicle { id = 200 + b, root = BuildBus(root), speed = 3.0f, halfLength = 2.8f };
                 StartRoute(bus, busRoute, VehicleJob.Bus, 1, b == 0 ? 0 : 3, b == 0 ? 0.3f : 0.4f);
                 vehicles.Add(bus);
             }
@@ -95,9 +95,9 @@ namespace RepairTown
                 bool tractor = models[i].EndsWith("tractor");
                 bool taxi = models[i].EndsWith("taxi");
                 // Kenney cars face +z; the pivot is turned towards the driving direction every frame.
-                GameObject car = PlaceSizedModel(models[i], "Passing car", Vector3.zero, tractor ? new Vector3(1.6f, 1.8f, 2.4f) : new Vector3(1.4f, 1.3f, 2.5f), 0f, root, true, 0.05f);
+                GameObject car = PlaceSizedModel(models[i], "Passing car", Vector3.zero, tractor ? new Vector3(1.5f, 1.7f, 2.8f) : new Vector3(1.45f, 1.55f, 3.2f), 0f, root, true, 0.05f);
                 if (car == null) continue;
-                AddHeadlights(car.transform, 0.45f, 0.55f, 1.22f);
+                AddHeadlights(car.transform, 0.53f, 0.62f, 1.55f);
                 Vehicle vehicle = new Vehicle
                 {
                     id = i, root = car.transform, taxi = taxi,
@@ -140,6 +140,7 @@ namespace RepairTown
                 wheel.transform.rotation = Quaternion.Euler(0f, 0f, 90f);
             }
             AddHeadlights(bus, 0.78f, 0.7f, 3.24f);
+            bus.localScale = new Vector3(0.88f, 1f, 0.88f);
             return bus;
         }
 

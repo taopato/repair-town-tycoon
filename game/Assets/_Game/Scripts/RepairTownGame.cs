@@ -1444,7 +1444,7 @@ namespace RepairTown
                 Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, SouthWalkZ), new Vector3(0.025f, 0.008f, 1.55f), new Color(0.76f, 0.67f, 0.54f), ground);
             Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 25f), new Vector3(230f, 0.03f, 8f), new Color(0.52f, 0.68f, 0.49f), ground);
             Cube("Park walking path", new Vector3(16.5f, 0.027f, 22.6f), new Vector3(229f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f), ground);
-            Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(229f, 0.07f, 3.3f), Road, ground);
+            Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(229f, 0.07f, 3.9f), Road, ground);
             for (int i = -20; i <= 29; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream, ground);
             Cube("Walkway", new Vector3(16.5f, 0.02f, -4.7f), new Vector3(229f, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f), ground);
             for (int i = -60; i < 86; i++)
@@ -2449,7 +2449,7 @@ namespace RepairTown
 
         private void UnlockNextShop()
         {
-            if (save.bicycles.unlocked) { Notice(T("chapterSoon")); return; }
+            if (save.bicycles.unlocked) { ToggleCityPanel(); return; }
             int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : 3;
             if (shops[next].state.unlocked) { SelectShop(next); return; }
             if (!ShopPurchaseSucceeded(ShopController.Unlock(save, shops[next - 1].state, shops[next].state, shops[next].unlockCost))) return;
@@ -3121,29 +3121,31 @@ namespace RepairTown
             card.transform.SetParent(rewardsPanel.transform, false);
             RectTransform rect = card.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(730f, 1100f);
+            rect.sizeDelta = new Vector2(730f, 900f);
             Image rewardsBackground = card.GetComponent<Image>();
             rewardsBackground.sprite = RoundedUiSprite(); rewardsBackground.type = Image.Type.Sliced; rewardsBackground.color = Cream;
-            AddModalHeader(card.transform, new Vector2(0f, 480f), new Vector2(700f, 92f));
-            ModalLabel("rewardsTitle", new Vector2(0, 480), new Vector2(630, 65), 37, Color.white, card.transform);
-            ModalLabel("rewardsHint", new Vector2(0, 405), new Vector2(630, 70), 23, Road, card.transform);
-            MakeButton("miniGameLink", "", new Vector2(0, 320), new Vector2(570, 80), OpenMiniGame, false, Coral, false, card.transform);
+            AddModalHeader(card.transform, new Vector2(0f, 380f), new Vector2(700f, 92f));
+            ModalLabel("rewardsTitle", new Vector2(0, 380), new Vector2(630, 65), 37, Color.white, card.transform);
+            ModalLabel("rewardsHint", new Vector2(0, 305), new Vector2(630, 70), 23, Road, card.transform);
+            MakeButton("miniGameLink", "", new Vector2(0, 210), new Vector2(570, 80), OpenMiniGame, false, Coral, false, card.transform);
             StyleUpgradeRow("miniGameLink", 5, Coral);
             MakeButton("luckyLink", "", new Vector2(0, 228), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); OpenLuckyChests(); }, false, new Color(0.85f, 0.58f, 0.18f), false, card.transform);
             StyleUpgradeRow("luckyLink", 0, new Color(0.85f, 0.58f, 0.18f));
             MakeButton("matchLink", "", new Vector2(0, 136), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); OpenPartsMatch(); }, false, Teal, false, card.transform);
             StyleUpgradeRow("matchLink", 4, Teal);
-            MakeButton("dailyDiamond", "", new Vector2(0, 44), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
-            MakeButton("adDiamonds", "", new Vector2(0, -48), new Vector2(570, 80), WatchDiamondAd, false, Gold, false, card.transform);
-            MakeButton("dailyRewardsLink", "", new Vector2(0, -140), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
-            MakeButton("cityRewardsLink", "", new Vector2(0, -232), new Vector2(570, 80), ToggleCityPanel, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
-            MakeButton("friendsLink", "", new Vector2(0, -324), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); OpenFriendsPanel(); }, false, new Color(0.62f, 0.42f, 0.82f), false, card.transform);
+            buttons["luckyLink"].gameObject.SetActive(false);
+            buttons["matchLink"].gameObject.SetActive(false);
+            MakeButton("dailyDiamond", "", new Vector2(0, 110), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
+            MakeButton("adDiamonds", "", new Vector2(0, 10), new Vector2(570, 80), WatchDiamondAd, false, Gold, false, card.transform);
+            MakeButton("dailyRewardsLink", "", new Vector2(0, -90), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
+            MakeButton("cityRewardsLink", "", new Vector2(0, -190), new Vector2(570, 80), ToggleCityPanel, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
+            MakeButton("friendsLink", "", new Vector2(0, -290), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); OpenFriendsPanel(); }, false, new Color(0.62f, 0.42f, 0.82f), false, card.transform);
             StyleUpgradeRow("friendsLink", 2, new Color(0.62f, 0.42f, 0.82f));
             StyleUpgradeRow("dailyDiamond", 9, Teal);
             StyleUpgradeRow("adDiamonds", 9, Gold);
             StyleUpgradeRow("dailyRewardsLink", 1, new Color(0.38f, 0.58f, 0.77f));
             StyleUpgradeRow("cityRewardsLink", 0, new Color(0.50f, 0.48f, 0.72f));
-            MakeButton("rewardsClose", "", new Vector2(0, -430), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
+            MakeButton("rewardsClose", "", new Vector2(0, -380), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
             rewardsPanel.SetActive(false);
         }
 
@@ -3174,7 +3176,13 @@ namespace RepairTown
             ModalLabel("cityFinalHint", new Vector2(0, -125), new Vector2(690, 60), 23, Navy, card.transform);
             MakeButton("cityFinal", "", new Vector2(0, -190), new Vector2(620, 65), ClaimCityFinalContract, false, new Color(0.77f, 0.58f, 0.24f), false, card.transform);
             StyleUpgradeRow("cityFinal", 3, new Color(0.77f, 0.58f, 0.24f));
-            ModalLabel("nextCity", new Vector2(0, -270), new Vector2(690, 58), 23, Road, card.transform);
+            MakeButton("nextCity", "", new Vector2(0, -270), new Vector2(620, 65), () =>
+            {
+                if (!CityRules.CanMove(save)) return;
+                cityPanel.SetActive(false);
+                moveCityPanel.SetActive(true);
+                RefreshAll();
+            }, false, Teal, false, card.transform);
             MakeButton("cityClose", "", new Vector2(0, -375), new Vector2(620, 70), ToggleCityPanel, false, Navy, false, card.transform);
             cityPanel.SetActive(false);
         }
@@ -3845,7 +3853,7 @@ namespace RepairTown
                 case "cityWorkshopCount": return tr ? "Atölyeler" : "Workshops";
                 case "cityStoreCount": return tr ? "Mağazalar" : "Stores";
                 case "cityMainGoals": return tr ? "Ana hedefler" : "Main goals";
-                case "cityUpgradeReminder": return tr ? "Tüm usta, atölye ve mağaza geliştirmelerini bitir" : "Finish every worker, workshop and store upgrade";
+                case "cityUpgradeReminder": return tr ? "Şehir hedefleri isteğe bağlı; yeni şehir için dükkânları aç" : "City goals are optional; open businesses for the next map";
                 case "cityDevelopment": return tr ? "Şehir seviyesi" : "City level";
                 case "electronicsStore": return tr ? "İkinci el elektronik" : "Used electronics";
                 case "furnishingsStore": return tr ? "İkinci el ev eşyası" : "Used furnishings";
@@ -3858,7 +3866,7 @@ namespace RepairTown
                 case "cityFinalHint": return tr ? "Final siparişi · toplam tamir" : "Final order · total repairs";
                 case "cityFinalClaim": return tr ? "Final sözleşmesini teslim et · +1200 altın +5 elmas" : "Complete final contract · +1200 coins +5 diamonds";
                 case "cityFinalDone": return tr ? "Final sözleşmesi tamamlandı" : "Final contract complete";
-                case "modernCenterLocked": return tr ? "Modern Merkez · %100 tamamlanınca açılır" : "Modern Center · unlocks at 100%";
+                case "modernCenterLocked": return tr ? "Yeni şehir: 4 atölye + 2 ikinci el aç" : "New city: open 4 workshops + 2 stores";
                 case "modernCenterSoon": return tr ? "Modern Merkez açıldı · yeni bölüm yakında" : "Modern Center unlocked · chapter coming soon";
                 case "cityCompleted": return tr ? "Eski Çarşı'nın Ustası! +2500 altın +20 elmas" : "Master of Old Quarter! +2500 coins +20 diamonds";
                 case "defaultPlayer": return tr ? "Tamirci" : "Repairer";
@@ -3986,7 +3994,7 @@ namespace RepairTown
                 case "adSlogan": return tr ? "HIZLI · GÜVENİLİR TAMİR" : "FAST · TRUSTED REPAIRS";
                 case "moveHud": return tr ? "YENİ ŞEHİR" : "NEW CITY";
                 case "moveTitle": return tr ? "YENİ ŞEHRE TAŞIN" : "MOVE TO A NEW CITY";
-                case "moveBody": return tr ? "{0} tamamlandı!\n\n{1} seni bekliyor: daha büyük bir şehir, yeni kampanyalar ve yeni manzara.\nGelirler ×{2}, fiyatlar ×{3}.\n\nŞirketin, logon, ustaların, elmasların ve satın alımların seninle gelir. Dükkânlar yeni şehirde sıfırdan başlar." : "You completed {0}!\n\n{1} is waiting: a bigger city, new campaigns and new sights.\nIncome x{2}, prices x{3}.\n\nYour company, logo, crew, diamonds and purchases move with you. Shops start fresh in the new city.";
+                case "moveBody": return tr ? "{0} bölgesindeki bütün iş yerlerini açtın!\n\n{1} seni bekliyor: daha büyük bir şehir, yeni kampanyalar ve yeni manzara.\nGelirler ×{2}, fiyatlar ×{3}.\n\nŞirketin, logon, ustaların, elmasların ve satın alımların seninle gelir. Dükkânlar yeni şehirde sıfırdan başlar. İstersen burada kalıp yan hedefleri tamamlayabilirsin." : "You opened every business in {0}!\n\n{1} is waiting: a bigger city, new campaigns and new sights.\nIncome x{2}, prices x{3}.\n\nYour company, logo, crew, diamonds and purchases move with you. Shops start fresh. You can stay to finish optional goals.";
                 case "moveConfirm": return tr ? "Taşın:" : "Move to";
                 case "cityName0": return tr ? "Yeşilova Kasabası" : "Greenvale Town";
                 case "cityName1": return tr ? "Liman Kenti" : "Harbour City";

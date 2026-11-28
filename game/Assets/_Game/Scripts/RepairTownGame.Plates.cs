@@ -3,8 +3,7 @@ using UnityEngine;
 
 namespace RepairTown
 {
-    // Shop and lot signs as rounded plates (like the UI windows) instead of thin boxes with sharp corners:
-    // a coloured frame, a cream face with a soft light at the top, a thin inner line, and a soft shadow behind.
+    // Oval enamel signs read as part of the town instead of floating rectangular UI cards.
     public sealed partial class RepairTownGame
     {
         private static readonly Dictionary<string, Sprite> plateSprites = new Dictionary<string, Sprite>();
@@ -36,13 +35,13 @@ namespace RepairTown
             if (plateSprites.TryGetValue(key, out Sprite cached)) return cached;
             const int width = 512;
             int height = Mathf.Max(64, Mathf.RoundToInt(width * size.y / size.x));
-            float radius = height * 0.30f, frame = height * 0.10f, line = height * 0.025f;
-            Color face = new Color(0.98f, 0.96f, 0.89f);
+            float frame = height * 0.09f, line = height * 0.025f;
+            Color face = new Color(0.12f, 0.19f, 0.27f);
             Color32[] pixels = new Color32[width * height];
             for (int y = 0; y < height; y++)
             for (int x = 0; x < width; x++)
             {
-                float d = RoundedDistance(x + 0.5f, y + 0.5f, width, height, radius);
+                float d = OvalDistance(x + 0.5f, y + 0.5f, width, height);
                 float alpha = Mathf.Clamp01(0.5f - d);
                 if (alpha <= 0f) { pixels[y * width + x] = new Color32(0, 0, 0, 0); continue; }
                 float v = y / (float)height;
@@ -50,13 +49,13 @@ namespace RepairTown
                 if (d > -frame)
                 {
                     // Frame: lighter at the top, darker at the bottom, with a thin shine along its top edge.
-                    c = Color.Lerp(Color.Lerp(accent, Color.black, 0.18f), Color.Lerp(accent, Color.white, 0.22f), v);
+                    c = Color.Lerp(Color.Lerp(accent, Color.black, 0.32f), Color.Lerp(accent, Color.white, 0.32f), v);
                     if (d > -2.2f && v > 0.5f) c = Color.Lerp(c, Color.white, 0.35f);
                 }
                 else
                 {
-                    c = Color.Lerp(Color.Lerp(face, new Color(0.88f, 0.84f, 0.74f), 0.35f), face, Mathf.Clamp01(v * 1.6f));
-                    if (d > -frame - line) c = Color.Lerp(c, accent, 0.35f);
+                    c = Color.Lerp(Color.Lerp(face, Color.black, 0.18f), face, Mathf.Clamp01(v * 1.5f));
+                    if (d > -frame - line) c = Color.Lerp(c, accent, 0.72f);
                 }
                 c.a = alpha;
                 pixels[y * width + x] = c;
@@ -69,12 +68,12 @@ namespace RepairTown
             return sprite;
         }
 
-        // Signed distance to a rounded rectangle filling width × height (negative inside), in pixels.
-        private static float RoundedDistance(float x, float y, float width, float height, float radius)
+        // Approximate signed distance to an ellipse, in pixels (negative inside).
+        private static float OvalDistance(float x, float y, float width, float height)
         {
-            float qx = Mathf.Abs(x - width * 0.5f) - (width * 0.5f - radius);
-            float qy = Mathf.Abs(y - height * 0.5f) - (height * 0.5f - radius);
-            return new Vector2(Mathf.Max(qx, 0f), Mathf.Max(qy, 0f)).magnitude + Mathf.Min(Mathf.Max(qx, qy), 0f) - radius;
+            float nx = (x - width * 0.5f) / (width * 0.5f - 2f);
+            float ny = (y - height * 0.5f) / (height * 0.5f - 2f);
+            return (Mathf.Sqrt(nx * nx + ny * ny) - 1f) * height * 0.5f;
         }
     }
 }

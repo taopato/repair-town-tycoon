@@ -96,9 +96,7 @@ namespace RepairTown
                 GameObject builder = CreatePerson("Builder", spots[i], new Color(0.98f, 0.66f, 0.20f), crew.transform, out _, out _, out _, out _);
                 builder.transform.rotation = Quaternion.Euler(0f, turns[i], 0f);
                 SetAnimation(builder.GetComponentInChildren<Animator>(), "Repair");
-                Bounds bounds = new Bounds(builder.transform.position, Vector3.zero);
-                foreach (Renderer part in builder.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(part.bounds);
-                Sphere("Builder hard hat", new Vector3(bounds.center.x, bounds.max.y - 0.04f, bounds.center.z), new Vector3(bounds.size.x * 0.62f, 0.2f, bounds.size.x * 0.62f), new Color(1f, 0.82f, 0.10f), builder.transform);
+                AttachBuilderHelmet(builder);
             }
             crew.SetActive(false);
             return crew;

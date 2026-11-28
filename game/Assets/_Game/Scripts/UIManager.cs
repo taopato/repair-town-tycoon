@@ -112,7 +112,8 @@ namespace RepairTown
             labels["cityFinalHint"].text = T("cityFinalHint") + " " + Math.Min(120, TotalSavedJobs()) + "/120";
             labels["cityFinal"].text = save.city.finalContractClaimed ? T("cityFinalDone") : T("cityFinalClaim");
             buttons["cityFinal"].interactable = !save.city.finalContractClaimed && save.mission >= MissionRewards.Length && TotalSavedJobs() >= 120 && save.city.electronics.unlocked && save.city.furnishings.unlocked;
-            labels["nextCity"].text = save.city.modernCenterUnlocked ? T("modernCenterSoon") : T("modernCenterLocked");
+            labels["nextCity"].text = CityRules.CanMove(save) ? T("moveHud") : T("modernCenterLocked");
+            buttons["nextCity"].interactable = CityRules.CanMove(save);
             labels["cityClose"].text = T("continue");
             labels["celebrationStar"].text = ""; // drawn as an image (the fonts have no ★)
             labels["celebrationTitle"].text = T("oldQuarterBadge");

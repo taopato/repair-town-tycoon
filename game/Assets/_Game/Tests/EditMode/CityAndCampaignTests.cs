@@ -27,7 +27,11 @@ namespace RepairTown.Tests
             GameSave save = new GameSave { coins = 999999, diamonds = 77, companyName = "Çetintürk", logoColor = 3, removeAds = true };
             save.phones.unlocked = true;
             save.appliances.stations = 3;
-            save.city.completionRewardClaimed = true;
+            save.computers.unlocked = true;
+            save.bicycles.unlocked = true;
+            save.city.electronics.unlocked = true;
+            Assert.IsFalse(CityRules.CanMove(save));
+            save.city.furnishings.unlocked = true;
             save.workerNames.Add("Usta Ali");
             Assert.IsTrue(CityRules.CanMove(save));
             CityRules.MoveToNextCity(save);

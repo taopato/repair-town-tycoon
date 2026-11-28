@@ -34,10 +34,14 @@ namespace RepairTown
             return scaled;
         }
 
-        // The current city is finished once its completion reward has been claimed (all city goals met).
+        // The next map opens after the district's businesses are established. Optional city goals
+        // may still be completed by players who choose to stay.
         public static bool CanMove(GameSave save)
         {
-            return save.city != null && save.city.completionRewardClaimed;
+            return save != null && save.city != null && save.appliances.unlocked && save.phones.unlocked
+                && save.computers.unlocked && save.bicycles.unlocked
+                && save.city.electronics != null && save.city.electronics.unlocked
+                && save.city.furnishings != null && save.city.furnishings.unlocked;
         }
 
         // Starts the next city. Kept: company, logo, crew names, diamonds, purchases, ads, mini-game and

@@ -21,8 +21,8 @@ namespace RepairTown
             for (int side = 0; side < 2; side++)
                 Cylinder("Lot sign post", c + new Vector3(-0.6f + (side == 0 ? -1.9f : 1.9f), 1.25f, 2.95f), new Vector3(0.08f, 1.25f, 0.08f), Navy, lot);
             SignPlate("Lot sign plate", root, new Vector2(5.2f, 1.6f), accent, lot);
-            lotSignTrade[index] = SignText(root, new Vector3(0f, 0.27f, -0.1f), Color.Lerp(accent, Navy, 0.35f), lot);
-            lotSignSoon[index] = SignText(root, new Vector3(0f, -0.33f, -0.1f), Navy, lot);
+            lotSignTrade[index] = SignText(root, new Vector3(0f, 0.23f, -0.1f), Cream, lot);
+            lotSignSoon[index] = SignText(root, new Vector3(0f, -0.28f, -0.1f), Color.white, lot);
             if (index < 4) BuildTowerCrane(c + new Vector3(3.4f, 0f, 3.6f), lot);
             RefreshLotSign(index);
         }
@@ -64,9 +64,9 @@ namespace RepairTown
             lotSignShown[index] = key;
             System.Globalization.CultureInfo culture = tr ? new System.Globalization.CultureInfo("tr-TR") : System.Globalization.CultureInfo.InvariantCulture;
             lotSignTrade[index].text = trade.ToUpper(culture);
-            FitText(lotSignTrade[index], 4.4f, 0.6f);
+            FitText(lotSignTrade[index], 3.7f, 0.52f);
             lotSignSoon[index].text = soon;
-            FitText(lotSignSoon[index], 4.0f, 0.5f);
+            FitText(lotSignSoon[index], 3.4f, 0.42f);
         }
     }
 }

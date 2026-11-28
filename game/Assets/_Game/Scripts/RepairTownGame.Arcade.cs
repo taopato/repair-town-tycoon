@@ -108,25 +108,22 @@ namespace RepairTown
 
         private void BuildArcade()
         {
-            arcadePanel = ModalCard("Game hall", new Vector2(840f, 1300f), out Transform card);
-            PanelHeader(card, "hallTitle", 585f, new Color(0.45f, 0.32f, 0.70f));
-            MakeButton("hallX", "×", new Vector2(355f, 585f), new Vector2(66f, 58f), () => arcadePanel.SetActive(false), false, Coral, false, card);
-            ModalLabel("hallHint", new Vector2(0f, 505f), new Vector2(760f, 44f), 24, Road, card);
-            string[] keys = { "hallQuick", "hallScrew", "hallWire", "hallLucky", "hallMatch", "hallLogin" };
-            Color[] tops = { new Color(0.93f, 0.44f, 0.33f), new Color(0.55f, 0.60f, 0.68f), new Color(0.30f, 0.55f, 0.95f), new Color(0.98f, 0.70f, 0.24f), new Color(0.22f, 0.69f, 0.67f), new Color(0.50f, 0.42f, 0.78f) };
-            Sprite[] icons = { GaugeSprite(), ScrewSprite(), PlugSprite(), null, CardsSprite(), CalendarSprite() };
+            arcadePanel = ModalCard("Game hall", new Vector2(840f, 660f), out Transform card);
+            PanelHeader(card, "hallTitle", 265f, new Color(0.45f, 0.32f, 0.70f));
+            MakeButton("hallX", "×", new Vector2(355f, 265f), new Vector2(66f, 58f), () => arcadePanel.SetActive(false), false, Coral, false, card);
+            ModalLabel("hallHint", new Vector2(0f, 190f), new Vector2(760f, 44f), 24, Road, card);
+            // Keep the two most distinct skill games. Old saves retain their unused game statistics.
+            string[] keys = { "hallQuick", "hallWire" };
+            Color[] tops = { new Color(0.93f, 0.44f, 0.33f), new Color(0.30f, 0.55f, 0.95f) };
+            Sprite[] icons = { GaugeSprite(), PlugSprite() };
             UnityAction[] actions =
             {
                 () => { arcadePanel.SetActive(false); OpenMiniGame(); },
-                () => { arcadePanel.SetActive(false); OpenScrewRush(); },
                 () => { arcadePanel.SetActive(false); OpenWireConnect(); },
-                () => { arcadePanel.SetActive(false); OpenLuckyChests(); },
-                () => { arcadePanel.SetActive(false); OpenPartsMatch(); },
-                () => { arcadePanel.SetActive(false); OpenLoginCalendar(); },
             };
             for (int i = 0; i < keys.Length; i++)
             {
-                Vector2 at = new Vector2(i % 2 == 0 ? -200f : 200f, 300f - (i / 2) * 330f);
+                Vector2 at = new Vector2(i == 0 ? -200f : 200f, -55f);
                 Button cardButton = SpriteButton(card, keys[i], at, new Vector2(380f, 310f), RoundedUiSprite(), new Color(1f, 0.995f, 0.975f), actions[i]);
                 cardButton.GetComponent<Image>().type = Image.Type.Sliced;
                 Shadow shadow = cardButton.gameObject.AddComponent<Shadow>();
@@ -135,19 +132,14 @@ namespace RepairTown
                 buttons[keys[i]] = cardButton;
                 RectTransform band = UiPart("Card top", cardButton.transform, new Vector2(0f, 62f), new Vector2(356f, 166f), RoundedUiSprite(), tops[i]);
                 band.GetComponent<Image>().type = Image.Type.Sliced;
-                if (icons[i] != null) UiPart("Card icon", band, Vector2.zero, new Vector2(120f, 120f), icons[i], Color.white);
-                else
-                {
-                    UiPart("Chest body", band, new Vector2(0f, -16f), new Vector2(150f, 94f), ChestArt.Body(BoxRules.Gold), Color.white);
-                    UiPart("Chest lid", band, new Vector2(0f, 44f), new Vector2(150f, 66f), ChestArt.Lid(BoxRules.Gold), Color.white);
-                }
+                UiPart("Card icon", band, Vector2.zero, new Vector2(120f, 120f), icons[i], Color.white);
                 CardText(cardButton.transform, keys[i] + "Title", new Vector2(0f, -54f), new Vector2(350f, 40f), 30, Navy, true);
                 CardText(cardButton.transform, keys[i] + "Sub", new Vector2(0f, -88f), new Vector2(350f, 30f), 21, Road, false);
                 RectTransform chip = UiPart("Plays chip", cardButton.transform, new Vector2(0f, -126f), new Vector2(240f, 40f), CandyButtonSprite(), Teal);
                 chip.GetComponent<Image>().type = Image.Type.Sliced;
                 CardText(chip, keys[i] + "Plays", Vector2.zero, new Vector2(230f, 36f), 22, Color.white, true);
             }
-            MakeButton("hallClose", "", new Vector2(0f, -585f), new Vector2(560f, 76f), () => arcadePanel.SetActive(false), false, Coral, false, card);
+            MakeButton("hallClose", "", new Vector2(0f, -265f), new Vector2(560f, 76f), () => arcadePanel.SetActive(false), false, Coral, false, card);
             arcadePanel.SetActive(false);
             if (buttons.ContainsKey("miniGameLink"))
             {
@@ -190,8 +182,7 @@ namespace RepairTown
         private int FreePlaysEverywhere()
         {
             DateTime now = DateTime.UtcNow;
-            return MiniGameRules.FreePlaysLeft(save, now) + ArcadeRules.FreeLeft(save, ArcadeRules.Screw, now) + ArcadeRules.FreeLeft(save, ArcadeRules.Wire, now)
-                + LuckyChestRules.FreePlaysLeft(save, now) + PartsMatchRules.FreePlaysLeft(save, now) + (LoginCalendar.TodayIndex(save, now) >= 0 ? 1 : 0);
+            return MiniGameRules.FreePlaysLeft(save, now) + ArcadeRules.FreeLeft(save, ArcadeRules.Wire, now);
         }
 
         private string PlaysText(int free, int ads)
@@ -207,11 +198,7 @@ namespace RepairTown
             labels["hallHint"].text = AT("hallHint");
             labels["hallClose"].text = T("continue");
             SetHallCard("hallQuick", AT("quick"), AT("quickSub"), PlaysText(MiniGameRules.FreePlaysLeft(save, now), MiniGameRules.AdPlaysLeft(save, now)));
-            SetHallCard("hallScrew", AT("screw"), AT("screwSub"), PlaysText(ArcadeRules.FreeLeft(save, ArcadeRules.Screw, now), ArcadeRules.AdLeft(save, ArcadeRules.Screw, now)));
             SetHallCard("hallWire", AT("wire"), AT("wireSub"), PlaysText(ArcadeRules.FreeLeft(save, ArcadeRules.Wire, now), ArcadeRules.AdLeft(save, ArcadeRules.Wire, now)));
-            SetHallCard("hallLucky", AT("lucky"), AT("luckySub"), PlaysText(LuckyChestRules.FreePlaysLeft(save, now), LuckyChestRules.AdPlaysLeft(save, now)));
-            SetHallCard("hallMatch", AT("match"), AT("matchSub"), PlaysText(PartsMatchRules.FreePlaysLeft(save, now), PartsMatchRules.AdPlaysLeft(save, now)));
-            SetHallCard("hallLogin", AT("login"), AT("loginSub"), LoginCalendar.TodayIndex(save, now) >= 0 ? AT("ready") : AT("tomorrow"));
         }
 
         private void SetHallCard(string key, string title, string sub, string plays)

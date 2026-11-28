@@ -18,17 +18,15 @@ namespace RepairTown
             Quaternion facing = Quaternion.Euler(CameraController.Pitch, CameraController.Yaw, 0f);
             Transform root = new GameObject("Roof sign").transform;
             root.SetParent(shop.building.transform, false);
-            root.position = c + new Vector3(0f, 5.5f, 3.4f);
+            // Sit close to the roof rim; the old high floating placard covered too much of the town.
+            root.position = c + new Vector3(0f, 4.55f, 3.65f);
             root.rotation = facing;
             Transform parent = shop.building.transform;
-            for (int side = 0; side < 2; side++)
-                Cylinder("Roof sign post", c + new Vector3(side == 0 ? -2.2f : 2.2f, 4.3f, 3.95f), new Vector3(0.09f, 0.95f, 0.09f), Navy, parent);
-            // A rounded plate (shop colour frame, cream face, soft shadow) turned to the camera.
-            SignPlate("Roof sign plate", root, new Vector2(6.6f, 2.0f), shop.color, parent);
+            SignPlate("Roof sign plate", root, new Vector2(5.9f, 1.55f), shop.color, parent);
             // The company logo, baked once into a sprite (sprites render in every build without extra shaders).
             GameObject logo = new GameObject("Roof sign logo", typeof(SpriteRenderer));
             logo.transform.SetParent(parent, false);
-            logo.transform.position = root.TransformPoint(new Vector3(-2.35f, 0f, -0.14f));
+            logo.transform.position = root.TransformPoint(new Vector3(-2.05f, 0f, -0.14f));
             logo.transform.rotation = root.rotation;
             roofSignLogo[shop.index] = logo.GetComponent<SpriteRenderer>();
             // The trade badge on the left says what the shop repairs; the company logo sits small at the top right.
@@ -36,12 +34,12 @@ namespace RepairTown
             roofSignRoot[shop.index] = root;
             GameObject company = new GameObject("Roof sign company logo", typeof(SpriteRenderer));
             company.transform.SetParent(parent, false);
-            company.transform.position = root.TransformPoint(new Vector3(2.85f, 0.62f, -0.16f));
+            company.transform.position = root.TransformPoint(new Vector3(2.27f, 0.42f, -0.16f));
             company.transform.rotation = root.rotation;
-            company.transform.localScale = Vector3.one * 0.36f;
+            company.transform.localScale = Vector3.one * 0.25f;
             roofSignCompany[shop.index] = company.GetComponent<SpriteRenderer>();
-            roofSignName[shop.index] = SignText(root, new Vector3(0.45f, 0.38f, -0.12f), Color.Lerp(shop.color, Navy, 0.55f), parent);
-            roofSignTrade[shop.index] = SignText(root, new Vector3(0.55f, -0.34f, -0.12f), Navy, parent);
+            roofSignName[shop.index] = SignText(root, new Vector3(0.22f, 0.24f, -0.12f), Cream, parent);
+            roofSignTrade[shop.index] = SignText(root, new Vector3(0.28f, -0.26f, -0.12f), Color.white, parent);
             RefreshRoofSign(shop.index);
         }
 
@@ -106,9 +104,9 @@ namespace RepairTown
             roofSignShown[index] = key;
             System.Globalization.CultureInfo culture = save.language == "tr" ? new System.Globalization.CultureInfo("tr-TR") : System.Globalization.CultureInfo.InvariantCulture;
             roofSignName[index].text = company;
-            FitText(roofSignName[index], 4.2f, 0.62f);
+            FitText(roofSignName[index], 3.1f, 0.38f);
             roofSignTrade[index].text = trade.ToUpper(culture);
-            FitText(roofSignTrade[index], 4.2f, 0.82f);
+            FitText(roofSignTrade[index], 3.1f, 0.52f);
             if (roofSignCompany[index] != null) roofSignCompany[index].sprite = RoofLogoSprite();
         }
     }
