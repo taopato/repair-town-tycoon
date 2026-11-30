@@ -4,13 +4,21 @@ param(
     [string]$BundleId = 'com.taopato.repairtown',
     [string]$TeamId = 'YZHYVJAD32',
     [string]$ProfilePlist = (Join-Path $env:LOCALAPPDATA 'RepairTown\Signing\profile.plist'),
-    [string]$BuildNumber = [string][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    [string]$BuildNumber = [string][DateTimeOffset]::UtcNow.ToUnixTimeSeconds(),
+    [string]$ProjectPath
 )
 
 $ErrorActionPreference = 'Stop'
 $repoRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..\..')).Path
-$projectPath = Join-Path $repoRoot 'game'
-$iosRoot = Join-Path $repoRoot 'Artifacts\iOS'
+$projectPath = if ([string]::IsNullOrWhiteSpace($ProjectPath)) { Join-Path $repoRoot 'game' } else { [IO.Path]::GetFullPath($ProjectPath) }
+$allowedRoot = [IO.Path]::GetFullPath((Join-Path $repoRoot 'Artifacts')).TrimEnd('\') + '\'
+if ($projectPath -ne (Join-Path $repoRoot 'game') -and -not $projectPath.StartsWith($allowedRoot, [StringComparison]::OrdinalIgnoreCase)) {
+    throw "Only the main Unity project or a project below Artifacts may be exported: $projectPath"
+}
+if (-not (Test-Path -LiteralPath (Join-Path $projectPath 'Assets') -PathType Container)) {
+    throw "Unity project assets are missing: $projectPath"
+}
+$iosRoot = Join-Path (Split-Path -Parent $projectPath) 'Artifacts\iOS'
 $outputPath = Join-Path $iosRoot 'RepairTown'
 $archivePath = Join-Path $iosRoot 'RepairTown-Xcode.tgz'
 $logPath = Join-Path $repoRoot 'Artifacts\logs\local-ios-export.log'
