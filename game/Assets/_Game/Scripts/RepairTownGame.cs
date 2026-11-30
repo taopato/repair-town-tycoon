@@ -292,6 +292,8 @@ namespace RepairTown
                 save.city.finalContractClaimed = true;
             }
             System.Diagnostics.Stopwatch buildClock = System.Diagnostics.Stopwatch.StartNew();
+            CustomizeRules.Normalize(save);
+            plotLayout = (int[])save.plotOf.Clone();
             BootMark("core:world");
             BuildWorld();
             Debug.Log("[Açılış] Şehir " + buildClock.ElapsedMilliseconds + " ms'de kuruldu");
@@ -341,6 +343,7 @@ namespace RepairTown
             BootStep("dial", BuildQuickFixDial);
             BootStep("chestBadge", BuildShopTabBadge);
             BootStep("restyle", RestyleV20);
+            BootStep("customize", BuildCustomize);
             BootStep("packs", ClaimPendingPacks);
             BootMark("core:start");
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
@@ -1037,7 +1040,7 @@ namespace RepairTown
             {
                 if (!shop.state.unlocked || ShopUnderConstruction(shop.index)) continue;
                 shop.arrivalClock += dt;
-                float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f) / (float)CampaignRules.DemandMultiplier(save, DateTime.UtcNow);
+                float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / StyleArrivalFactor(shop) / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f) / (float)CampaignRules.DemandMultiplier(save, DateTime.UtcNow);
                 if (shop.arrivalClock >= arrivalInterval)
                 {
                     shop.arrivalClock = 0f;
@@ -1105,6 +1108,7 @@ namespace RepairTown
             TickHints();
             TickGuide();
             TickShop();
+            TickCustomize(Time.unscaledDeltaTime);
             if (tickConstruction == null) { tickConstruction = dt => TickConstruction(dt); tickSideGames = dt => TickSideGames(dt); }
             SafeTick("İnşaat", tickConstruction, Time.unscaledDeltaTime);
             SafeTick("Yan oyunlar", tickSideGames, Time.unscaledDeltaTime);
@@ -1169,7 +1173,7 @@ namespace RepairTown
         private void OnWorldTap(Vector2 screenPosition)
         {
             if (photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
-            if (settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
+            if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
             if (!ground.Raycast(ray, out float distance)) return;
@@ -3796,6 +3800,7 @@ namespace RepairTown
             RefreshRoofSigns();
             RefreshLotSigns();
             RefreshFriendsUi();
+            RefreshCustomizeRows();
         }
         private void Notice(string message)
         {

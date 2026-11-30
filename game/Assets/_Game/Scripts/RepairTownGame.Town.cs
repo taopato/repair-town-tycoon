@@ -15,14 +15,24 @@ namespace RepairTown
         private const float AisleOffset = -0.4f;
 
         // Row A (street): appliances, phones, electronics resale. Row B (back lane): computers, bicycles, furnishings resale.
+        // v24: the player decides which business stands on which of the six plots (Çarşı Düzeni).
+        private static int[] plotLayout = (int[])CustomizeRules.DefaultLayout.Clone();
+        private static readonly float[] PlotColumnX = { -5.5f, 5.5f, 16.5f };
+
+        private static Vector3 PlotCenter(int plot)
+        {
+            plot = Mathf.Clamp(plot, 0, CustomizeRules.PlotCount - 1);
+            return new Vector3(PlotColumnX[plot % 3], 0f, plot < 3 ? 1.4f : 1.4f + RowSpacing);
+        }
+
         private static Vector3 ShopCenter(int index)
         {
-            return new Vector3(index % 2 == 0 ? -5.5f : 5.5f, 0f, index < 2 ? 1.4f : 1.4f + RowSpacing);
+            return PlotCenter(plotLayout[Mathf.Clamp(index, 0, 3)]);
         }
 
         private static Vector3 ResaleCenter(int index)
         {
-            return new Vector3(16.5f, 0f, index == 0 ? 1.4f : 1.4f + RowSpacing);
+            return PlotCenter(plotLayout[4 + Mathf.Clamp(index, 0, 1)]);
         }
 
         private static float WalkwayZ(Vector3 center) { return center.z + WalkwayOffset; }

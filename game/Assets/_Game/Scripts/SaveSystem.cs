@@ -102,6 +102,10 @@ namespace RepairTown
         public string friendToken = "";
         public string friendCode = "";
         public string friendPlayerId = "";
+        // v24: business -> plot in the bazaar (CustomizeRules), and each workshop's chosen look.
+        public int[] plotOf = (int[])CustomizeRules.DefaultLayout.Clone();
+        public ShopStyleSave[] shopStyles = new ShopStyleSave[0];
+        public bool pendingLayoutNotice;
     }
 
     public static class SaveSystem
@@ -152,6 +156,7 @@ namespace RepairTown
                 if (loaded.companyName == null) loaded.companyName = "";
                 loaded.cityIndex = Math.Max(0, loaded.cityIndex);
                 CampaignRules.Normalize(loaded);
+                CustomizeRules.Normalize(loaded);
                 loaded.adDiamondsToday = Mathf.Clamp(loaded.adDiamondsToday, 0, MonetizationRules.DiamondAdsPerDay);
                 loaded.version = 13;
                 return loaded;
