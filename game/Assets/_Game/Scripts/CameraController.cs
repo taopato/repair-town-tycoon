@@ -53,7 +53,8 @@ namespace RepairTown
         public float MaxX { get { return maxX; } }
         // Town overview and shop close-up sizes; ZoomedIn tells the game a shop fills the view.
         public float OverviewSize { get { return portraitLimits ? 18f : 15f; } }
-        public float ShopSize { get { return portraitLimits ? 10.5f : 8f; } }
+        // Leave room for the parts rack and cash pad on a narrow phone screen.
+        public float ShopSize { get { return portraitLimits ? 16.5f : 8f; } }
         public bool ZoomedIn { get { return targetSize < (OverviewSize + ShopSize) * 0.5f; } }
 
         // Bigger cities have more to look at on both sides of the block.

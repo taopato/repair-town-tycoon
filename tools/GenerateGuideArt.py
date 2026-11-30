@@ -1,0 +1,63 @@
+"""Author small original OBJ assets for the Usta action guide (run once before Unity import)."""
+from pathlib import Path
+from math import cos, sin, pi
+
+OUT = Path(__file__).resolve().parents[1] / "game/Assets/_Game/Resources/GuideArt"
+OUT.mkdir(parents=True, exist_ok=True)
+
+
+def rounded_square(half=0.62, radius=0.17, steps=5):
+    points = []
+    for cx, cy, start in ((half-radius, half-radius, 0),
+                          (-half+radius, half-radius, 90),
+                          (-half+radius, -half+radius, 180),
+                          (half-radius, -half+radius, 270)):
+        for i in range(steps + 1):
+            a = (start + i * 90 / steps) * pi / 180
+            points.append((cx + radius*cos(a), cy + radius*sin(a)))
+    return points
+
+
+def write_prism(name, points, depth, floor=False):
+    """A small extruded polygon; source geometry is stored in OBJ, never built in game."""
+    n = len(points)
+    vertices = []
+    for side in range(2):
+        for x, y in points:
+            vertices.append((x, depth if side == 0 else 0, y) if floor
+                            else (x, y, -depth if side == 0 else 0))
+    vertices += [(0, depth, 0) if floor else (0, 0, -depth),
+                 (0, 0, 0)]
+    faces = []
+    for i in range(n):
+        j = (i + 1) % n
+        if floor:
+            faces.append((2*n+1, j+1, i+1))
+            faces.append((2*n+2, n+i+1, n+j+1))
+        else:
+            faces.append((2*n+1, i+1, j+1))
+            faces.append((2*n+2, n+j+1, n+i+1))
+        faces.append((i+1, n+i+1, n+j+1))
+        faces.append((i+1, n+j+1, j+1))
+    if not floor:
+        # The isometric camera sees both sides as it pans around the room.
+        faces += [tuple(reversed(face)) for face in faces]
+    path = OUT / f"{name}.obj"
+    with path.open("w", encoding="ascii", newline="\n") as f:
+        f.write(f"o {name}\n")
+        for x, y, z in vertices:
+            f.write(f"v {x:.6f} {y:.6f} {z:.6f}\n")
+        for face in faces:
+            f.write("f " + " ".join(str(v) for v in face) + "\n")
+
+
+arrow = [(-0.24, 0.55), (0.24, 0.55), (0.24, -0.05),
+         (0.47, -0.05), (0, -0.62), (-0.47, -0.05), (-0.24, -0.05)]
+write_prism("GuideArrowRim", [(x*1.14, y*1.14) for x, y in arrow], 0.16)
+write_prism("GuideArrowFace", arrow, 0.08)
+write_prism("GuidePadRim", rounded_square(), 0.035, floor=True)
+write_prism("GuidePadFace", rounded_square(0.52, 0.14), 0.045, floor=True)
+write_prism("GuideBox", [(-.25,-.22),(.25,-.22),(.25,.22),(-.25,.22)], .055, floor=True)
+write_prism("GuideCoin", [(cos(2*pi*i/16)*.27, sin(2*pi*i/16)*.27) for i in range(16)], .055, floor=True)
+write_prism("GuideTool", [(-.30,-.18),(-.18,-.30),(.20,.08),(.29,.04),(.33,.20),(.20,.32),(.05,.26),(.03,.17)], .055, floor=True)
+print(f"Wrote 7 source meshes to {OUT}")

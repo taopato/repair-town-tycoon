@@ -16,13 +16,16 @@ namespace RepairTown
         {
             if (!File.Exists(TourFlag)) return;
             string stage = File.ReadAllText(TourFlag).Trim();
-            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : AutoTour());
+            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : AutoTour());
         }
 
         private void TourClosePanels()
         {
             if (string.IsNullOrEmpty(save.companyName)) save.companyName = "Çetintürk";
-            foreach (GameObject panel in new[] { companyPanel, loginPanel, offlinePanel, upgradesPanel, cityPanel, designPanel, layoutPanel })
+            foreach (GameObject panel in new[] { companyPanel, loginPanel, offlinePanel, upgradesPanel, cityPanel, designPanel, layoutPanel,
+                settingsPanel, goalsPanel, workerPanel, rewardsPanel, investmentPanel, profilePanel, cityCelebrationPanel, ratePanel, splashOverlay,
+                storePanel, miniGamePanel, campaignPanel, moveCityPanel, shopPanel, chestPanel, friendsPanel,
+                luckyPanel, matchPanel, arcadePanel, screwPanel, wirePanel, resalePanel })
                 if (panel != null) panel.SetActive(false);
         }
 
@@ -183,6 +186,44 @@ namespace RepairTown
             UstaRules.Normalize(save);
             for (int i = 0; i < save.benchParts.Length; i++) save.benchParts[i] = UstaRules.MaxParts;
             Save();
+            File.Delete(TourFlag);
+            Debug.Log("[AutoTour] done");
+        }
+
+        private IEnumerator AutoTourGuide()
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            TourClosePanels();
+            SelectShop(0);
+            cameraController.ZoomToShop(shops[0].center);
+            yield return new WaitForSecondsRealtime(2f);
+            TourClosePanels();
+            ClearCarried(ustaBoxes);
+            save.tills[0] = 0;
+            for (int i = 0; i < UstaRules.MaxBenches; i++) save.benchParts[UstaRules.Slot(0, i)] = 0;
+            TickUstaGuide();
+            Debug.Log("[Guide] shop=" + ustaShop + " pointer=" + (guidePointer != null) + " panels=" + AnyPanelOpen() + " target=" + currentGuide.kind
+                + " base=" + settingsPanel.activeSelf + "/" + goalsPanel.activeSelf + "/" + upgradesPanel.activeSelf + "/" + workerPanel.activeSelf
+                + "/" + rewardsPanel.activeSelf + "/" + cityPanel.activeSelf + "/" + investmentPanel.activeSelf + " money=" + MonetizationPanelOpen()
+                + " photo=" + photoMode + " resale=" + ResalePanelOpen() + " profile=" + (profilePanel != null && profilePanel.activeSelf)
+                + " celebration=" + (cityCelebrationPanel != null && cityCelebrationPanel.activeSelf) + " rate=" + (ratePanel != null && ratePanel.activeSelf)
+                + " splash=" + (splashOverlay != null && splashOverlay.activeSelf));
+            bool rack = currentGuide.kind == UstaGuideKind.Rack && guidePointer.activeSelf;
+            yield return Shot("g01-rack");
+            ustaBoxes.Add(PartBox(usta.transform.position, usta.transform));
+            TickUstaGuide();
+            bool bench = currentGuide.kind == UstaGuideKind.Bench && currentGuide.bench == 0;
+            yield return Shot("g02-bench");
+            save.tills[0] = 100;
+            TickUstaGuide();
+            bool cash = currentGuide.kind == UstaGuideKind.Cash;
+            yield return Shot("g03-cash");
+            ClearCarried(ustaBoxes);
+            save.tills[0] = 0;
+            for (int i = 0; i < UstaRules.MaxBenches; i++) save.benchParts[UstaRules.Slot(0, i)] = UstaRules.MaxParts;
+            Save();
+            bool pass = rack && bench && cash;
+            Debug.Log((pass ? "PASS" : "FAIL") + " guide tour: rack=" + rack + " bench=" + bench + " cash=" + cash);
             File.Delete(TourFlag);
             Debug.Log("[AutoTour] done");
         }

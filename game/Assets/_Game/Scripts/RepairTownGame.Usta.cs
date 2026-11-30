@@ -103,6 +103,7 @@ namespace RepairTown
             cameraController.StickEnd = () => { stickVector = Vector2.zero; if (stickBase != null) stickBase.gameObject.SetActive(false); };
             for (int i = 0; i < shops.Length; i++) if (save.apprentices[i] && shops[i].state.unlocked) SpawnApprentice(i);
             AddApprenticeRow();
+            BuildUstaGuide();
             ustaBuilt = true;
         }
 
@@ -238,6 +239,7 @@ namespace RepairTown
             if (pipClock <= 0f) { pipClock = 0.25f; RefreshBenchPips(); RefreshCoinPiles(); }
             if (rackRings != null && ustaShop >= 0 && rackRings[ustaShop] != null)
                 rackRings[ustaShop].transform.localScale = new Vector3(1.3f, 0.01f, 1.0f) * (1f + (!save.ustaHintShown ? 0.12f * Mathf.Sin(Time.time * 6f) : 0f));
+            TickUstaGuide();
         }
 
         private void EnterUstaShop(int shop)
@@ -296,6 +298,8 @@ namespace RepairTown
             if (helping) usta.transform.rotation = Quaternion.Slerp(usta.transform.rotation, Quaternion.LookRotation(Flatten(shop.stations[ustaHelpBench].position - ustaPosition)), Mathf.Min(1f, dt * 8f));
             SetAnimation(ustaAnimator, moving ? "Walk" : helping ? "Repair" : "Idle");
             if (!helping && !moving) ustaHelpBench = ustaHelpBench >= 0 && shop.stations[ustaHelpBench].customer != null ? ustaHelpBench : -1;
+            for (int i = 0; i < ustaBoxes.Count; i++)
+                if (ustaBoxes[i] != null) ustaBoxes[i].transform.localRotation = Quaternion.Euler(0f, (i % 2) * 8f - 4f + Mathf.Sin(Time.time * 6f - i * 0.4f) * 6f, 0f);
 
             ustaActionClock -= dt;
             if (ustaActionClock > 0f) return;
@@ -305,6 +309,9 @@ namespace RepairTown
                 ustaBoxes.Add(PartBox(usta.transform.position, usta.transform));
                 StackBoxes(usta.transform, ustaBoxes);
                 ustaActionClock = 0.14f;
+                if (soundSource != null) soundSource.pitch = 1f + 0.045f * ustaBoxes.Count;
+                PlaySound(rewardSound);
+                if (soundSource != null) soundSource.pitch = 1f;
                 Haptics.Tap();
                 if (!save.ustaHintShown) { save.ustaHintShown = true; MarkSaveDirty(); }
                 return;
@@ -318,6 +325,7 @@ namespace RepairTown
                 MarkSaveDirty();
                 pipClock = 0f;
                 ustaActionClock = 0.14f;
+                PlaySound(purchaseSound);
                 return;
             }
             EnsureTillArrays();
