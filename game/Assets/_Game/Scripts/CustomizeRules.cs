@@ -142,6 +142,7 @@ namespace RepairTown
         public static long GoldPrice(int[] stationCosts, int category, int option)
         {
             if (category < 0 || category >= CategoryCount || option <= 0 || option >= OptionCounts[category]) return 0;
+            if (IsDiamondItem(category, option)) return 0;
             long basePrice = stationCosts != null && stationCosts.Length > 0 ? Math.Max(1, stationCosts[0]) : 100;
             long price = (long)Math.Round(basePrice * GoldFactors[category][option]);
             // Round to a tidy shop price (multiples of 10 / 50).
