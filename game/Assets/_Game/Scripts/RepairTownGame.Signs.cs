@@ -12,34 +12,30 @@ namespace RepairTown
         private readonly string[] roofSignShown = new string[4];
         private readonly SpriteRenderer[] roofSignCompany = new SpriteRenderer[4];
 
+        // v26 sign: a chunky game banner in the shop colour, the trade in big white outlined letters, the company
+        // name on a cream ribbon over the top edge and the trade badge overlapping the left end.
         private void BuildRoofSign(ShopRuntime shop)
         {
             Vector3 c = shop.center;
             Quaternion facing = Quaternion.Euler(CameraController.Pitch, CameraController.Yaw, 0f);
             Transform root = new GameObject("Roof sign").transform;
             root.SetParent(shop.building.transform, false);
-            // Sit close to the roof rim; the old high floating placard covered too much of the town.
             root.position = c + new Vector3(0f, 4.55f, 3.65f);
             root.rotation = facing;
             Transform parent = shop.building.transform;
-            SignPlate("Roof sign plate", root, new Vector2(5.9f, 1.55f), shop.color, parent);
-            // The company logo, baked once into a sprite (sprites render in every build without extra shaders).
+            SignPlate("Roof sign plate", root, new Vector2(5.4f, 1.25f), shop.color, parent, new Vector3(0.3f, 0f, 0f));
+            BannerPlate("Roof sign ribbon", root, new Vector2(3.1f, 0.5f), new Vector3(0.45f, 0.66f, -0.05f), parent);
             GameObject logo = new GameObject("Roof sign logo", typeof(SpriteRenderer));
             logo.transform.SetParent(parent, false);
-            logo.transform.position = root.TransformPoint(new Vector3(-2.05f, 0f, -0.14f));
+            logo.transform.position = root.TransformPoint(new Vector3(-2.42f, 0.02f, -0.14f));
             logo.transform.rotation = root.rotation;
+            logo.transform.localScale = Vector3.one * 1.3f;
             roofSignLogo[shop.index] = logo.GetComponent<SpriteRenderer>();
-            // The trade badge on the left says what the shop repairs; the company logo sits small at the top right.
             roofSignLogo[shop.index].sprite = TradeArt.Badge(shop.index, shop.color);
             roofSignRoot[shop.index] = root;
-            GameObject company = new GameObject("Roof sign company logo", typeof(SpriteRenderer));
-            company.transform.SetParent(parent, false);
-            company.transform.position = root.TransformPoint(new Vector3(2.27f, 0.42f, -0.16f));
-            company.transform.rotation = root.rotation;
-            company.transform.localScale = Vector3.one * 0.25f;
-            roofSignCompany[shop.index] = company.GetComponent<SpriteRenderer>();
-            roofSignName[shop.index] = SignText(root, new Vector3(0.22f, 0.24f, -0.12f), Cream, parent);
-            roofSignTrade[shop.index] = SignText(root, new Vector3(0.28f, -0.26f, -0.12f), Color.white, parent);
+            roofSignCompany[shop.index] = null;
+            roofSignName[shop.index] = SignText(root, new Vector3(0.45f, 0.66f, -0.1f), new Color(0.10f, 0.16f, 0.24f), parent, false);
+            roofSignTrade[shop.index] = SignText(root, new Vector3(0.42f, -0.1f, -0.12f), Color.white, parent, true);
             RefreshRoofSign(shop.index);
         }
 
@@ -56,19 +52,26 @@ namespace RepairTown
 
         private TextMesh SignText(Transform root, Vector3 local, Color color, Transform parent)
         {
+            return SignText(root, local, color, parent, color == Color.white);
+        }
+
+        private TextMesh SignText(Transform root, Vector3 local, Color color, Transform parent, bool outlined)
+        {
             GameObject label = new GameObject("Roof sign text", typeof(TextMesh));
             label.transform.SetParent(parent, false);
             label.transform.position = root.TransformPoint(local);
             label.transform.rotation = root.rotation;
             TextMesh mesh = label.GetComponent<TextMesh>();
-            mesh.font = symbolFont;
+            Font signFont = headlineFont != null ? headlineFont : symbolFont;
+            mesh.font = signFont;
             mesh.fontSize = 64;
-            mesh.fontStyle = FontStyle.Bold;
+            mesh.fontStyle = FontStyle.Normal;
             mesh.anchor = TextAnchor.MiddleCenter;
             mesh.alignment = TextAlignment.Center;
             mesh.color = color;
             MeshRenderer renderer = label.GetComponent<MeshRenderer>();
-            if (renderer != null && symbolFont != null) renderer.sharedMaterial = symbolFont.material;
+            if (renderer != null && signFont != null) renderer.sharedMaterial = signFont.material;
+            if (outlined) OutlinedText.Add(mesh, new Color(0.07f, 0.10f, 0.16f), 0.075f);
             return mesh;
         }
 
@@ -104,9 +107,9 @@ namespace RepairTown
             roofSignShown[index] = key;
             System.Globalization.CultureInfo culture = save.language == "tr" ? new System.Globalization.CultureInfo("tr-TR") : System.Globalization.CultureInfo.InvariantCulture;
             roofSignName[index].text = company;
-            FitText(roofSignName[index], 3.1f, 0.38f);
+            FitText(roofSignName[index], 2.6f, 0.34f);
             roofSignTrade[index].text = trade.ToUpper(culture);
-            FitText(roofSignTrade[index], 3.1f, 0.52f);
+            FitText(roofSignTrade[index], 3.9f, 0.8f);
             if (roofSignCompany[index] != null) roofSignCompany[index].sprite = RoofLogoSprite();
         }
     }

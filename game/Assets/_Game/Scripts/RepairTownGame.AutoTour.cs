@@ -16,7 +16,7 @@ namespace RepairTown
         {
             if (!File.Exists(TourFlag)) return;
             string stage = File.ReadAllText(TourFlag).Trim();
-            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : AutoTour());
+            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : AutoTour());
         }
 
         private void TourClosePanels()
@@ -92,6 +92,26 @@ namespace RepairTown
             File.Delete(TourFlag);
             Debug.Log("[AutoTour] done");
         }
+        private IEnumerator AutoTourSigns()
+        {
+            if (Directory.Exists(TourDir)) foreach (string old in Directory.GetFiles(TourDir)) File.Delete(old);
+            yield return new WaitForSecondsRealtime(5f);
+            TourClosePanels();
+            cameraController.ZoomOut();
+            yield return new WaitForSecondsRealtime(2f);
+            yield return Shot("s01-town");
+            SelectShop(1);
+            cameraController.ZoomToShop(shops[1].center + new Vector3(0f, 0f, 3f));
+            yield return new WaitForSecondsRealtime(2f);
+            yield return Shot("s02-phone-sign");
+            SelectShop(0);
+            cameraController.ZoomToShop(shops[0].center + new Vector3(0f, 0f, 3f));
+            yield return new WaitForSecondsRealtime(2f);
+            yield return Shot("s03-appliance-sign");
+            File.Delete(TourFlag);
+            Debug.Log("[AutoTour] done");
+        }
+
         // Drives the player's technician like a finger on the joystick would.
         private Vector2 StickToward(Vector3 target)
         {
