@@ -12,31 +12,16 @@ namespace RepairTown
         private readonly string[] roofSignShown = new string[4];
         private readonly SpriteRenderer[] roofSignCompany = new SpriteRenderer[4];
 
-        // v26 sign: a chunky game banner in the shop colour, the trade in big white outlined letters, the company
-        // name on a cream ribbon over the top edge and the trade badge overlapping the left end.
+        // Keep an anchor for the till indicator. The shop identity belongs on the
+        // existing facade; a camera-facing billboard obscures the playable room.
         private void BuildRoofSign(ShopRuntime shop)
         {
             Vector3 c = shop.center;
-            Quaternion facing = Quaternion.Euler(CameraController.Pitch, CameraController.Yaw, 0f);
-            Transform root = new GameObject("Roof sign").transform;
+            Transform root = new GameObject("Till indicator anchor").transform;
             root.SetParent(shop.building.transform, false);
             root.position = c + new Vector3(0f, 4.55f, 3.65f);
-            root.rotation = facing;
-            Transform parent = shop.building.transform;
-            SignPlate("Roof sign plate", root, new Vector2(5.4f, 1.25f), shop.color, parent, new Vector3(0.3f, 0f, 0f));
-            BannerPlate("Roof sign ribbon", root, new Vector2(3.1f, 0.5f), new Vector3(0.45f, 0.66f, -0.05f), parent);
-            GameObject logo = new GameObject("Roof sign logo", typeof(SpriteRenderer));
-            logo.transform.SetParent(parent, false);
-            logo.transform.position = root.TransformPoint(new Vector3(-2.42f, 0.02f, -0.14f));
-            logo.transform.rotation = root.rotation;
-            logo.transform.localScale = Vector3.one * 1.3f;
-            roofSignLogo[shop.index] = logo.GetComponent<SpriteRenderer>();
-            roofSignLogo[shop.index].sprite = TradeArt.Badge(shop.index, shop.color);
+            root.rotation = Quaternion.Euler(CameraController.Pitch, CameraController.Yaw, 0f);
             roofSignRoot[shop.index] = root;
-            roofSignCompany[shop.index] = null;
-            roofSignName[shop.index] = SignText(root, new Vector3(0.45f, 0.66f, -0.1f), new Color(0.10f, 0.16f, 0.24f), parent, false);
-            roofSignTrade[shop.index] = SignText(root, new Vector3(0.42f, -0.1f, -0.12f), Color.white, parent, true);
-            RefreshRoofSign(shop.index);
         }
 
         // A primitive placed in the sign's plane; round ones are flat cylinders turned to face the camera.

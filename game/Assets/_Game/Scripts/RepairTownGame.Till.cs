@@ -124,25 +124,25 @@ namespace RepairTown
             for (int i = 0; i < shops.Length && i < tillBubbles.Length; i++)
             {
                 int index = i;
-                Button bubble = MakeButton("till" + i, "", Vector2.zero, new Vector2(104f, 104f), () => CollectTill(index), false, new Color(0.10f, 0.18f, 0.25f, 0.88f));
+                Button bubble = MakeButton("till" + i, "", Vector2.zero, new Vector2(72f, 72f), () => CollectTill(index), false, new Color(0.10f, 0.18f, 0.25f, 0.88f));
                 RectTransform rect = bubble.GetComponent<RectTransform>();
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
                 Image face = bubble.GetComponent<Image>();
                 face.sprite = DiscSprite();
                 face.type = Image.Type.Simple;
                 labels["till" + i].text = "";
-                Image track = UiPart("Till track", bubble.transform, Vector2.zero, new Vector2(100f, 100f), RingSprite(), new Color(1f, 1f, 1f, 0.22f)).GetComponent<Image>();
+                Image track = UiPart("Till track", bubble.transform, Vector2.zero, new Vector2(68f, 68f), RingSprite(), new Color(1f, 1f, 1f, 0.22f)).GetComponent<Image>();
                 track.raycastTarget = false;
-                Image ring = UiPart("Till ring", bubble.transform, Vector2.zero, new Vector2(100f, 100f), RingSprite(), new Color(1f, 0.80f, 0.25f)).GetComponent<Image>();
+                Image ring = UiPart("Till ring", bubble.transform, Vector2.zero, new Vector2(68f, 68f), RingSprite(), new Color(1f, 0.80f, 0.25f)).GetComponent<Image>();
                 ring.type = Image.Type.Filled;
                 ring.fillMethod = Image.FillMethod.Radial360;
                 ring.fillOrigin = (int)Image.Origin360.Top;
                 ring.fillClockwise = true;
                 tillRings[i] = ring;
-                tillIcons[i] = UiPart("Till icon", bubble.transform, new Vector2(0f, 3f), new Vector2(58f, 58f), TillSprite(), new Color(1f, 0.86f, 0.40f)).GetComponent<Image>();
-                RectTransform pill = UiPart("Till amount pill", bubble.transform, new Vector2(0f, -62f), new Vector2(116f, 34f), RoundedUiSprite(), new Color(0.99f, 0.97f, 0.90f));
+                tillIcons[i] = UiPart("Till icon", bubble.transform, new Vector2(0f, 2f), new Vector2(40f, 40f), TillSprite(), new Color(1f, 0.86f, 0.40f)).GetComponent<Image>();
+                RectTransform pill = UiPart("Till amount pill", bubble.transform, new Vector2(0f, -43f), new Vector2(92f, 28f), RoundedUiSprite(), new Color(0.99f, 0.97f, 0.90f));
                 pill.GetComponent<Image>().type = Image.Type.Sliced;
-                tillAmounts[i] = UiText("Till amount", pill, Vector2.zero, new Vector2(110f, 32f), 24, Navy);
+                tillAmounts[i] = UiText("Till amount", pill, Vector2.zero, new Vector2(88f, 26f), 19, Navy);
                 tillAmounts[i].font = buttonFont;
                 tillAmounts[i].verticalOverflow = VerticalWrapMode.Overflow;
                 Shadow textShadow = tillAmounts[i].GetComponent<Shadow>();

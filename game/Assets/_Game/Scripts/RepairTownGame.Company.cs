@@ -37,18 +37,17 @@ namespace RepairTown
 
         private string ShopSignText(int index)
         {
-            string type = (save.language == "tr" ? TurkishShopSigns : EnglishShopSigns)[index];
-            if (string.IsNullOrEmpty(save.companyName)) return type;
-            CultureInfo culture = save.language == "tr" ? TurkishCulture : CultureInfo.InvariantCulture;
-            return save.companyName.ToUpper(culture) + "\n" + type;
+            // The company name stays in the profile and shop card. A single trade
+            // word reads much better on the actual fascia at town camera distance.
+            return (save.language == "tr" ? TurkishShopSigns : EnglishShopSigns)[index];
         }
 
-        // Keeps the longest sign line inside the 3.6 m board.
+        // Keeps the trade name inside the facade board.
         private static void FitSign(TextMesh sign)
         {
             int longest = 1;
             foreach (string line in sign.text.Split('\n')) longest = Mathf.Max(longest, line.Length);
-            sign.characterSize = Mathf.Min(0.075f, 3.2f / (longest * 4.6f));
+            sign.characterSize = Mathf.Min(0.10f, 4.0f / (longest * 4.6f));
         }
 
         // Strings used only by the logo maker.
