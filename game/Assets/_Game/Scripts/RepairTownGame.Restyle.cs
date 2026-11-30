@@ -239,7 +239,6 @@ namespace RepairTown
             float lowest = buttons["night"].GetComponent<RectTransform>().anchoredPosition.y;
             MakeButton("manager", "", new Vector2(0f, lowest - 90f), new Vector2(680f, 82f), HireManager, false, new Color(0.20f, 0.55f, 0.40f), false, card);
             StyleUpgradeRow("manager", 8, new Color(0.20f, 0.55f, 0.40f));
-            ReplaceRowIcon("manager", TillSprite());
             if (labels.ContainsKey("upgradeHint"))
                 labels["upgradeHint"].rectTransform.anchoredPosition = new Vector2(0f, lowest - 168f);
         }
@@ -253,9 +252,11 @@ namespace RepairTown
             EnsureTillArrays();
             bool hired = save.managers[selectedShop];
             long price = RegisterRules.ManagerPrice(selectedShop, save.cityIndex);
+            bool tr = save.language == "tr";
             labels["manager"].text = hired
-                ? VT("managerOn") + "  ✓\n" + VT("managerOnHint")
-                : VT("manager") + "  " + price.ToString("N0") + " " + T("coins") + "\n" + VT("managerHint");
+                ? VT("managerOn") + "  ✓\n" + (tr ? "Kasayı otomatik toplar" : "Collects the till automatically")
+                : VT("manager") + "  " + price.ToString("N0") + " " + (tr ? "altın" : "gold") +
+                  "\n" + (tr ? "Kasayı toplar, çevrimdışıyken kazandırır" : "Collects coins, earns while away");
             buttons["manager"].interactable = !hired && shops[selectedShop].state.unlocked && save.coins >= price;
         }
 

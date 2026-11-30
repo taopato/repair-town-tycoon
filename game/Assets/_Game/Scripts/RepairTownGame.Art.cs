@@ -27,6 +27,19 @@ namespace RepairTown
         }
 
         private static Sprite candyButtonSprite;
+        private static readonly Dictionary<string, Sprite> uiArtIcons = new Dictionary<string, Sprite>();
+
+        // The illustrated UI icons are imported as Texture2D so the same assets work in the Editor and builds.
+        // Cache each Sprite wrapper; buttons never generate artwork during a frame.
+        private static Sprite UiArtIcon(string name)
+        {
+            if (uiArtIcons.TryGetValue(name, out Sprite cached)) return cached;
+            Texture2D texture = Resources.Load<Texture2D>("UI/Icons/" + name);
+            Sprite icon = texture == null ? null : Sprite.Create(texture,
+                new Rect(0f, 0f, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
+            uiArtIcons[name] = icon;
+            return icon;
+        }
         private static readonly string[] ParkTrees = { "KenneyNature/tree_default", "KenneyNature/tree_oak", "KenneyNature/tree_detailed", "KenneyNature/tree_fat" };
         private static readonly string[] BackTrees = { "KenneyNature/tree_small", "KenneyNature/tree_simple", "KenneyNature/tree_oak", "KenneyNature/tree_default" };
         private static readonly string[] Bushes = { "KenneyNature/plant_bush", "KenneyNature/plant_bushDetailed", "KenneyNature/plant_bushLarge" };

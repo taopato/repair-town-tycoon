@@ -2942,6 +2942,7 @@ namespace RepairTown
             MakeButton("mobileRewards", "", new Vector2(684, 12), new Vector2(204, 64), ToggleRewards, false, Navy);
             MakeButton("mobileShop", "", new Vector2(684, 12), new Vector2(204, 64), OpenShopPanel, false, Navy);
             string[] navKeys = { "mobileMap", "mobileGoals", "mobileWorkers", "mobileRewards", "mobileShop" };
+            string[] navArt = { "city", "goals", "people", "gift", "storefront" };
             Color[] navColors = { Coral, Teal, new Color(0.38f, 0.58f, 0.77f), new Color(0.77f, 0.59f, 0.27f), new Color(0.62f, 0.42f, 0.82f) };
             for (int i = 0; i < navKeys.Length; i++)
             {
@@ -2966,14 +2967,20 @@ namespace RepairTown
                 badgeImage.sprite = MobileIconFactory.Circle();
                 badgeImage.color = navColors[i];
                 badgeImage.raycastTarget = false;
+                if (UiArtIcon(navArt[i]) != null)
+                {
+                    badgeImage.sprite = RoundedUiSprite();
+                    badgeImage.type = Image.Type.Sliced;
+                    badgeImage.color = new Color(1f, 0.96f, 0.85f);
+                }
                 GameObject symbol = new GameObject("Navigation icon", typeof(RectTransform), typeof(Image));
                 symbol.transform.SetParent(badge.transform, false);
                 RectTransform symbolRect = symbol.GetComponent<RectTransform>();
                 symbolRect.anchorMin = symbolRect.anchorMax = symbolRect.pivot = new Vector2(0.5f, 0.5f);
                 symbolRect.anchoredPosition = Vector2.zero;
-                symbolRect.sizeDelta = new Vector2(29, 29);
+                symbolRect.sizeDelta = new Vector2(52, 52);
                 Image symbolImage = symbol.GetComponent<Image>();
-                symbolImage.sprite = i < 4 ? MobileIconFactory.Icon(i) : GiftSprite();
+                symbolImage.sprite = UiArtIcon(navArt[i]) ?? (i < 4 ? MobileIconFactory.Icon(i) : GiftSprite());
                 symbolImage.color = Color.white;
                 symbolImage.raycastTarget = false;
             }
@@ -2988,10 +2995,10 @@ namespace RepairTown
             RectTransform rect = icon.GetComponent<RectTransform>();
             rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0f, 0.5f);
             rect.anchoredPosition = new Vector2(14f, 0f);
-            rect.sizeDelta = new Vector2(28f, 28f);
+            rect.sizeDelta = new Vector2(38f, 38f);
             Image image = icon.GetComponent<Image>();
-            image.sprite = MobileIconFactory.Icon(kind);
-            image.color = tint;
+            image.sprite = UiArtIcon(kind == 8 ? "coin" : "gem") ?? MobileIconFactory.Icon(kind);
+            image.color = image.sprite == MobileIconFactory.Icon(kind) ? tint : Color.white;
             image.raycastTarget = false;
         }
 
@@ -3415,17 +3422,26 @@ namespace RepairTown
             badgeImage.color = accent;
             badgeImage.raycastTarget = false;
 
+            string artKey = key == "station" ? "toolbox" : key == "speed" ? "stopwatch" :
+                key == "queue" ? "people" : key == "phone" ? "storefront" :
+                key == "decor" ? "roller" : key == "night" ? "moon" :
+                key == "manager" ? "manage" : null;
+            Sprite illustratedIcon = artKey == null ? null : UiArtIcon(artKey);
+            if (illustratedIcon != null) badgeImage.enabled = false;
+
             GameObject symbol = new GameObject("Upgrade icon", typeof(RectTransform), typeof(Image));
             symbol.transform.SetParent(badge.transform, false);
             RectTransform symbolRect = symbol.GetComponent<RectTransform>();
             symbolRect.anchorMin = symbolRect.anchorMax = symbolRect.pivot = new Vector2(0.5f, 0.5f);
-            symbolRect.sizeDelta = new Vector2(39f, 39f);
+            symbolRect.sizeDelta = illustratedIcon != null ? new Vector2(66f, 66f) : new Vector2(39f, 39f);
             Image symbolImage = symbol.GetComponent<Image>();
-            symbolImage.sprite = MobileIconFactory.Icon(iconKind);
+            symbolImage.sprite = illustratedIcon ?? MobileIconFactory.Icon(iconKind);
             symbolImage.color = Color.white;
             symbolImage.raycastTarget = false;
-            row.GetComponent<Image>().sprite = RibbonSprite();
-            row.gameObject.AddComponent<RowDecor>().Init(caption, CoinSprite(), MobileIconFactory.Icon(9), RibbonSprite(), accent);
+            Image rowFace = row.GetComponent<Image>();
+            rowFace.sprite = RoundedUiSprite();
+            rowFace.type = Image.Type.Sliced;
+            row.gameObject.AddComponent<RowDecor>().Init(caption, CoinSprite(), MobileIconFactory.Icon(9), CandyButtonSprite(), accent);
         }
 
         private static void AddModalHeader(Transform parent, Vector2 position, Vector2 size)
@@ -3754,8 +3770,11 @@ namespace RepairTown
             image.color = color;
             Button button = obj.GetComponent<Button>();
             Shadow shadow = obj.AddComponent<Shadow>();
-            shadow.effectColor = new Color(0.04f, 0.10f, 0.15f, 0.26f);
-            shadow.effectDistance = new Vector2(0f, -3f);
+            shadow.effectColor = new Color(0.04f, 0.10f, 0.15f, 0.30f);
+            shadow.effectDistance = new Vector2(0f, -5f);
+            Outline border = obj.AddComponent<Outline>();
+            border.effectColor = new Color(0.11f, 0.16f, 0.25f, 0.45f);
+            border.effectDistance = new Vector2(2f, -2f);
             obj.AddComponent<ButtonPressFeedback>();
             button.onClick.AddListener(action);
             GameObject textObj = new GameObject("Text", typeof(RectTransform), typeof(Text));

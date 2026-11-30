@@ -51,7 +51,7 @@ namespace RepairTown
                     badge.anchoredPosition = new Vector2(0f, 14f);
                     badge.sizeDelta = new Vector2(58f, 58f);
                     RectTransform symbol = (RectTransform)badge.Find("Navigation icon");
-                    if (symbol != null) symbol.sizeDelta = new Vector2(38f, 38f);
+                    if (symbol != null) symbol.sizeDelta = new Vector2(58f, 58f);
                 }
                 Text caption = labels[keys[slot]];
                 caption.rectTransform.anchoredPosition = new Vector2(0f, -36f);
@@ -68,7 +68,7 @@ namespace RepairTown
             Image manageFace = manage.GetComponent<Image>();
             manageFace.sprite = DiscSprite();
             manageFace.type = Image.Type.Simple;
-            manageFace.color = Coral;
+            manageFace.color = new Color(1f, 0.82f, 0.36f);
             Shadow manageShadow = manage.GetComponent<Shadow>();
             if (manageShadow == null) manageShadow = manage.gameObject.AddComponent<Shadow>();
             manageShadow.effectColor = new Color(0.45f, 0.16f, 0.10f, 0.45f);
@@ -87,9 +87,9 @@ namespace RepairTown
             RectTransform wrenchRect = wrench.GetComponent<RectTransform>();
             wrenchRect.anchorMin = wrenchRect.anchorMax = wrenchRect.pivot = new Vector2(0.5f, 0.5f);
             wrenchRect.anchoredPosition = new Vector2(0f, 14f);
-            wrenchRect.sizeDelta = new Vector2(54f, 54f);
+            wrenchRect.sizeDelta = new Vector2(68f, 68f);
             Image wrenchImage = wrench.GetComponent<Image>();
-            wrenchImage.sprite = WrenchSprite();
+            wrenchImage.sprite = UiArtIcon("manage") ?? WrenchSprite();
             wrenchImage.raycastTarget = false;
             Text manageCaption = labels["mobileManage"];
             manageCaption.rectTransform.anchorMin = manageCaption.rectTransform.anchorMax = manageCaption.rectTransform.pivot = new Vector2(0.5f, 0.5f);
@@ -97,7 +97,7 @@ namespace RepairTown
             manageCaption.rectTransform.sizeDelta = new Vector2(110f, 28f);
             manageCaption.fontSize = 20;
             manageCaption.resizeTextMaxSize = 20;
-            manageCaption.color = Color.white;
+            manageCaption.color = Navy;
 
             // Light shop card above the bar, with the renovate button on its right.
             float cardBottom = bottomInset + BarHeight + 24f; // clear of the raised Manage button (top at 137)

@@ -11,7 +11,7 @@ namespace RepairTown
     [DefaultExecutionOrder(1000)]
     public sealed class RowDecor : MonoBehaviour
     {
-        private static readonly Regex Price = new Regex(@"^(.*?)\s{2,}(?:—\s+)?(\d[\d.,]*)\s+(altın|gold|elmas|diamonds|diamond)\s*$", RegexOptions.Compiled);
+        private static readonly Regex Price = new Regex(@"^(.*?)\s{2,}(?:—\s+)?(\d[\d.,]*)\s+(altın|gold|coins|elmas|diamonds|diamond)\s*$", RegexOptions.Compiled);
         private static readonly Regex Level = new Regex(@"(\d+)\s*/\s*(\d+)", RegexOptions.Compiled);
         private Text caption;
         private Button button;

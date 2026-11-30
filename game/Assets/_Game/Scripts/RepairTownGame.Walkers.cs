@@ -57,7 +57,7 @@ namespace RepairTown
             public float pauseUntil;
         }
 
-        private static readonly float[] WalkerLanes = { 0.22f, 0.36f, 0.50f };
+        private static readonly float[] WalkerLanes = { 0.42f, 0.52f, 0.62f };
         private const float FollowGap = 0.75f;
 
         private static readonly WalkerKind[] WalkerMix =
@@ -439,6 +439,7 @@ namespace RepairTown
                 }
                 StepWalker(walker, dt);
             }
+            ResolveCrowdSpacing();
         }
 
         private void StepWalker(Walker walker, float dt)
@@ -468,12 +469,10 @@ namespace RepairTown
                 }
             }
             walker.heading = direction;
-            // Keep right of the pavement centre so people walking the other way pass each other. The front
-            // pavement is only one person wide between the customers' line and the benches, so it stays centred.
-            bool frontPavement = Mathf.Abs(walker.position.z - NorthWalkZ) < 0.05f && Mathf.Abs(direction.z) < 0.1f;
+            // Keep right on the shop-front pavement too. Opposing walkers previously shared its centre line.
             bool onGraph = walker.after == AfterPath.None || walker.step < walker.path.Count - 1;
             float offset = Time.time < walker.passUntil ? walker.lane - 0.55f : walker.lane;
-            Vector3 right = frontPavement || !onGraph ? Vector3.zero : new Vector3(direction.z, 0f, -direction.x) * offset;
+            Vector3 right = !onGraph ? Vector3.zero : new Vector3(direction.z, 0f, -direction.x) * offset;
             walker.side = Vector3.Lerp(walker.side, right, Mathf.Min(1f, dt * 4f));
             walker.root.position = walker.position + walker.side;
             if (direction.sqrMagnitude > 0.5f)
@@ -507,6 +506,78 @@ namespace RepairTown
                 if (!other.waiting && walker.speed > other.speed * 1.2f && Time.time >= walker.passUntil) walker.passUntil = Time.time + 1.6f;
             }
             return limit;
+        }
+
+        // A visual spacing pass after all routes have advanced. Walkers keep their graph position and
+        // carry the small correction in `side`; customers use the corrected position for their next step.
+        // Queued customers and bus passengers keep their assigned spots while moving people pass around them.
+        private void ResolveCrowdSpacing()
+        {
+            for (int pass = 0; pass < 6; pass++)
+            {
+                for (int i = 0; i < walkers.Count; i++)
+                {
+                    Walker walker = walkers[i];
+                    if (walker.state != WalkerState.Walking || !walker.root.gameObject.activeSelf) continue;
+                    for (int j = 0; j < walkers.Count; j++)
+                    {
+                        Walker other = walkers[j];
+                        if (other == walker || !other.root.gameObject.activeSelf ||
+                            (other.state != WalkerState.Walking && other.state != WalkerState.WaitingBus) ||
+                            (other.state == WalkerState.Walking && j <= i)) continue;
+                        Vector3 push = CrowdPush(walker.root.position, other.root.position, walker.id + other.id);
+                        if (push == Vector3.zero) continue;
+                        bool otherMoves = other.state == WalkerState.Walking;
+                        ApplyWalkerPush(walker, otherMoves ? push * 0.5f : push);
+                        if (otherMoves) ApplyWalkerPush(other, -push * 0.5f);
+                    }
+                    for (int j = 0; j < customers.Count; j++)
+                    {
+                        CustomerAgent customer = customers[j];
+                        if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
+                        Vector3 push = CrowdPush(walker.root.position, customer.body.transform.position, walker.id + j);
+                        if (push == Vector3.zero) continue;
+                        bool customerMoves = customer.phase != CustomerPhase.Queued;
+                        ApplyWalkerPush(walker, customerMoves ? push * 0.5f : push);
+                        if (customerMoves) customer.body.transform.position -= push * 0.5f;
+                    }
+                }
+                for (int i = 0; i < customers.Count; i++)
+                {
+                    CustomerAgent customer = customers[i];
+                    if (customer.phase == CustomerPhase.Queued || customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
+                    for (int j = 0; j < customers.Count; j++)
+                    {
+                        CustomerAgent other = customers[j];
+                        if (i == j || other.phase == CustomerPhase.Repairing || !other.body.activeSelf ||
+                            (other.phase != CustomerPhase.Queued && j <= i)) continue;
+                        Vector3 push = CrowdPush(customer.body.transform.position, other.body.transform.position, i + j);
+                        if (push == Vector3.zero) continue;
+                        bool otherMoves = other.phase != CustomerPhase.Queued;
+                        customer.body.transform.position += otherMoves ? push * 0.5f : push;
+                        if (otherMoves) other.body.transform.position -= push * 0.5f;
+                    }
+                }
+            }
+        }
+
+        private static void ApplyWalkerPush(Walker walker, Vector3 push)
+        {
+            walker.side += push;
+            walker.root.position += push;
+        }
+
+        private static Vector3 CrowdPush(Vector3 a, Vector3 b, int seed)
+        {
+            Vector3 delta = a - b;
+            if (Mathf.Abs(delta.y) > 0.9f) return Vector3.zero;
+            delta.y = 0f;
+            float distanceSquared = delta.sqrMagnitude;
+            const float personalSpace = 1.02f;
+            if (distanceSquared >= personalSpace * personalSpace) return Vector3.zero;
+            if (distanceSquared < 0.0001f) delta = (seed & 1) == 0 ? Vector3.right : Vector3.forward;
+            float distance = Mathf.Sqrt(distanceSquared);
+            return delta.normalized * Mathf.Min(0.30f, personalSpace - distance);
         }
 
         // Now and then someone stops for a moment on the way (a look in a window, a glance at a phone).
