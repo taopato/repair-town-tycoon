@@ -16,7 +16,7 @@ namespace RepairTown
         {
             if (!File.Exists(TourFlag)) return;
             string stage = File.ReadAllText(TourFlag).Trim();
-            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : AutoTour());
+            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : AutoTour());
         }
 
         private void TourClosePanels()
@@ -88,6 +88,80 @@ namespace RepairTown
             save.plotOf = (int[])CustomizeRules.DefaultLayout.Clone();
             save.shopStyles = null;
             CustomizeRules.Normalize(save);
+            Save();
+            File.Delete(TourFlag);
+            Debug.Log("[AutoTour] done");
+        }
+        // Drives the player's technician like a finger on the joystick would.
+        private Vector2 StickToward(Vector3 target)
+        {
+            Vector3 d = target - ustaPosition; d.y = 0f;
+            if (d.magnitude < 0.2f) return Vector2.zero;
+            d.Normalize();
+            float yaw = CameraController.Yaw * Mathf.Deg2Rad;
+            Vector3 right = new Vector3(Mathf.Cos(yaw), 0f, -Mathf.Sin(yaw));
+            Vector3 forward = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            float scale = canvas != null ? canvas.scaleFactor : 1f;
+            return new Vector2(Vector3.Dot(d, right), Vector3.Dot(d, forward)) * 90f * scale;
+        }
+
+        private IEnumerator WalkUstaTo(Vector3 target, float seconds, System.Func<bool> done)
+        {
+            for (float t = 0f; t < seconds && !done(); t += Time.deltaTime)
+            {
+                stickVector = StickToward(target);
+                yield return null;
+            }
+            stickVector = Vector2.zero;
+        }
+
+        private IEnumerator AutoTourUsta()
+        {
+            if (Directory.Exists(TourDir)) foreach (string old in Directory.GetFiles(TourDir)) File.Delete(old);
+            yield return new WaitForSecondsRealtime(5f);
+            TourClosePanels();
+            save.coins = System.Math.Max(save.coins, 500000);
+            SelectShop(0);
+            cameraController.ZoomToShop(shops[0].center);
+            yield return new WaitForSecondsRealtime(2f);
+            bool entered = ustaShop == 0 && usta.activeSelf;
+            for (int b = 0; b < UstaRules.MaxBenches; b++) save.benchParts[UstaRules.Slot(0, b)] = 0;
+            pipClock = 0f;
+            yield return Shot("u01-entered-empty-benches");
+            ShopRuntime shop = shops[0];
+            int capacity = UstaRules.CarryCapacity(OpenWorkshops());
+            yield return WalkUstaTo(RackPoint(shop) + new Vector3(-0.6f, 0f, -0.9f), 8f, () => ustaBoxes.Count >= capacity);
+            yield return new WaitForSecondsRealtime(1.2f);
+            bool picked = ustaBoxes.Count == capacity;
+            yield return Shot("u02-carrying-parts");
+            yield return WalkUstaTo(BenchFront(shop, 0), 8f, () => save.benchParts[UstaRules.Slot(0, 0)] >= UstaRules.MaxParts || ustaBoxes.Count == 0);
+            yield return new WaitForSecondsRealtime(1.0f);
+            int delivered = save.benchParts[UstaRules.Slot(0, 0)];
+            yield return Shot("u03-bench-refilled");
+            float factor = BenchFactor(shop, 0);
+            save.tills[0] = System.Math.Max(save.tills[0], 500);
+            long coinsBefore = save.coins;
+            yield return WalkUstaTo(CashPoint(shop), 8f, () => save.tills[0] == 0);
+            yield return new WaitForSecondsRealtime(0.8f);
+            bool cashed = save.tills[0] == 0 && save.coins > coinsBefore;
+            yield return Shot("u04-cash-collected");
+            selectedShop = 0;
+            save.apprentices[0] = false;
+            HireApprentice();
+            for (int b = 0; b < UstaRules.MaxBenches; b++) save.benchParts[UstaRules.Slot(0, b)] = 0;
+            float waited = 0f;
+            while (waited < 25f && save.benchParts[UstaRules.Slot(0, 1)] == 0) { waited += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
+            bool apprentice = save.benchParts[UstaRules.Slot(0, 1)] > 0 || save.benchParts[UstaRules.Slot(0, 0)] > 0;
+            yield return Shot("u05-apprentice");
+            cameraController.ZoomOut();
+            yield return new WaitForSecondsRealtime(1.5f);
+            bool hidden = !usta.activeSelf;
+            yield return Shot("u06-town");
+            bool pass = entered && picked && delivered > 0 && cashed && apprentice && hidden;
+            Debug.Log((pass ? "PASS" : "FAIL") + " Usta tour: entered=" + entered + " picked=" + picked + "/" + capacity + " delivered=" + delivered + " helpFactor=" + factor + " cashed=" + cashed + " apprentice=" + apprentice + " hiddenWhenOut=" + hidden);
+            save.apprentices[0] = false;
+            UstaRules.Normalize(save);
+            for (int i = 0; i < save.benchParts.Length; i++) save.benchParts[i] = UstaRules.MaxParts;
             Save();
             File.Delete(TourFlag);
             Debug.Log("[AutoTour] done");

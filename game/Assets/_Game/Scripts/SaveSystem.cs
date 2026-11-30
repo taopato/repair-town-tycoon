@@ -106,6 +106,10 @@ namespace RepairTown
         public int[] plotOf = (int[])CustomizeRules.DefaultLayout.Clone();
         public ShopStyleSave[] shopStyles = new ShopStyleSave[0];
         public bool pendingLayoutNotice;
+        // v26 Usta modu: spare parts on every bench (UstaRules.Slot), apprentices per workshop, first-run hint.
+        public int[] benchParts = new int[0];
+        public bool[] apprentices = new bool[0];
+        public bool ustaHintShown;
     }
 
     public static class SaveSystem
@@ -157,6 +161,7 @@ namespace RepairTown
                 loaded.cityIndex = Math.Max(0, loaded.cityIndex);
                 CampaignRules.Normalize(loaded);
                 CustomizeRules.Normalize(loaded);
+                UstaRules.Normalize(loaded);
                 loaded.adDiamondsToday = Mathf.Clamp(loaded.adDiamondsToday, 0, MonetizationRules.DiamondAdsPerDay);
                 loaded.version = 13;
                 return loaded;

@@ -42,6 +42,12 @@ namespace RepairTown
         public float TargetX { get; set; } = -5.5f;
         public float TargetZ { get; set; } = 1.4f + ShopFocusOffset;
         public bool UserPanning { get { return dragging || glide.sqrMagnitude > 0.04f; } }
+        // v26 Usta mode: a press the game claims becomes a joystick instead of a pan; a short press is still a tap.
+        public Func<Vector2, bool> StickBegin;
+        public Action<Vector2> StickDrag;
+        public Action StickEnd;
+        private bool stickPointer;
+        public bool StickHeld { get { return stickPointer; } }
         private float minX = MinTargetX;
         private float maxX = MaxTargetX;
         public float MaxX { get { return maxX; } }
@@ -150,7 +156,7 @@ namespace RepairTown
         {
             if (Input.touchCount >= 2) { Pinch(Input.GetTouch(0), Input.GetTouch(1)); return; }
             if (Input.touchCount == 1) { HandleTouch(Input.GetTouch(0), dt); return; }
-            if (pointerId >= 0) { pointerId = NoPointer; dragging = false; }
+            if (pointerId >= 0) { pointerId = NoPointer; dragging = false; if (stickPointer) { stickPointer = false; StickEnd?.Invoke(); } }
             HandleMouse(dt);
         }
 
@@ -176,6 +182,7 @@ namespace RepairTown
             dragging = false;
             tapAllowed = false;
             glide = Vector2.zero;
+            if (stickPointer) { stickPointer = false; StickEnd?.Invoke(); }
             if (OverUi(a.fingerId) || OverUi(b.fingerId)) return;
             float previous = Vector2.Distance(a.position - a.deltaPosition, b.position - b.deltaPosition);
             float current = Vector2.Distance(a.position, b.position);
@@ -201,10 +208,17 @@ namespace RepairTown
             dragging = !canTap;
             tapAllowed = canTap;
             glide = Vector2.zero;
+            stickPointer = canTap && StickBegin != null && StickBegin(position);
         }
 
         private void Move(Vector2 position, float dt)
         {
+            if (stickPointer)
+            {
+                if ((position - pressPosition).magnitude > TapSlop) tapAllowed = false;
+                StickDrag?.Invoke(position - pressPosition);
+                return;
+            }
             if (!dragging && (position - pressPosition).magnitude > TapSlop)
             {
                 dragging = true;
@@ -220,6 +234,7 @@ namespace RepairTown
 
         private void End(Vector2 position, bool completed)
         {
+            if (stickPointer) { stickPointer = false; StickEnd?.Invoke(); }
             if (completed && tapAllowed && !dragging) onWorldTap(position);
             pointerId = NoPointer;
             dragging = false;

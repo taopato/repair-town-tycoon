@@ -292,6 +292,7 @@ namespace RepairTown
                 save.city.finalContractClaimed = true;
             }
             System.Diagnostics.Stopwatch buildClock = System.Diagnostics.Stopwatch.StartNew();
+            UstaRules.Normalize(save);
             CustomizeRules.Normalize(save);
             plotLayout = (int[])save.plotOf.Clone();
             BootMark("core:world");
@@ -344,6 +345,7 @@ namespace RepairTown
             BootStep("chestBadge", BuildShopTabBadge);
             BootStep("restyle", RestyleV20);
             BootStep("customize", BuildCustomize);
+            BootStep("usta", BuildUsta);
             BootStep("packs", ClaimPendingPacks);
             BootMark("core:start");
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
@@ -1109,6 +1111,7 @@ namespace RepairTown
             TickGuide();
             TickShop();
             TickCustomize(Time.unscaledDeltaTime);
+            TickUsta(Time.deltaTime);
             if (tickConstruction == null) { tickConstruction = dt => TickConstruction(dt); tickSideGames = dt => TickSideGames(dt); }
             SafeTick("İnşaat", tickConstruction, Time.unscaledDeltaTime);
             SafeTick("Yan oyunlar", tickSideGames, Time.unscaledDeltaTime);
@@ -2233,7 +2236,7 @@ namespace RepairTown
                 station.UpdateVisuals(dt, out bool repairing, out bool successVisible);
                 if (repairing) repairEffectFrames++;
                 else if (successVisible) successEffectFrames++;
-                if (!station.AdvanceRepair(dt)) continue;
+                if (!station.AdvanceRepair(dt * BenchFactor(shop, i))) continue;
                 CustomerAgent customer = station.customer;
                 if (customer.TryMarkPaid())
                 {
@@ -2258,6 +2261,7 @@ namespace RepairTown
                 }
                 customer.CompleteRepair();
                 station.FinishRepair(customer);
+                OnBenchRepairDone(shop, i);
             }
         }
 
@@ -3820,6 +3824,7 @@ namespace RepairTown
             RefreshLotSigns();
             RefreshFriendsUi();
             RefreshCustomizeRows();
+            RefreshApprenticeRow();
         }
         private void Notice(string message)
         {
