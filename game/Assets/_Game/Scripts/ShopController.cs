@@ -11,8 +11,11 @@ namespace RepairTown
         {
             if (!shop.unlocked) return Result.Locked;
             if (shop.stations >= maxStations) return Result.LimitReached;
-            Result payment = SpendCoins(save, costs[shop.stations - 1]);
+            PurchasePadRules.Normalize(shop);
+            int padIndex = shop.stations - 1;
+            Result payment = SpendCoins(save, PurchasePadRules.Remaining(costs[padIndex], shop.padPaid[padIndex]));
             if (payment != Result.Success) return payment;
+            shop.padPaid[padIndex] = 0;
             shop.stations++;
             // Each bench comes with its technician; diamonds only buy optional helpers.
             shop.workers = Math.Max(shop.workers, shop.stations);

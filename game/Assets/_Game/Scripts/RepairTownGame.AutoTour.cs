@@ -16,7 +16,7 @@ namespace RepairTown
         {
             if (!File.Exists(TourFlag)) return;
             string stage = File.ReadAllText(TourFlag).Trim();
-            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : AutoTour());
+            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : AutoTour());
         }
 
         private void TourClosePanels()
@@ -226,6 +226,56 @@ namespace RepairTown
             Debug.Log((pass ? "PASS" : "FAIL") + " guide tour: rack=" + rack + " bench=" + bench + " cash=" + cash);
             File.Delete(TourFlag);
             Debug.Log("[AutoTour] done");
+        }
+
+        private IEnumerator AutoTourPads()
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            TourClosePanels();
+            ShopRuntime shop = shops[1];
+            shop.state.unlocked = true;
+            shop.state.stations = 1;
+            shop.state.workers = 1;
+            shop.state.padPaid[0] = 0;
+            save.coins = System.Math.Max(save.coins, shop.stationCosts[0] + 100);
+            SelectShop(1);
+            cameraController.ZoomToShop(shop.center);
+            yield return new WaitForSecondsRealtime(2f);
+            TourClosePanels();
+            long before = save.coins;
+            long price = shop.stationCosts[0];
+            Vector3 target = stationPurchasePoints[1, 0];
+            float yaw = CameraController.Yaw * Mathf.Deg2Rad;
+            Vector3 right = new Vector3(Mathf.Cos(yaw), 0f, -Mathf.Sin(yaw));
+            Vector3 forward = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            for (int i = 0; i < 60 && Flat(ustaPosition, target) >= 0.75f; i++)
+            {
+                Vector3 direction = Flatten(target - ustaPosition).normalized;
+                stickVector = new Vector2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward)) * 100f;
+                MoveUsta(0.1f);
+            }
+            stickVector = Vector2.zero;
+            bool walked = Flat(ustaPosition, target) < 0.85f;
+            for (int i = 0; i < 5 && shop.state.stations == 1; i++) TickPurchasePads(1f);
+            bool paid = walked && shop.state.stations == 2 && before - save.coins == price && shop.state.padPaid[0] == 0;
+            long beforeRack = save.coins;
+            long rackPrice = PurchasePadRules.RackPrice(shop.stationCosts[0], shop.state.rackLevel);
+            target = stationPurchasePoints[1, 2];
+            for (int i = 0; i < 60 && Flat(ustaPosition, target) >= 0.75f; i++)
+            {
+                Vector3 direction = Flatten(target - ustaPosition).normalized;
+                stickVector = new Vector2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward)) * 100f;
+                MoveUsta(0.1f);
+            }
+            stickVector = Vector2.zero;
+            bool walkedRack = Flat(ustaPosition, target) < 0.85f;
+            for (int i = 0; i < 5 && shop.state.rackLevel == 0; i++) TickPurchasePads(1f);
+            bool rackPaid = walkedRack && shop.state.rackLevel == 1 && beforeRack - save.coins == rackPrice && shop.state.padPaid[2] == 0;
+            paid &= rackPaid;
+            Debug.Log((paid ? "PASS" : "FAIL") + " pads tour: stationOpened=" + (shop.state.stations == 2)
+                + " walked=" + walked + " charged=" + (before - beforeRack) + "/" + price
+                + " rack=" + rackPaid + " rackCharged=" + (beforeRack - save.coins) + "/" + rackPrice);
+            File.Delete(TourFlag);
         }
 #else
         private void MaybeStartAutoTour() { }

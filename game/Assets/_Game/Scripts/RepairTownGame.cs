@@ -2290,6 +2290,11 @@ namespace RepairTown
             ShopController.Result result = ShopController.AddStation(save, shop.state, shop.stationCosts, MaxStations);
             if (result == ShopController.Result.LimitReached) { UpgradeMastery(shop); return; }
             if (!ShopPurchaseSucceeded(result)) return;
+            CompleteStationPurchase(shop);
+        }
+
+        private void CompleteStationPurchase(ShopRuntime shop)
+        {
             PlaySound(purchaseSound);
             shop.building.transform.Find(shop.titleKey + " station " + shop.state.stations).gameObject.SetActive(true);
             if (shop.futureStationMarkers != null) shop.futureStationMarkers[shop.state.stations - 2].SetActive(false);

@@ -104,6 +104,7 @@ namespace RepairTown
             for (int i = 0; i < shops.Length; i++) if (save.apprentices[i] && shops[i].state.unlocked) SpawnApprentice(i);
             AddApprenticeRow();
             BuildUstaGuide();
+            BuildPurchasePads();
             ustaBuilt = true;
         }
 
@@ -240,6 +241,7 @@ namespace RepairTown
             if (rackRings != null && ustaShop >= 0 && rackRings[ustaShop] != null)
                 rackRings[ustaShop].transform.localScale = new Vector3(1.3f, 0.01f, 1.0f) * (1f + (!save.ustaHintShown ? 0.12f * Mathf.Sin(Time.time * 6f) : 0f));
             TickUstaGuide();
+            TickPurchasePads(dt);
         }
 
         private void EnterUstaShop(int shop)
@@ -303,7 +305,7 @@ namespace RepairTown
 
             ustaActionClock -= dt;
             if (ustaActionClock > 0f) return;
-            int capacity = UstaRules.CarryCapacity(OpenWorkshops());
+            int capacity = UstaRules.CarryCapacity(OpenWorkshops()) + 2 * shop.state.rackLevel;
             if (Flat(ustaPosition, RackPoint(shop)) < 1.45f && ustaBoxes.Count < capacity)
             {
                 ustaBoxes.Add(PartBox(usta.transform.position, usta.transform));

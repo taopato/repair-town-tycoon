@@ -60,4 +60,23 @@ write_prism("GuidePadFace", rounded_square(0.52, 0.14), 0.045, floor=True)
 write_prism("GuideBox", [(-.25,-.22),(.25,-.22),(.25,.22),(-.25,.22)], .055, floor=True)
 write_prism("GuideCoin", [(cos(2*pi*i/16)*.27, sin(2*pi*i/16)*.27) for i in range(16)], .055, floor=True)
 write_prism("GuideTool", [(-.30,-.18),(-.18,-.30),(.20,.08),(.29,.04),(.33,.20),(.20,.32),(.05,.26),(.03,.17)], .055, floor=True)
-print(f"Wrote 7 source meshes to {OUT}")
+
+# Dashed four-sided border for walk-to-buy areas, authored as an OBJ asset.
+vertices, faces = [], []
+for side in range(4):
+    for dash in range(4):
+        start = -0.55 + dash * 0.28
+        end = start + 0.18
+        if side == 0: rect = [(start, -.58), (end, -.58), (end, -.53), (start, -.53)]
+        elif side == 1: rect = [(start, .53), (end, .53), (end, .58), (start, .58)]
+        elif side == 2: rect = [(-.58, start), (-.53, start), (-.53, end), (-.58, end)]
+        else: rect = [(.53, start), (.58, start), (.58, end), (.53, end)]
+        offset = len(vertices)
+        vertices += [(x, .005, z) for x, z in rect]
+        faces.append((offset+1, offset+2, offset+3))
+        faces.append((offset+1, offset+3, offset+4))
+with (OUT / "PurchaseDashes.obj").open("w", encoding="ascii", newline="\n") as f:
+    f.write("o PurchaseDashes\n")
+    for x, y, z in vertices: f.write(f"v {x:.6f} {y:.6f} {z:.6f}\n")
+    for face in faces: f.write("f " + " ".join(str(v) for v in face) + "\n")
+print(f"Wrote 8 source meshes to {OUT}")

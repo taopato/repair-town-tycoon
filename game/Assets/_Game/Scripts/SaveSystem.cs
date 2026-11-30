@@ -17,6 +17,8 @@ namespace RepairTown
         public int[] workerSkills = new int[3];
         public int decorLevel;
         public bool nightShift;
+        public long[] padPaid = new long[3];
+        public int rackLevel;
     }
 
     [Serializable]
@@ -162,6 +164,8 @@ namespace RepairTown
                 CampaignRules.Normalize(loaded);
                 CustomizeRules.Normalize(loaded);
                 UstaRules.Normalize(loaded);
+                foreach (ShopSave state in new[] { loaded.appliances, loaded.phones, loaded.computers, loaded.bicycles })
+                    PurchasePadRules.Normalize(state);
                 loaded.adDiamondsToday = Mathf.Clamp(loaded.adDiamondsToday, 0, MonetizationRules.DiamondAdsPerDay);
                 loaded.version = 13;
                 return loaded;
