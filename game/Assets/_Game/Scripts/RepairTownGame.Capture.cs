@@ -49,6 +49,7 @@ namespace RepairTown
                 case "rewards": ToggleRewards(); break;
                 case "store": OpenStore(); break;
                 case "upgrades": ToggleUpgrades(); break;
+                case "upgradesBusiness": ToggleUpgrades(); SelectUpgradePage(1); break;
                 case "settings": ToggleSettings(); break;
                 case "goals": ToggleGoalsPanel(); break;
                 case "city": ToggleCityPanel(); break;

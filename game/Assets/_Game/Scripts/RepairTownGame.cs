@@ -235,6 +235,8 @@ namespace RepairTown
             purchaseSound = Resources.Load<AudioClip>("Audio/maximize_006") ?? CreateTone("purchase", 540f, 740f, 0.15f);
             rewardSound = Resources.Load<AudioClip>("Audio/confirmation_002") ?? CreateTone("reward", 620f, 940f, 0.18f);
             Load();
+            if (renderMode && (ArgAfter("--language") == "tr" || ArgAfter("--language") == "en"))
+                save.language = ArgAfter("--language");
             if (renderMode && Array.IndexOf(Environment.GetCommandLineArgs(), "--render-campaigns") >= 0)
             {
                 save.companyName = "Cetinturk";
@@ -346,6 +348,7 @@ namespace RepairTown
             BootStep("restyle", RestyleV20);
             BootStep("customize", BuildCustomize);
             BootStep("usta", BuildUsta);
+            BootStep("upgradePager", BuildUpgradePager);
             BootStep("packs", ClaimPendingPacks);
             BootMark("core:start");
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
@@ -3856,6 +3859,7 @@ namespace RepairTown
             RefreshFriendsUi();
             RefreshCustomizeRows();
             RefreshApprenticeRow();
+            ApplyUpgradePage();
         }
         private void Notice(string message)
         {
@@ -3880,8 +3884,8 @@ namespace RepairTown
                 case "constructionPrepare": return tr ? "6 parçayı altınla tamamla; inşaat başlasın." : "Fund all 6 parts with gold to start construction.";
                 case "constructionStarted": return tr ? "İnşaat başladı!" : "Construction started!";
                 case "constructionInProgress": return tr ? "İnşaat sürüyor" : "Building in progress";
-                case "stationBenefit": return tr ? "Ustasıyla gelir · daha çok müşteri çeker" : "Comes with its technician · draws more customers";
-                case "speedBenefit": return tr ? "Tamir süresi kısalır · daha çok müşteri gelir" : "Shorter repair time · more customers";
+                case "stationBenefit": return tr ? "Yeni usta ve tezgâh" : "New technician and bench";
+                case "speedBenefit": return tr ? "Tamirler daha hızlı biter" : "Repairs finish faster";
                 case "queueBenefit": return tr ? "Daha fazla müşteri sırada bekler" : "More customers can wait in line";
                 case "newShopBenefit": return tr ? "Mahallene yeni bir atölye ekle" : "Open another workshop in your town";
                 case "mobileMap": return tr ? "Şehir" : "Town";

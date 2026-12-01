@@ -98,7 +98,9 @@ namespace RepairTown
             string rest = newline >= 0 ? raw.Substring(newline) : "";
             Match price = Price.Match(first);
             string title = price.Success ? price.Groups[1].Value : first;
-            pill.gameObject.SetActive(price.Success);
+            bool complete = !price.Success && title.Contains("MAX");
+            pill.gameObject.SetActive(price.Success || complete);
+            pillIcon.enabled = price.Success;
             if (price.Success)
             {
                 string unit = price.Groups[3].Value;
@@ -108,6 +110,11 @@ namespace RepairTown
                 pillText.text = price.Groups[2].Value;
                 pillBack.color = new Color(pillBack.color.r, pillBack.color.g, pillBack.color.b, interactable ? 1f : 0.45f);
             }
+            else if (complete)
+            {
+                pillText.text = "MAX";
+                pillBack.color = new Color(0.20f, 0.55f, 0.42f, 1f);
+            }
             Match level = Level.Match(title);
             int current = 0, most = 0;
             bool showBar = price.Success && level.Success && int.TryParse(level.Groups[1].Value, out current) && int.TryParse(level.Groups[2].Value, out most) && most > 0;
@@ -115,7 +122,7 @@ namespace RepairTown
             // The caption shows the next level; the bar shows what is already done.
             if (showBar) barFill.sizeDelta = new Vector2(128f * Mathf.Clamp01((current - 1f) / most), 7f);
             RectTransform captionRect = caption.rectTransform;
-            captionRect.offsetMax = new Vector2(price.Success ? -152f : -18f, -4f);
+            captionRect.offsetMax = new Vector2(price.Success || complete ? -152f : -18f, -4f);
             captionRect.offsetMin = new Vector2(100f, 4f);
             string benefit = rest.Trim().Replace("<", "‹");
             title = title.Replace("<", "‹");

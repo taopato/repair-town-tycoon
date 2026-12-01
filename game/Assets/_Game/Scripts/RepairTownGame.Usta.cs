@@ -58,7 +58,7 @@ namespace RepairTown
                 case "full": return tr ? "Kucağın dolu" : "Hands full";
                 case "help": return tr ? "Usta yardımı ×2" : "Master's touch ×2";
                 case "apprenticeRow": return tr ? "Çırak al" : "Hire an apprentice";
-                case "apprenticeHint": return tr ? "Raftan tezgâhlara parçaları kendisi taşır" : "Carries parts from the rack to the benches";
+                case "apprenticeHint": return tr ? "Parçaları tezgâha taşır" : "Stocks the workbenches";
                 case "apprenticeOn": return tr ? "Çırak çalışıyor" : "Apprentice at work";
                 case "apprenticeOnHint": return tr ? "Tezgâhlar parçasız kalmaz" : "Benches never run out of parts";
                 case "apprenticeHired": return tr ? "Çırak işe başladı!" : "Your apprentice started work!";

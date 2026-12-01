@@ -210,7 +210,12 @@ namespace RepairTown
             int queueCost = shop.state.queueLevel >= MaxQueueLevel ? 0 : shop.queueCosts[shop.state.queueLevel];
             labels["queue"].text = shop.state.queueLevel >= MaxQueueLevel ? T("queueUpgrade") + "  " + T("max") : T("queueUpgrade") + "  " + queueCost + " " + T("coins") + "\n" + T("queueBenefit");
             int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : 3;
-            labels["phone"].text = save.bicycles.unlocked ? T("allShopsOpen") : (next == 1 ? T("unlockPhone") : next == 2 ? T("unlockComputer") : T("unlockBike")) + "  " + shops[next].unlockCost + " " + T("coins") + "\n" + T("newShopBenefit");
+            bool previousShopReady = shops[next - 1].state.stations >= 2;
+            string unlockNote = previousShopReady ? T("newShopBenefit")
+                : (save.language == "tr" ? "Önce " : "First unlock 2 stations in ")
+                  + T(shops[next - 1].titleKey)
+                  + (save.language == "tr" ? " bölümünde 2 tezgâh aç" : "");
+            labels["phone"].text = save.bicycles.unlocked ? T("allShopsOpen") : (next == 1 ? T("unlockPhone") : next == 2 ? T("unlockComputer") : T("unlockBike")) + "  " + shops[next].unlockCost + " " + T("coins") + "\n" + unlockNote;
             buttons["station"].interactable = shop.state.unlocked && shop.state.masteryLevel < 1000000 && save.coins >= stationCost;
             buttons["speed"].interactable = shop.state.unlocked && shop.state.speedLevel < EconomyRules.MaxSpeedLevel && save.coins >= speedCost;
             buttons["queue"].interactable = shop.state.unlocked && shop.state.queueLevel < MaxQueueLevel && save.coins >= queueCost;
