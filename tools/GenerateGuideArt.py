@@ -60,6 +60,9 @@ write_prism("GuidePadFace", rounded_square(0.52, 0.14), 0.045, floor=True)
 write_prism("GuideBox", [(-.25,-.22),(.25,-.22),(.25,.22),(-.25,.22)], .055, floor=True)
 write_prism("GuideCoin", [(cos(2*pi*i/16)*.27, sin(2*pi*i/16)*.27) for i in range(16)], .055, floor=True)
 write_prism("GuideTool", [(-.30,-.18),(-.18,-.30),(.20,.08),(.29,.04),(.33,.20),(.20,.32),(.05,.26),(.03,.17)], .055, floor=True)
+write_prism("UrgentClockRim", [(cos(2*pi*i/24)*.58, sin(2*pi*i/24)*.58) for i in range(24)], .08)
+write_prism("UrgentClockFace", [(cos(2*pi*i/24)*.47, sin(2*pi*i/24)*.47) for i in range(24)], .07)
+write_prism("UrgentClockNeedle", [(-.045,-.01),(.045,-.01),(.045,.42),(-.045,.42)], .04)
 
 # Dashed four-sided border for walk-to-buy areas, authored as an OBJ asset.
 vertices, faces = [], []
@@ -79,4 +82,4 @@ with (OUT / "PurchaseDashes.obj").open("w", encoding="ascii", newline="\n") as f
     f.write("o PurchaseDashes\n")
     for x, y, z in vertices: f.write(f"v {x:.6f} {y:.6f} {z:.6f}\n")
     for face in faces: f.write("f " + " ".join(str(v) for v in face) + "\n")
-print(f"Wrote 8 source meshes to {OUT}")
+print(f"Wrote 11 source meshes to {OUT}")

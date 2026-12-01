@@ -28,6 +28,7 @@ namespace RepairTown
             public float queuedSeconds;
             public bool waitEmoteShown;
             public bool vip;
+            public bool urgentSaved;
             public Vector3 baseScale = Vector3.one;
             private readonly Queue<Vector3> route = new Queue<Vector3>();
             private bool paid;

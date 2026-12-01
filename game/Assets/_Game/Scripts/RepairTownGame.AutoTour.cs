@@ -16,7 +16,7 @@ namespace RepairTown
         {
             if (!File.Exists(TourFlag)) return;
             string stage = File.ReadAllText(TourFlag).Trim();
-            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : AutoTour());
+            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : stage == "urgent" ? AutoTourUrgent() : AutoTour());
         }
 
         private void TourClosePanels()
@@ -275,6 +275,58 @@ namespace RepairTown
             Debug.Log((paid ? "PASS" : "FAIL") + " pads tour: stationOpened=" + (shop.state.stations == 2)
                 + " walked=" + walked + " charged=" + (before - beforeRack) + "/" + price
                 + " rack=" + rackPaid + " rackCharged=" + (beforeRack - save.coins) + "/" + rackPrice);
+            File.Delete(TourFlag);
+        }
+
+        private IEnumerator AutoTourUrgent()
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            TourClosePanels();
+            SelectShop(0);
+            cameraController.ZoomToShop(shops[0].center);
+            yield return new WaitForSecondsRealtime(2f);
+            TourClosePanels();
+            ShopRuntime shop = shops[0];
+            CustomerAgent targetCustomer = null;
+            foreach (CustomerAgent waiting in shop.queue) if (waiting.phase == CustomerPhase.Queued) targetCustomer = waiting;
+            if (targetCustomer == null)
+            {
+                Spawn(shop);
+                foreach (CustomerAgent waiting in shop.queue) targetCustomer = waiting;
+                if (targetCustomer != null) { targetCustomer.PlaceAt(shop.queuePoints[shop.queue.Count - 1]); targetCustomer.phase = CustomerPhase.Queued; }
+            }
+            if (targetCustomer == null) { Debug.Log("FAIL urgent tour: no queued customer"); File.Delete(TourFlag); yield break; }
+            long originalReward = targetCustomer.reward;
+            BeginUrgent(targetCustomer);
+            float yaw = CameraController.Yaw * Mathf.Deg2Rad;
+            Vector3 right = new Vector3(Mathf.Cos(yaw), 0f, -Mathf.Sin(yaw));
+            Vector3 forward = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            for (int i = 0; i < 60 && Flat(ustaPosition, targetCustomer.body.transform.position) > UrgentRules.ReachDistance - 0.1f; i++)
+            {
+                Vector3 direction = Flatten(targetCustomer.body.transform.position - ustaPosition).normalized;
+                stickVector = new Vector2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward)) * 100f;
+                MoveUsta(0.1f);
+            }
+            stickVector = Vector2.zero;
+            TickUrgent();
+            bool rescued = targetCustomer.urgentSaved && targetCustomer.reward == UrgentRules.RescueReward(originalReward)
+                && shop.queue.Count > 0 && shop.queue.Peek() == targetCustomer;
+            CustomerAgent missed = null;
+            foreach (CustomerAgent waiting in shop.queue) if (waiting != targetCustomer && waiting.phase == CustomerPhase.Queued) missed = waiting;
+            if (missed == null)
+            {
+                Spawn(shop);
+                foreach (CustomerAgent waiting in shop.queue) if (waiting != targetCustomer) missed = waiting;
+                if (missed != null) { missed.PlaceAt(shop.queuePoints[shop.queue.Count - 1]); missed.phase = CustomerPhase.Queued; }
+            }
+            if (missed != null)
+            {
+                BeginUrgent(missed);
+                urgentUntil = Time.time - 0.1f;
+                TickUrgent();
+            }
+            bool expired = missed != null && missed.phase == CustomerPhase.Leaving && !shop.queue.Contains(missed);
+            Debug.Log((rescued && expired ? "PASS" : "FAIL") + " urgent tour: rescued=" + rescued + " expired=" + expired);
             File.Delete(TourFlag);
         }
 #else

@@ -1053,6 +1053,7 @@ namespace RepairTown
                 AssignStations(shop);
             }
             UpdateCustomers(dt);
+            TickUrgent();
             if (!smokeMode)
             {
                 resaleClock += dt;
@@ -2244,6 +2245,11 @@ namespace RepairTown
                     // Into the shop's till (or straight to the player when a manager runs the shop).
                     reward = PayIntoShop(shop, reward, station.position);
                     if (customer.vip && UnityEngine.Random.value < 0.35f) { save.diamonds++; Notice(T("vipDiamond")); }
+                    if (customer.urgentSaved && UrgentRules.DiamondTip(UnityEngine.Random.value))
+                    {
+                        save.diamonds++;
+                        Notice(save.language == "tr" ? "Acil tamir bahşişi: +1 elmas" : "Urgent repair tip: +1 diamond");
+                    }
                     completedJobIncome += reward;
                     PlaySound(rewardSound);
                     completedJobs++;
