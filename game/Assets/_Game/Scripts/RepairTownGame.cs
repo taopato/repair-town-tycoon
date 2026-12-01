@@ -1101,7 +1101,7 @@ namespace RepairTown
                 passed &= repairEffectFrames > 0 && successEffectFrames > 0;
                 passed &= computerSmokeMode ? laptops > 0 && phones > 0 : phoneSmokeMode ? phones > 0 && laptops == 0 : phones == 0 && laptops == 0;
                 passed &= completedJobs == appliances + phones + laptops && save.coins == 80 + completedJobIncome;
-                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", lost=" + shops[0].lostCustomers + ", queuesSafe=" + queuesSafe + ", assignedUnique=" + assignedUnique + ", applianceVariety=" + distinctAppliances + ", phones=" + phones + ", computers=" + laptops + ", repairFx=" + repairEffectFrames + ", successFx=" + successEffectFrames);
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity " + (computerSmokeMode ? "computer" : phoneSmokeMode ? "phone" : "gameplay") + " smoke: jobs=" + completedJobs + ", coins=" + save.coins + ", customers=" + customers.Count + ", lost=" + shops[0].lostCustomers + ", queuesSafe=" + queuesSafe + ", assignedUnique=" + assignedUnique + ", applianceVariety=" + distinctAppliances + ", phones=" + phones + ", computers=" + laptops + ", repairFx=" + repairEffectFrames + ", successFx=" + successEffectFrames + ", simTime=" + Time.time.ToString("F1") + ", frames=" + Time.frameCount);
                 Application.Quit(passed ? 0 : 1);
             }
         }
