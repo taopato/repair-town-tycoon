@@ -17,16 +17,14 @@ namespace RepairTown.EditorTools
             // Keep the central customer and worker lanes empty. This set belongs to
             // the starter interior only and disappears when the level-two art opens.
             GameObject dressing = new GameObject("Appliance workshop - starter dressing");
-            Model(dressing.transform, "KenneyFurniture/bookcaseOpenLow", "Ready-to-repair parts shelf",
-                new Vector3(3.4f, 0.9f, 3.35f), new Vector3(1.35f, 1.25f, 0.55f), 0f);
-            Model(dressing.transform, "KenneyFurniture/radio", "Radio awaiting service",
-                new Vector3(3.12f, 1.65f, 3.3f), new Vector3(0.43f, 0.3f, 0.36f), 0f);
-            Model(dressing.transform, "KenneyFurniture/televisionVintage", "Television awaiting service",
-                new Vector3(3.68f, 1.68f, 3.3f), new Vector3(0.5f, 0.44f, 0.4f), 0f);
             Model(dressing.transform, "KenneyFurniture/rugRounded", "Waiting nook rug",
                 new Vector3(2.85f, 0.235f, -0.62f), new Vector3(1.55f, 0.025f, 1.55f), 0f);
             Model(dressing.transform, "KenneyFurniture/chairDesk", "Customer waiting chair",
                 new Vector3(3.15f, 0.69f, -0.67f), new Vector3(0.7f, 0.92f, 0.7f), -25f);
+            Model(dressing.transform, "KenneyFurniture/sideTableDrawers", "Waiting nook side table",
+                new Vector3(2.05f, 0.50f, -0.66f), new Vector3(0.45f, 0.62f, 0.5f), 0f);
+            Model(dressing.transform, "KenneyFurniture/radio", "Customer radio awaiting service",
+                new Vector3(2.05f, 0.93f, -0.66f), new Vector3(0.3f, 0.2f, 0.25f), 0f);
             Model(dressing.transform, "KenneyFurniture/plantSmall1", "Waiting nook plant",
                 new Vector3(3.8f, 0.56f, -1.65f), new Vector3(0.48f, 0.78f, 0.48f), 0f);
             Save(dressing, "ApplianceStarterDressing");
