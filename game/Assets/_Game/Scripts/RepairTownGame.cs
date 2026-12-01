@@ -2286,10 +2286,27 @@ namespace RepairTown
                         EmoteBubble.Show(customer.body, "emote_dots3", 2.4f);
                     }
                 }
-                if (!customer.Tick(dt, save)) continue;
+                if (!customer.Tick(dt, save, CustomerMustYieldAtWaypoint(customer, i))) continue;
                 RecycleCustomer(customer);
                 customers.RemoveAt(i);
             }
+        }
+
+        private bool CustomerMustYieldAtWaypoint(CustomerAgent customer, int index)
+        {
+            if (customer.phase == CustomerPhase.Repairing) return false;
+            float mine = Flat(customer.body.transform.position, customer.target);
+            for (int i = 0; i < customers.Count; i++)
+            {
+                if (i == index) continue;
+                CustomerAgent other = customers[i];
+                if (other.shop != customer.shop || other.phase == CustomerPhase.Repairing || !other.body.activeSelf) continue;
+                if (Flat(other.target, customer.target) > 0.15f) continue;
+                float theirs = Flat(other.body.transform.position, other.target);
+                if (theirs > 2f) continue;
+                if (theirs < mine - 0.02f || (Mathf.Abs(theirs - mine) <= 0.02f && i < index)) return true;
+            }
+            return false;
         }
         private void AddStation()
         {

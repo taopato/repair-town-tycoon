@@ -76,7 +76,7 @@ namespace RepairTown
             }
 
             // True means the customer has reached the exit and can be removed.
-            public bool Tick(float dt, GameSave save)
+            public bool Tick(float dt, GameSave save, bool waitAtWaypoint = false)
             {
                 age += dt;
                 if (phase != CustomerPhase.Arriving && phase != CustomerPhase.Queued &&
@@ -94,6 +94,14 @@ namespace RepairTown
                 }
                 if (distance > 0.04f)
                 {
+                    if (waitAtWaypoint)
+                    {
+                        SetAnimation(animator, "Idle");
+                        leftLeg.localRotation = Quaternion.identity;
+                        rightLeg.localRotation = Quaternion.identity;
+                        leftArm.localRotation = Quaternion.identity;
+                        return false;
+                    }
                     SetAnimation(animator, "Walk");
                     Vector3 move = direction.normalized * Mathf.Min(distance, MoveSpeed * dt);
                     body.transform.position += move;

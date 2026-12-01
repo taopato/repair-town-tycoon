@@ -369,6 +369,7 @@ namespace RepairTown
             shop.queueLimit = Mathf.Min(9, shop.queuePoints.Count);
             float minQueue = float.MaxValue, minMoving = float.MaxValue, minMixed = float.MaxValue;
             string worstMixedPair = "none";
+            string worstMovingPair = "none";
             int overlappingFrames = 0, sampleFrames = 0;
             float start = Time.time;
             float nextSpawn = start;
@@ -393,7 +394,14 @@ namespace RepairTown
                         float gap = Flat(a.body.transform.position, b.body.transform.position);
                         if (a.phase == CustomerPhase.Queued && b.phase == CustomerPhase.Queued)
                             frameQueue = Mathf.Min(frameQueue, gap);
-                        else frameMoving = Mathf.Min(frameMoving, gap);
+                        else
+                        {
+                            frameMoving = Mathf.Min(frameMoving, gap);
+                            if (gap < minMoving)
+                                worstMovingPair = "a=" + a.phase + " at " + a.body.transform.position.ToString("F1")
+                                    + " to " + a.target.ToString("F1") + " b=" + b.phase + " at " + b.body.transform.position.ToString("F1")
+                                    + " to " + b.target.ToString("F1") + " t=" + (Time.time - start).ToString("F1");
+                        }
                     }
                     foreach (Walker walker in walkers)
                     {
@@ -446,7 +454,7 @@ namespace RepairTown
                 + " movingMin=" + minMoving.ToString("F2") + " mixedMin=" + minMixed.ToString("F2")
                 + " overlapping=" + overlappingFrames + "/" + sampleFrames
                 + " waiting=" + shop.queue.Count + " jobs=" + (save.applianceJobs - completedBefore) + " bus=" + busSeparated
-                + " worst=" + worstMixedPair);
+                + " worstMixed=" + worstMixedPair + " worstMoving=" + worstMovingPair);
             File.Delete(TourFlag);
         }
 #else
