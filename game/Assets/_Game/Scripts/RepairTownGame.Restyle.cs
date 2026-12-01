@@ -172,13 +172,14 @@ namespace RepairTown
             MoveButton("settingsSound", new Vector2(0f, haptics ? 22f : 21f), new Vector2(720f, 76f));
             MoveButton("settingsHaptics", new Vector2(0f, -70f), new Vector2(720f, 76f));
 
-            SettingsSection(card, "settingsSectionGame", -230f, 190f);
-            MoveButton("settingsDay", new Vector2(0f, -183f), new Vector2(720f, 76f));
-            MoveButton("settingsPhoto", new Vector2(0f, -275f), new Vector2(720f, 76f));
+            float compactShift = haptics ? 0f : 76f;
+            SettingsSection(card, "settingsSectionGame", -230f + compactShift, 190f);
+            MoveButton("settingsDay", new Vector2(0f, -183f + compactShift), new Vector2(720f, 76f));
+            MoveButton("settingsPhoto", new Vector2(0f, -275f + compactShift), new Vector2(720f, 76f));
 
-            SettingsSection(card, "settingsSectionAccount", -390f, 100f);
-            MoveButton("settingsPrivacy", new Vector2(0f, -390f), new Vector2(720f, 76f));
-            MoveButton("settingsClose", new Vector2(0f, -500f), new Vector2(600f, 80f));
+            SettingsSection(card, "settingsSectionAccount", -390f + compactShift, 100f);
+            MoveButton("settingsPrivacy", new Vector2(0f, -390f + compactShift), new Vector2(720f, 76f));
+            MoveButton("settingsClose", new Vector2(0f, -500f + compactShift), new Vector2(600f, 80f));
             settingsRestyled = true;
             foreach (string key in new[] { "settingsProfile", "settingsSound", "settingsHaptics", "settingsDay", "settingsPhoto", "settingsPrivacy" })
             {
