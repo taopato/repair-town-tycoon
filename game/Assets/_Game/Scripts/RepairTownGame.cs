@@ -1848,7 +1848,7 @@ namespace RepairTown
             shop.lockedCover.SetActive(!shop.state.unlocked);
             shop.building.SetActive(shop.state.unlocked);
             for (int i = 0; i < shop.baseQueueLimit + MaxQueueLevel * 2; i++)
-                shop.queuePoints.Add(c + new Vector3(-3.65f + (i % 5) * 1.35f, 0.15f, -3.15f - (i / 5) * 1.15f));
+                shop.queuePoints.Add(c + new Vector3(-2.7f + (i % 3) * 1.9f, 0.15f, -3.4f - (i / 3) * 1.65f));
             for (int i = 0; i < MaxStations; i++)
             {
                 StationController station = new StationController { position = c + new Vector3(-2.7f + i * 2.7f, 0f, 1.45f) };

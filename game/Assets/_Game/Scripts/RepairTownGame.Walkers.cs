@@ -58,7 +58,7 @@ namespace RepairTown
         }
 
         private static readonly float[] WalkerLanes = { 0.42f, 0.52f, 0.62f };
-        private const float FollowGap = 0.75f;
+        private const float FollowGap = 1.10f;
 
         private static readonly WalkerKind[] WalkerMix =
         {
@@ -496,12 +496,12 @@ namespace RepairTown
                 float ahead = Vector3.Dot(gap, direction);
                 if (ahead <= 0.05f || ahead > FollowGap) continue;
                 float across = Mathf.Abs(gap.x * direction.z - gap.z * direction.x);
-                if (across > 0.42f) continue;
+                if (across > 0.60f) continue;
                 if (Vector3.Dot(other.heading, direction) < 0.3f) continue; // coming the other way or crossing it: keep-right handles it
                 // Both see the other ahead (paths meeting at an angle): the lower id goes first, like the cars.
                 float back = Vector3.Dot(-gap, other.heading);
                 if (back > 0.05f && back <= FollowGap && walker.id < other.id) continue;
-                if (other.waiting || ahead < 0.45f) limit = 0f;
+                if (other.waiting || ahead < 0.70f) limit = 0f;
                 else limit = Mathf.Min(limit, other.speed * dt);
                 if (!other.waiting && walker.speed > other.speed * 1.2f && Time.time >= walker.passUntil) walker.passUntil = Time.time + 1.6f;
             }
@@ -542,20 +542,39 @@ namespace RepairTown
                         if (customerMoves) customer.body.transform.position -= push * 0.5f;
                     }
                 }
+                for (int i = 0; i < walkers.Count; i++)
+                {
+                    Walker passenger = walkers[i];
+                    if (passenger.state != WalkerState.WaitingBus || !passenger.root.gameObject.activeSelf) continue;
+                    for (int j = 0; j < customers.Count; j++)
+                    {
+                        CustomerAgent customer = customers[j];
+                        if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
+                        Vector3 push = CrowdPush(customer.body.transform.position, passenger.root.position, passenger.id + j);
+                        if (push != Vector3.zero) customer.body.transform.position += push;
+                    }
+                }
                 for (int i = 0; i < customers.Count; i++)
                 {
                     CustomerAgent customer = customers[i];
-                    if (customer.phase == CustomerPhase.Queued || customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
-                    for (int j = 0; j < customers.Count; j++)
+                    if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
+                    for (int j = i + 1; j < customers.Count; j++)
                     {
                         CustomerAgent other = customers[j];
-                        if (i == j || other.phase == CustomerPhase.Repairing || !other.body.activeSelf ||
-                            (other.phase != CustomerPhase.Queued && j <= i)) continue;
-                        Vector3 push = CrowdPush(customer.body.transform.position, other.body.transform.position, i + j);
+                        if (other.phase == CustomerPhase.Repairing || !other.body.activeSelf) continue;
+                        bool bothQueued = customer.phase == CustomerPhase.Queued && other.phase == CustomerPhase.Queued;
+                        Vector3 push = CrowdPush(customer.body.transform.position, other.body.transform.position, i + j, bothQueued ? 1.65f : 1.45f);
                         if (push == Vector3.zero) continue;
-                        bool otherMoves = other.phase != CustomerPhase.Queued;
-                        customer.body.transform.position += otherMoves ? push * 0.5f : push;
-                        if (otherMoves) other.body.transform.position -= push * 0.5f;
+                        if (customer.phase == CustomerPhase.Queued && other.phase != CustomerPhase.Queued)
+                            other.body.transform.position -= push;
+                        else if (other.phase == CustomerPhase.Queued && customer.phase != CustomerPhase.Queued)
+                            customer.body.transform.position += push;
+                        else
+                        {
+                            // Both queue members can be moving to newly assigned slots; neither is an immovable obstacle.
+                            customer.body.transform.position += push * 0.5f;
+                            other.body.transform.position -= push * 0.5f;
+                        }
                     }
                 }
             }
@@ -567,17 +586,16 @@ namespace RepairTown
             walker.root.position += push;
         }
 
-        private static Vector3 CrowdPush(Vector3 a, Vector3 b, int seed)
+        private static Vector3 CrowdPush(Vector3 a, Vector3 b, int seed, float personalSpace = 1.45f)
         {
             Vector3 delta = a - b;
             if (Mathf.Abs(delta.y) > 0.9f) return Vector3.zero;
             delta.y = 0f;
             float distanceSquared = delta.sqrMagnitude;
-            const float personalSpace = 1.02f;
             if (distanceSquared >= personalSpace * personalSpace) return Vector3.zero;
             if (distanceSquared < 0.0001f) delta = (seed & 1) == 0 ? Vector3.right : Vector3.forward;
             float distance = Mathf.Sqrt(distanceSquared);
-            return delta.normalized * Mathf.Min(0.30f, personalSpace - distance);
+            return delta.normalized * Mathf.Min(0.35f, personalSpace - distance);
         }
 
         // Now and then someone stops for a moment on the way (a look in a window, a glance at a phone).

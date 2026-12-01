@@ -16,7 +16,7 @@ namespace RepairTown
         {
             if (!File.Exists(TourFlag)) return;
             string stage = File.ReadAllText(TourFlag).Trim();
-            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : stage == "urgent" ? AutoTourUrgent() : stage == "combo" ? AutoTourCombo() : AutoTour());
+            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : stage == "urgent" ? AutoTourUrgent() : stage == "combo" ? AutoTourCombo() : stage == "crowd" ? AutoTourCrowd() : AutoTour());
         }
 
         private void TourClosePanels()
@@ -356,6 +356,97 @@ namespace RepairTown
             TickCombo(0.1f);
             bool ended = !FireActive && ApplyFireIncome(100) == 100;
             Debug.Log((accumulated && started && ended ? "PASS" : "FAIL") + " combo tour: meter=" + accumulated + " fire=" + started + " ended=" + ended);
+            File.Delete(TourFlag);
+        }
+
+        private IEnumerator AutoTourCrowd()
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            TourClosePanels();
+            ShopRuntime shop = shops[0];
+            int oldWorkers = shop.state.workers, oldLimit = shop.queueLimit;
+            shop.state.workers = 0;
+            shop.queueLimit = Mathf.Min(9, shop.queuePoints.Count);
+            float minQueue = float.MaxValue, minMoving = float.MaxValue, minMixed = float.MaxValue;
+            string worstMixedPair = "none";
+            int overlappingFrames = 0, sampleFrames = 0;
+            float start = Time.time;
+            float nextSpawn = start;
+            int completedBefore = save.applianceJobs;
+            while (Time.time - start < 62f)
+            {
+                if (Time.time - start >= 35f && shop.state.workers == 0) shop.state.workers = oldWorkers;
+                if (Time.time >= nextSpawn && shop.queue.Count < shop.queueLimit)
+                {
+                    Spawn(shop);
+                    nextSpawn = Time.time + 0.7f;
+                }
+                if (Time.time - start > 12f)
+                {
+                    float frameQueue = float.MaxValue, frameMoving = float.MaxValue, frameMixed = float.MaxValue;
+                    for (int i = 0; i < customers.Count; i++)
+                    for (int j = i + 1; j < customers.Count; j++)
+                    {
+                        CustomerAgent a = customers[i], b = customers[j];
+                        if (!a.body.activeSelf || !b.body.activeSelf || a.shop != shop || b.shop != shop ||
+                            a.phase == CustomerPhase.Repairing || b.phase == CustomerPhase.Repairing) continue;
+                        float gap = Flat(a.body.transform.position, b.body.transform.position);
+                        if (a.phase == CustomerPhase.Queued && b.phase == CustomerPhase.Queued)
+                            frameQueue = Mathf.Min(frameQueue, gap);
+                        else frameMoving = Mathf.Min(frameMoving, gap);
+                    }
+                    foreach (Walker walker in walkers)
+                    {
+                        if (walker.state != WalkerState.Walking && walker.state != WalkerState.WaitingBus) continue;
+                        if (!walker.root.gameObject.activeSelf) continue;
+                        foreach (CustomerAgent customer in customers)
+                        {
+                            if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
+                            float mixedGap = Flat(walker.root.position, customer.body.transform.position);
+                            frameMixed = Mathf.Min(frameMixed, mixedGap);
+                            if (mixedGap < minMixed)
+                                worstMixedPair = "walker=" + walker.id + ":" + walker.state + " at " + walker.root.position.ToString("F1")
+                                    + " customer=" + customer.phase + " at " + customer.body.transform.position.ToString("F1")
+                                    + " t=" + (Time.time - start).ToString("F1");
+                        }
+                    }
+                    minQueue = Mathf.Min(minQueue, frameQueue);
+                    minMoving = Mathf.Min(minMoving, frameMoving);
+                    minMixed = Mathf.Min(minMixed, frameMixed);
+                    if (frameQueue < 1.60f || frameMoving < 1.35f || frameMixed < 1.10f) overlappingFrames++;
+                    sampleFrames++;
+                }
+                yield return new WaitForSecondsRealtime(0.25f);
+            }
+            shop.state.workers = oldWorkers;
+            shop.queueLimit = oldLimit;
+            bool busSeparated = false;
+            CustomerAgent probe = null;
+            foreach (CustomerAgent candidate in shop.queue) if (candidate.phase == CustomerPhase.Queued) { probe = candidate; break; }
+            if (probe != null && walkers.Count > 0)
+            {
+                Walker passenger = walkers[0];
+                WalkerState oldState = passenger.state;
+                Vector3 oldPosition = passenger.position, oldRootPosition = passenger.root.position, oldSide = passenger.side;
+                bool wasActive = passenger.root.gameObject.activeSelf;
+                passenger.state = WalkerState.WaitingBus;
+                passenger.position = probe.body.transform.position;
+                passenger.root.position = probe.body.transform.position;
+                passenger.root.gameObject.SetActive(true);
+                ResolveCrowdSpacing();
+                busSeparated = Flat(passenger.root.position, probe.body.transform.position) >= 1.10f;
+                passenger.state = oldState;
+                passenger.position = oldPosition;
+                passenger.root.position = oldRootPosition;
+                passenger.side = oldSide;
+                passenger.root.gameObject.SetActive(wasActive);
+            }
+            bool passed = overlappingFrames == 0 && sampleFrames > 100 && save.applianceJobs > completedBefore && busSeparated;
+            Debug.Log((passed ? "PASS" : "FAIL") + " crowd tour: queueMin=" + minQueue.ToString("F2")
+                + " movingMin=" + minMoving.ToString("F2") + " mixedMin=" + minMixed.ToString("F2")
+                + " overlapping=" + overlappingFrames + "/" + sampleFrames
+                + " waiting=" + shop.queue.Count + " jobs=" + (save.applianceJobs - completedBefore) + " bus=" + busSeparated
+                + " worst=" + worstMixedPair);
             File.Delete(TourFlag);
         }
 #else
