@@ -122,17 +122,20 @@ namespace RepairTown
         private static void AttachBuilderHelmet(GameObject builder)
         {
             Animator animator = builder.GetComponentInChildren<Animator>();
+            if (animator != null) animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             Transform head = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
             if (head == null) head = builder.transform;
             Bounds bounds = new Bounds(builder.transform.position, Vector3.zero);
             foreach (Renderer part in builder.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(part.bounds);
-            Vector3 size = new Vector3(bounds.size.x * 0.62f, 0.28f, bounds.size.x * 0.62f);
-            Vector3 top = new Vector3(head.position.x, bounds.max.y - 0.08f, head.position.z);
-            GameObject helmet = Sphere("Builder hard hat", top, size, new Color(1f, 0.82f, 0.10f), head);
-            // Bone transforms inherit the imported model scale; compensate to keep the hat the same world size.
-            Vector3 scale = head.lossyScale;
-            helmet.transform.localScale = new Vector3(size.x / Mathf.Max(0.001f, Mathf.Abs(scale.x)),
-                size.y / Mathf.Max(0.001f, Mathf.Abs(scale.y)), size.z / Mathf.Max(0.001f, Mathf.Abs(scale.z)));
+            GameObject asset = Resources.Load<GameObject>("BuilderArt/Hardhat");
+            if (asset == null) throw new InvalidOperationException("Missing BuilderArt/Hardhat model");
+            GameObject helmet = Instantiate(asset, builder.transform, false);
+            helmet.name = "Builder hard hat";
+            foreach (MeshRenderer renderer in helmet.GetComponentsInChildren<MeshRenderer>(true))
+                renderer.sharedMaterial = MaterialFor(new Color(1f, 0.82f, 0.10f));
+            float brimHeight = Mathf.Clamp(bounds.max.y - head.position.y + 0.02f, 0.08f, 0.55f);
+            float hatScale = Mathf.Clamp(bounds.size.x * 1.05f, 0.45f, 0.90f);
+            helmet.AddComponent<BuilderHelmetFollower>().Initialize(head, builder.transform, brimHeight, hatScale);
         }
 
         private void TickBuilders(float dt)
