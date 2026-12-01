@@ -16,7 +16,7 @@ namespace RepairTown
         {
             if (!File.Exists(TourFlag)) return;
             string stage = File.ReadAllText(TourFlag).Trim();
-            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : stage == "urgent" ? AutoTourUrgent() : AutoTour());
+            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : stage == "urgent" ? AutoTourUrgent() : stage == "combo" ? AutoTourCombo() : AutoTour());
         }
 
         private void TourClosePanels()
@@ -327,6 +327,35 @@ namespace RepairTown
             }
             bool expired = missed != null && missed.phase == CustomerPhase.Leaving && !shop.queue.Contains(missed);
             Debug.Log((rescued && expired ? "PASS" : "FAIL") + " urgent tour: rescued=" + rescued + " expired=" + expired);
+            File.Delete(TourFlag);
+        }
+
+        private IEnumerator AutoTourCombo()
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            TourClosePanels();
+            SelectShop(0);
+            cameraController.ZoomToShop(shops[0].center);
+            yield return new WaitForSecondsRealtime(2f);
+            TourClosePanels();
+            comboValue = 0f;
+            fireUntil = 0f;
+            RecordCombo(ComboAction.Box);
+            RecordCombo(ComboAction.Repair);
+            RecordCombo(ComboAction.Till);
+            bool accumulated = Mathf.Abs(comboValue - 0.73f) < 0.001f;
+            RecordCombo(ComboAction.Repair);
+            TickCombo(0.1f);
+            bool previousManager = save.managers[0];
+            save.managers[0] = true;
+            long paidDuringFire = PayIntoShop(shops[0], 100, shops[0].center);
+            save.managers[0] = previousManager;
+            bool started = FireActive && comboHud.activeSelf && comboFill.fillAmount >= 0.99f
+                && comboText.text.Contains("2") && paidDuringFire == 200;
+            fireUntil = Time.time - 0.01f;
+            TickCombo(0.1f);
+            bool ended = !FireActive && ApplyFireIncome(100) == 100;
+            Debug.Log((accumulated && started && ended ? "PASS" : "FAIL") + " combo tour: meter=" + accumulated + " fire=" + started + " ended=" + ended);
             File.Delete(TourFlag);
         }
 #else

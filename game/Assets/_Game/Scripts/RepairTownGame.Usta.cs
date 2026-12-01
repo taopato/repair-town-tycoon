@@ -105,6 +105,7 @@ namespace RepairTown
             AddApprenticeRow();
             BuildUstaGuide();
             BuildPurchasePads();
+            BuildComboHud(ring.GetComponent<Renderer>());
             ustaBuilt = true;
         }
 
@@ -242,6 +243,7 @@ namespace RepairTown
                 rackRings[ustaShop].transform.localScale = new Vector3(1.3f, 0.01f, 1.0f) * (1f + (!save.ustaHintShown ? 0.12f * Mathf.Sin(Time.time * 6f) : 0f));
             TickUstaGuide();
             TickPurchasePads(dt);
+            TickCombo(dt);
         }
 
         private void EnterUstaShop(int shop)
@@ -324,6 +326,7 @@ namespace RepairTown
                 ustaBoxes.RemoveAt(ustaBoxes.Count - 1);
                 StartCoroutine(FlyBox(box, shop.stations[ustaHelpBench].position + new Vector3(0f, 1.95f, 0f)));
                 UstaRules.AddPart(save, shop.index, ustaHelpBench);
+                RecordCombo(ComboAction.Box);
                 MarkSaveDirty();
                 pipClock = 0f;
                 ustaActionClock = 0.14f;
@@ -334,6 +337,7 @@ namespace RepairTown
             if (Flat(ustaPosition, CashPoint(shop)) < 1.2f && save.tills[shop.index] > 0)
             {
                 CollectTill(shop.index);
+                RecordCombo(ComboAction.Till);
                 ustaActionClock = 0.5f;
             }
         }
@@ -445,6 +449,7 @@ namespace RepairTown
 
         private void OnBenchRepairDone(ShopRuntime shop, int bench)
         {
+            if (shop.index == ustaShop && bench == ustaHelpBench && stickVector.sqrMagnitude < 100f) RecordCombo(ComboAction.Repair);
             if (save.benchParts == null || bench >= UstaRules.MaxBenches) return;
             UstaRules.UsePart(save, shop.index, bench);
             pipClock = 0f;

@@ -1061,6 +1061,7 @@ namespace RepairTown
                 {
                     resaleClock -= 20f;
                     long income = CityRules.ScaleReward(ResaleIncome(save.city.electronics, 8) + ResaleIncome(save.city.furnishings, 12), save.cityIndex);
+                    income = ApplyFireIncome(income);
                     if (income > 0) { PlayerProfileStats.CreditCoins(save, income); MarkSaveDirty(); RequestRefresh(); }
                 }
             }

@@ -69,6 +69,7 @@ namespace RepairTown
         // Every repair payment goes through here. Test runs and shops with a manager are paid straight away.
         private long PayIntoShop(ShopRuntime shop, long reward, Vector3 at)
         {
+            reward = ApplyFireIncome(reward);
             if (reward <= 0) return 0;
             int index = shop.index;
             largestPayment[index] = Math.Max(largestPayment[index], reward);
