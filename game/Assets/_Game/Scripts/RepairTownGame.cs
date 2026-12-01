@@ -1939,6 +1939,7 @@ namespace RepairTown
             RenovationVisualController controller = shop.building.AddComponent<RenovationVisualController>();
             GameObject starter = PlaceWorkshopArtPrefab("ApplianceLevel1", c, shop.building.transform);
             GameObject upgraded = PlaceWorkshopArtPrefab("ApplianceLevel2", c, shop.building.transform);
+            PlaceWorkshopArtPrefab("ApplianceStarterDressing", Vector3.zero, starter.transform);
             controller.RegisterWorkshopInteriors(starter, upgraded);
             for (int part = 0; part < BuildingInvestment.PartCount; part++)
             for (int stage = 1; stage <= 4; stage++)
