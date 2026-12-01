@@ -291,8 +291,14 @@ namespace RepairTown
             {
                 Button bubble = lotBubbles[i];
                 int nextLot = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4;
-                bool show = !panelOpen && !shops[i].state.unlocked && (i == nextLot || cameraController.ZoomedIn);
-                Vector3 screen = gameCamera.WorldToScreenPoint(shops[i].center + new Vector3(0f, 2.4f, 0.9f));
+                // The lot itself already has a sign. Show the purchase callout only while
+                // inspecting the next unlockable lot; distant badges obscure the town.
+                Vector2 focusDelta = new Vector2(cameraController.TargetX - shops[i].center.x,
+                    cameraController.TargetZ - CameraController.ShopFocusOffset - shops[i].center.z);
+                bool inspectingLot = cameraController.ZoomedIn && focusDelta.sqrMagnitude < 36f;
+                bool show = !panelOpen && !shops[i].state.unlocked && i == nextLot && inspectingLot;
+                // Anchor the callout over the empty plot, below its physical sign.
+                Vector3 screen = gameCamera.WorldToScreenPoint(shops[i].center + new Vector3(0f, 0.7f, -1.5f));
                 show &= screen.z > 0f && screen.x > -150f && screen.x < Screen.width + 150f && screen.y > Screen.height * 0.24f && screen.y < Screen.height * 0.88f;
                 if (bubble.gameObject.activeSelf != show) bubble.gameObject.SetActive(show);
                 if (!show) continue;
