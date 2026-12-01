@@ -42,14 +42,14 @@ namespace RepairTown
             if (!upgradePagerReady || upgradesPanel == null) return;
             bool business = upgradePage == 1;
             RectTransform card = upgradesPanel.transform.GetChild(0).GetComponent<RectTransform>();
-            card.sizeDelta = new Vector2(770f, business ? 720f : 630f);
-            float shift = business ? 45f : 0f;
+            card.sizeDelta = new Vector2(770f, business ? 790f : 630f);
+            float shift = business ? 70f : 0f;
             RectTransform header = card.Find("Workshop management header") as RectTransform;
             if (header != null) { header.anchoredPosition = new Vector2(0f, 255f + shift); header.sizeDelta = new Vector2(710f, 90f); }
             labels["upgradesTitle"].rectTransform.anchoredPosition = new Vector2(-35f, 258f + shift);
             buttons["upgradesClose"].GetComponent<RectTransform>().anchoredPosition = new Vector2(320f, 258f + shift);
             labels["upgradeSummary"].rectTransform.anchoredPosition = new Vector2(0f, 185f + shift);
-            labels["upgradeHint"].rectTransform.anchoredPosition = new Vector2(0f, business ? -330f : -285f);
+            labels["upgradeHint"].rectTransform.anchoredPosition = new Vector2(0f, business ? -365f : -285f);
             labels["upgradeCoreTab"].text = save.language == "tr" ? "ATÖLYE" : "WORKSHOP";
             labels["upgradeBusinessTab"].text = save.language == "tr" ? "İŞLETME" : "BUSINESS";
             labels["upgradeCoreTab"].color = business ? Navy : Color.white;
@@ -76,8 +76,8 @@ namespace RepairTown
                 Button row = buttons[BusinessUpgradeRows[i]];
                 row.gameObject.SetActive(business && selectedResaleStore < 0);
                 RectTransform rect = row.GetComponent<RectTransform>();
-                rect.anchoredPosition = new Vector2(0f, 88f - i * 88f);
-                rect.sizeDelta = new Vector2(680f, 76f);
+                rect.anchoredPosition = new Vector2(0f, 100f - i * 98f);
+                rect.sizeDelta = new Vector2(680f, 92f);
             }
         }
     }
