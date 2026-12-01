@@ -1449,15 +1449,17 @@ namespace RepairTown
             Cube("Ground", new Vector3(16.5f, -0.22f, 10f), new Vector3(230f, 0.4f, 160f), new Color(0.84f, 0.85f, 0.74f), ground);
             Cube("Foreground green", new Vector3(16.5f, 0.005f, -35f), new Vector3(230f, 0.03f, 50f), new Color(0.52f, 0.68f, 0.49f), ground);
             Cube("South pavement", new Vector3(16.5f, 0.02f, SouthWalkZ), new Vector3(229f, 0.08f, SidewalkWidth), Pavement, ground);
-            for (int i = -60; i < 86; i++)
-                Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, SouthWalkZ), new Vector3(0.025f, 0.008f, 1.55f), new Color(0.76f, 0.67f, 0.54f), ground);
             Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 25f), new Vector3(230f, 0.03f, 8f), new Color(0.52f, 0.68f, 0.49f), ground);
             Cube("Park walking path", new Vector3(16.5f, 0.027f, 22.6f), new Vector3(229f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f), ground);
             Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(229f, 0.07f, 3.9f), Road, ground);
             for (int i = -20; i <= 29; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream, ground);
             Cube("Walkway", new Vector3(16.5f, 0.02f, -4.7f), new Vector3(229f, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f), ground);
-            for (int i = -60; i < 86; i++)
-                Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, -4.7f), new Vector3(0.025f, 0.008f, 3.2f), new Color(0.76f, 0.67f, 0.54f), ground);
+            GameObject pavingJointAsset = Resources.Load<GameObject>("TownArt/PavingJoints");
+            if (pavingJointAsset == null) throw new InvalidOperationException("Missing TownArt/PavingJoints model");
+            GameObject pavingJoints = Instantiate(pavingJointAsset, Vector3.zero, Quaternion.identity, ground);
+            pavingJoints.name = "Paving joints";
+            foreach (MeshRenderer renderer in pavingJoints.GetComponentsInChildren<MeshRenderer>(true))
+                renderer.sharedMaterial = MaterialFor(new Color(0.76f, 0.67f, 0.54f));
             for (int stripe = 0; stripe < 6; stripe++)
                 Cube("Workshop pedestrian crossing", new Vector3(-8.7f + stripe * 1.15f, 0.065f, -7.95f), new Vector3(0.58f, 0.012f, 2.8f), Cream, ground);
             BuildBackLane(ground);
