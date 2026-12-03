@@ -196,7 +196,7 @@ namespace RepairTown
             labels["phoneTab"].text = save.phones.unlocked ? T("phones") : T("phonesLocked");
             labels["computerTab"].text = save.computers.unlocked ? T("computers") : T("computersLocked");
             labels["bicycleTab"].text = save.bicycles.unlocked ? T("bicycles") : T("bicyclesLocked");
-            labels["selected"].text = selectedResaleStore >= 0 ? T(selectedResaleStore == 0 ? "electronicsStore" : "furnishingsStore") : game.ShopDisplayName(selectedShop) + (UsePortraitLayout ? "  •  Lv " + (selectedShop == 0 ? save.applianceRenovation.level : shops[selectedShop].state.masteryLevel + 1) : "");
+            labels["selected"].text = selectedResaleStore >= 0 ? T(selectedResaleStore == 0 ? "electronicsStore" : "furnishingsStore") : T(shops[selectedShop].titleKey) + (UsePortraitLayout ? "  •  Lv " + (selectedShop == 0 ? save.applianceRenovation.level : shops[selectedShop].state.masteryLevel + 1) : "");
             if (selectedResaleStore >= 0)
             {
                 ResaleStoreSave selectedStore = selectedResaleStore == 0 ? save.city.electronics : save.city.furnishings;

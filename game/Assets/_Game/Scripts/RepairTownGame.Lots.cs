@@ -9,6 +9,7 @@ namespace RepairTown
         private readonly TextMesh[] lotSignTrade = new TextMesh[6];
         private readonly TextMesh[] lotSignSoon = new TextMesh[6];
         private readonly string[] lotSignShown = new string[6];
+        private readonly Transform[] lotSignRoots = new Transform[6];
 
         // index 0-3: workshops, 4-5: resale stores.
         private void DressConstructionLot(Vector3 c, Transform lot, int index, Color accent)
@@ -16,13 +17,19 @@ namespace RepairTown
             Quaternion facing = Quaternion.Euler(CameraController.Pitch, CameraController.Yaw, 0f);
             Transform root = new GameObject("Lot sign").transform;
             root.SetParent(lot, false);
-            root.position = c + new Vector3(-0.6f, 3.1f, 2.4f);
+            lotSignRoots[index] = root;
+            // Mount the permit on the front fence instead of suspending a
+            // billboard high above the empty plot.
+            root.position = c + new Vector3(-2.65f, 0.96f, -2.82f);
             root.rotation = facing;
-            for (int side = 0; side < 2; side++)
-                Cylinder("Lot sign post", c + new Vector3(-0.6f + (side == 0 ? -1.9f : 1.9f), 1.25f, 2.95f), new Vector3(0.08f, 1.25f, 0.08f), Navy, lot);
-            SignPlate("Lot sign plate", root, new Vector2(5.2f, 1.6f), accent, lot);
-            lotSignTrade[index] = SignText(root, new Vector3(0f, 0.23f, -0.1f), Cream, lot);
-            lotSignSoon[index] = SignText(root, new Vector3(0f, -0.28f, -0.1f), Color.white, lot);
+            Sprite plaque = Resources.Load<Sprite>("SignArt/LotPlaque");
+            if (plaque == null) throw new System.InvalidOperationException("Missing SignArt/LotPlaque sprite");
+            GameObject face = new GameObject("Lot sign face", typeof(SpriteRenderer));
+            face.transform.SetParent(root, false);
+            face.transform.localScale = new Vector3(3.65f / plaque.bounds.size.x, 1.08f / plaque.bounds.size.y, 1f);
+            face.GetComponent<SpriteRenderer>().sprite = plaque;
+            lotSignTrade[index] = SignText(root, new Vector3(0f, 0.16f, -0.10f), Navy, root, false);
+            lotSignSoon[index] = SignText(root, new Vector3(0f, -0.18f, -0.10f), new Color(0.30f, 0.43f, 0.38f), root, false);
             if (index < 4) BuildTowerCrane(c + new Vector3(3.4f, 0f, 3.6f), lot);
             RefreshLotSign(index);
         }
@@ -64,9 +71,9 @@ namespace RepairTown
             lotSignShown[index] = key;
             System.Globalization.CultureInfo culture = tr ? new System.Globalization.CultureInfo("tr-TR") : System.Globalization.CultureInfo.InvariantCulture;
             lotSignTrade[index].text = trade.ToUpper(culture);
-            FitText(lotSignTrade[index], 3.7f, 0.52f);
+            FitText(lotSignTrade[index], 2.75f, 0.33f);
             lotSignSoon[index].text = soon;
-            FitText(lotSignSoon[index], 3.4f, 0.42f);
+            FitText(lotSignSoon[index], 2.6f, 0.27f);
         }
     }
 }

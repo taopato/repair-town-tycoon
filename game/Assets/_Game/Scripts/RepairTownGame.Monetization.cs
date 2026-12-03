@@ -109,11 +109,19 @@ namespace RepairTown
             for (int i = 1; i < lotBubbles.Length; i++)
             {
                 int index = i;
-                Button bubble = MakeButton("lotBubble" + i, "", Vector2.zero, new Vector2(300f, 96f), () => TapLotBubble(index), false, Teal);
+                Button bubble = MakeButton("lotBubble" + i, "", Vector2.zero, new Vector2(230f, 62f), () => TapLotBubble(index), false, Cream);
                 RectTransform rect = bubble.GetComponent<RectTransform>();
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-                labels["lotBubble" + i].fontSize = 24;
-                labels["lotBubble" + i].resizeTextMaxSize = 24;
+                Image face = bubble.GetComponent<Image>();
+                face.sprite = RoundedUiSprite();
+                face.type = Image.Type.Sliced;
+                bubble.GetComponent<Outline>().enabled = false;
+                bubble.GetComponent<Shadow>().effectColor = new Color(0.05f, 0.10f, 0.14f, 0.22f);
+                bubble.GetComponent<Shadow>().effectDistance = new Vector2(0f, -3f);
+                labels["lotBubble" + i].fontSize = 25;
+                labels["lotBubble" + i].resizeTextMinSize = 25;
+                labels["lotBubble" + i].resizeTextMaxSize = 25;
+                labels["lotBubble" + i].color = Navy;
                 bubble.gameObject.SetActive(false);
                 lotBubbles[i] = bubble;
             }
@@ -123,6 +131,13 @@ namespace RepairTown
         {
             int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4;
             if (index != next) { Notice(T("unlockEarlier")); return; }
+            if (shops[index - 1].state.stations < 2)
+            {
+                SelectShop(index - 1);
+                upgradesPanel.SetActive(true);
+                RefreshAll();
+                return;
+            }
             UnlockNextShop();
         }
 
@@ -271,13 +286,12 @@ namespace RepairTown
             {
                 if (lotBubbles[i] == null) continue;
                 ShopRuntime shop = shops[i];
-                string line;
-                bool ready = false;
-                if (i != next) line = T("unlockEarlier");
-                else if (shops[i - 1].state.stations < 2) line = T("needStation");
-                else { line = T("lotOpen") + "  " + shop.unlockCost.ToString("N0") + " " + T("coins"); ready = save.coins >= shop.unlockCost; }
-                labels["lotBubble" + i].text = ShopDisplayName(i) + "\n" + line;
-                lotBubbles[i].GetComponent<Image>().color = ready ? Teal : new Color(0.25f, 0.33f, 0.40f, 0.92f);
+                bool hasPrerequisite = i == next && shops[i - 1].state.stations >= 2;
+                bool ready = hasPrerequisite && save.coins >= shop.unlockCost;
+                labels["lotBubble" + i].text = hasPrerequisite
+                    ? (save.language == "tr" ? "AÇ  ·  " : "OPEN  ·  ") + shop.unlockCost.ToString("N0")
+                    : (save.language == "tr" ? "2. TEZGÂHA GİT" : "GET 2ND BENCH");
+                lotBubbles[i].GetComponent<Image>().color = ready ? new Color(1f, 0.86f, 0.49f, 0.98f) : new Color(0.99f, 0.96f, 0.86f, 0.96f);
             }
         }
 
@@ -297,6 +311,8 @@ namespace RepairTown
                     cameraController.TargetZ - CameraController.ShopFocusOffset - shops[i].center.z);
                 bool inspectingLot = cameraController.ZoomedIn && focusDelta.sqrMagnitude < 36f;
                 bool show = !panelOpen && !shops[i].state.unlocked && i == nextLot && inspectingLot;
+                if (lotSignRoots[i] != null && lotSignRoots[i].gameObject.activeSelf != show)
+                    lotSignRoots[i].gameObject.SetActive(show);
                 // Anchor the callout over the empty plot, below its physical sign.
                 Vector3 screen = gameCamera.WorldToScreenPoint(shops[i].center + new Vector3(0f, 0.7f, -1.5f));
                 show &= screen.z > 0f && screen.x > -150f && screen.x < Screen.width + 150f && screen.y > Screen.height * 0.24f && screen.y < Screen.height * 0.88f;
@@ -309,6 +325,15 @@ namespace RepairTown
                 local.x = Mathf.Clamp(local.x, safeRoot.rect.xMin + halfWidth, safeRoot.rect.xMax - halfWidth);
                 // Moving a UI element rebuilds the canvas; skip sub-pixel changes while the camera rests.
                 if ((rect.anchoredPosition - local).sqrMagnitude > 0.25f) rect.anchoredPosition = local;
+            }
+            // Future resale lots use the same physical permit treatment and stay
+            // out of the HUD until the camera visits that particular plot.
+            for (int i = 4; i < lotSignRoots.Length; i++)
+            {
+                if (lotSignRoots[i] == null) continue;
+                bool unlocked = i == 4 ? save.city.electronics.unlocked : save.city.furnishings.unlocked;
+                bool show = !panelOpen && !unlocked && cameraController.ZoomedIn && selectedResaleStore == i - 4;
+                if (lotSignRoots[i].gameObject.activeSelf != show) lotSignRoots[i].gameObject.SetActive(show);
             }
         }
 
