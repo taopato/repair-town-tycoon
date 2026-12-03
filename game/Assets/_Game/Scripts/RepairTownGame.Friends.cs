@@ -19,6 +19,7 @@ namespace RepairTown
         private FriendListResult friendList;
         private InputField friendCodeInput;
         private readonly GameObject[] friendRowObjects = new GameObject[FriendRows];
+        private GameObject friendEmptyCard;
         private readonly string[] friendRowIds = new string[FriendRows];
         private readonly List<GameObject> friendOnlineWidgets = new List<GameObject>();
         private int friendPage;
@@ -64,7 +65,9 @@ namespace RepairTown
                 MakeButton("frRemove" + i, "", new Vector2(300f, 0f), new Vector2(90f, 56f), () => RemoveFriendAt(index), false, Coral, false, row);
                 friendRowObjects[i] = row.gameObject;
             }
-            ModalLabel("frEmpty", new Vector2(0f, -80f), new Vector2(660f, 220f), 26, Road, card);
+            // A soft card keeps the empty list from reading as a blank hole in the panel.
+            friendEmptyCard = UiBlock(card, "Friend empty card", new Vector2(0.5f, 0.5f), new Vector2(0f, -20f), new Vector2(640f, 300f), new Color(0.93f, 0.9f, 0.98f)).gameObject;
+            ModalLabel("frEmpty", new Vector2(0f, -20f), new Vector2(580f, 260f), 28, Navy, card);
 
             friendOnlineWidgets.Add(MakeButton("frPrev", "<", new Vector2(-200f, -380f), new Vector2(130f, 60f), () => { friendPage--; RefreshFriendsUi(); }, false, Navy, false, card).gameObject);
             ModalLabel("frPage", new Vector2(0f, -380f), new Vector2(240f, 50f), 24, Road, card);
@@ -271,6 +274,7 @@ namespace RepairTown
                 labels["frDaily"].text = "";
                 labels["frPage"].text = "";
                 labels["frEmpty"].text = FT("soon");
+                friendEmptyCard.SetActive(true);
                 foreach (GameObject row in friendRowObjects) row.SetActive(false);
                 return;
             }
@@ -298,6 +302,7 @@ namespace RepairTown
             buttons["frNext"].interactable = friendPage < pages - 1;
             labels["frPage"].text = pages > 1 ? (friendPage + 1) + " / " + pages : "";
             labels["frEmpty"].text = friends.Count > 0 ? "" : friendList == null ? (busy ? FT("loading") : "") : FT("empty");
+            friendEmptyCard.SetActive(labels["frEmpty"].text.Length > 0);
 
             for (int i = 0; i < FriendRows; i++)
             {
