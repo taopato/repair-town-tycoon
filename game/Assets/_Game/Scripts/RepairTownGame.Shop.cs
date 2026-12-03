@@ -10,10 +10,12 @@ namespace RepairTown
     public sealed partial class RepairTownGame
     {
         private GameObject shopPanel, chestPanel;
-        private RectTransform chestRoot, chestLid, chestGlow, chestRays;
+        private RectTransform chestRoot, chestLid, chestGlow, chestRays, chestFlash, chestChipsRoot;
         private const float ChestLidRest = 115f;
-        private Image chestBody, chestLidImage;
-        private Text chestTitle, chestRewards;
+        private static readonly Color ChestDimColor = new Color(0.03f, 0.06f, 0.10f, 0.92f);
+        private Image chestBody, chestLidImage, chestDim;
+        private Text chestTitle;
+        private static Sprite softGlowSprite;
         private Button chestCollect;
         private float nextShopRefresh;
         private static Sprite giftSprite;
@@ -48,6 +50,7 @@ namespace RepairTown
                 case "fasterRepairs": return tr ? "dk hızlı tamir" : "min faster repairs";
                 case "skipped": return tr ? "Zaman ileri sarıldı:" : "Skipped ahead:";
                 case "close": return tr ? "Kapat" : "Close";
+                case "scrollHint": return tr ? "Aşağı kaydır" : "Scroll for more";
                 case "friendsLink": return tr ? "Arkadaşlar ve hediyeler\nKodunu paylaş, her gün hediye gönder" : "Friends and gifts\nShare your code, send a gift every day";
                 default: return key;
             }
@@ -234,16 +237,18 @@ namespace RepairTown
 
         private void BuildChestPanel()
         {
-            chestPanel = Panel("Chest reveal", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.03f, 0.07f, 0.11f, 0.86f));
+            chestPanel = Panel("Chest reveal", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, ChestDimColor);
+            chestDim = chestPanel.GetComponent<Image>();
             Transform root = chestPanel.transform;
-            chestRays = UiPart("Chest rays", root, new Vector2(0f, 140f), new Vector2(700f, 700f), SunburstSprite(), new Color(1f, 0.88f, 0.45f, 0.35f));
-            chestGlow = UiPart("Chest glow", root, new Vector2(0f, 140f), new Vector2(480f, 480f), DiscSprite(), new Color(1f, 0.85f, 0.35f, 0.30f));
+            chestRays = UiPart("Chest rays", root, new Vector2(0f, 190f), new Vector2(900f, 900f), SunburstSprite(), new Color(1f, 0.88f, 0.45f, 0.42f));
+            chestGlow = UiPart("Chest glow", root, new Vector2(0f, 190f), new Vector2(520f, 520f), SoftGlowSprite(), new Color(1f, 0.85f, 0.35f, 0.75f));
             chestRoot = UiPart("Chest", root, new Vector2(0f, 120f), new Vector2(300f, 260f), null, Color.clear);
             chestBody = UiPart("Chest body", chestRoot, new Vector2(0f, -40f), new Vector2(300f, 188f), null, Color.white).GetComponent<Image>();
             chestLid = UiPart("Chest lid", chestRoot, new Vector2(0f, ChestLidRest), new Vector2(300f, 131f), null, Color.white);
             chestLidImage = chestLid.GetComponent<Image>();
-            chestTitle = UiText("Chest title", root, new Vector2(0f, 420f), new Vector2(760f, 80f), 44, new Color(1f, 0.86f, 0.40f));
-            chestRewards = UiText("Chest rewards", root, new Vector2(0f, -150f), new Vector2(760f, 220f), 40, Color.white);
+            chestFlash = UiPart("Chest flash", root, new Vector2(0f, 190f), new Vector2(520f, 520f), SoftGlowSprite(), new Color(1f, 1f, 1f, 0f));
+            chestTitle = UiText("Chest title", root, new Vector2(0f, 400f), new Vector2(760f, 80f), 46, new Color(1f, 0.86f, 0.40f));
+            chestChipsRoot = UiPart("Chest rewards", root, new Vector2(0f, -150f), new Vector2(620f, 260f), null, Color.clear);
             chestCollect = MakeButton("chestCollect", "", new Vector2(0f, -360f), new Vector2(460f, 86f), () => { chestPanel.SetActive(false); RefreshAll(); }, false, Teal, false, root);
             chestPanel.SetActive(false);
         }
@@ -281,54 +286,199 @@ namespace RepairTown
             return text;
         }
 
-        // Shake, pop the lid, glow, then show what was inside.
+        // Overshoot easing for pop-ins: reaches 1 with a small bounce past it on the way.
+        private static float EaseOutBack(float k)
+        {
+            k = Mathf.Clamp01(k) - 1f;
+            return 1f + k * k * (2.70158f * k + 1.70158f);
+        }
+
+        // Soft radial falloff used for the glow behind the chest and the flash when the lid pops.
+        private static Sprite SoftGlowSprite()
+        {
+            if (softGlowSprite != null) return softGlowSprite;
+            const int size = 128;
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
+                {
+                    float d = Mathf.Sqrt((x - 63.5f) * (x - 63.5f) + (y - 63.5f) * (y - 63.5f)) / 64f;
+                    float a = Mathf.Clamp01(1f - d);
+                    texture.SetPixel(x, y, new Color(1f, 1f, 1f, a * a));
+                }
+            texture.Apply();
+            softGlowSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), new Vector2(0.5f, 0.5f), 100f);
+            return softGlowSprite;
+        }
+
+        // Anticipation shake, a flash as the lid flies off, a burst of coins, then the prizes pop in one by one.
         private IEnumerator PlayChestReveal(int kind, string lines)
         {
             chestPanel.SetActive(true);
             chestPanel.transform.SetAsLastSibling();
             chestBody.sprite = ChestArt.Body(kind);
             chestLidImage.sprite = ChestArt.Lid(kind);
+            chestLidImage.color = Color.white;
             chestTitle.text = "";
-            chestRewards.text = "";
             labels["chestCollect"].text = ST("collect");
             chestCollect.gameObject.SetActive(false);
+            for (int i = chestChipsRoot.childCount - 1; i >= 0; i--) Destroy(chestChipsRoot.GetChild(i).gameObject);
             chestLid.anchoredPosition = new Vector2(0f, ChestLidRest);
             chestLid.localRotation = Quaternion.identity;
             chestGlow.localScale = Vector3.zero;
             chestRays.localScale = Vector3.zero;
+            chestFlash.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0f);
+            chestTitle.rectTransform.localScale = Vector3.zero;
+            chestRoot.localScale = Vector3.zero;
+
+            // Drop in with a bounce while the screen dims.
             float t = 0f;
-            while (t < 0.9f && chestPanel.activeSelf)
+            while (t < 0.4f && chestPanel.activeSelf)
             {
                 t += Time.unscaledDeltaTime;
-                float shake = Mathf.Sin(t * 60f) * 8f * (t / 0.9f);
-                chestRoot.anchoredPosition = new Vector2(shake, 120f);
-                chestRoot.localScale = Vector3.one * Mathf.Lerp(0.6f, 1.05f, Mathf.Clamp01(t / 0.5f));
+                float k = t / 0.4f;
+                chestDim.color = new Color(ChestDimColor.r, ChestDimColor.g, ChestDimColor.b, ChestDimColor.a * Mathf.Clamp01(k * 1.6f));
+                chestRoot.anchoredPosition = new Vector2(0f, 120f + 160f * (1f - EaseOutBack(k)));
+                chestRoot.localScale = Vector3.one * Mathf.Clamp01(k * 2f);
+                yield return null;
+            }
+            chestRoot.localScale = Vector3.one;
+
+            // The shake builds up, the glow swells behind the lid.
+            t = 0f;
+            while (t < 0.8f && chestPanel.activeSelf)
+            {
+                t += Time.unscaledDeltaTime;
+                float k = t / 0.8f;
+                chestRoot.anchoredPosition = new Vector2(Mathf.Sin(t * 70f) * 9f * k, 120f);
+                chestRoot.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(t * 55f) * 4f * k);
+                chestRoot.localScale = Vector3.one * (1f + 0.08f * k);
+                chestGlow.localScale = Vector3.one * (0.5f * k);
                 yield return null;
             }
             chestRoot.anchoredPosition = new Vector2(0f, 120f);
+            chestRoot.localRotation = Quaternion.identity;
+
             Celebrate();
             PlaySound(purchaseSound);
+            SpawnChestBurst(kind, lines);
+
+            // The lid flies up and away, fading out so it never sits over the title.
             t = 0f;
-            while (t < 0.45f && chestPanel.activeSelf)
+            while (t < 0.55f && chestPanel.activeSelf)
             {
                 t += Time.unscaledDeltaTime;
-                float k = Mathf.Clamp01(t / 0.45f);
-                chestLid.anchoredPosition = new Vector2(-40f * k, ChestLidRest + 120f * k);
-                chestLid.localRotation = Quaternion.Euler(0f, 0f, 28f * k);
-                chestGlow.localScale = Vector3.one * Mathf.SmoothStep(0f, 1.1f, k);
-                chestRays.localScale = Vector3.one * Mathf.SmoothStep(0f, 1f, k);
+                float k = Mathf.Clamp01(t / 0.55f);
+                float rise = 1f - (1f - k) * (1f - k);
+                chestLid.anchoredPosition = new Vector2(-70f * rise, ChestLidRest + 260f * rise - 140f * k * k);
+                chestLid.localRotation = Quaternion.Euler(0f, 0f, 38f * rise);
+                chestLidImage.color = new Color(1f, 1f, 1f, 1f - Mathf.Clamp01((k - 0.35f) / 0.65f));
+                chestRoot.localScale = Vector3.one * Mathf.Lerp(1.08f, 1f, k);
+                chestGlow.localScale = Vector3.one * Mathf.Lerp(0.5f, 1.15f, rise);
+                chestRays.localScale = Vector3.one * rise;
+                chestFlash.localScale = Vector3.one * (0.6f + 1.6f * k);
+                chestFlash.GetComponent<Image>().color = new Color(1f, 1f, 0.9f, 0.9f * (1f - k));
                 yield return null;
             }
-            chestTitle.text = ST("chestOpened");
-            chestRewards.text = lines;
+            chestLidImage.color = Color.clear;
+            chestFlash.GetComponent<Image>().color = Color.clear;
+
+            // Title, then one prize strip at a time.
+            t = 0f;
+            while (t < 0.3f && chestPanel.activeSelf)
+            {
+                t += Time.unscaledDeltaTime;
+                chestTitle.text = ST("chestOpened");
+                chestTitle.rectTransform.localScale = Vector3.one * EaseOutBack(t / 0.3f);
+                yield return null;
+            }
+            chestTitle.rectTransform.localScale = Vector3.one;
+
+            string[] rows = lines.Split('\n');
+            RectTransform[] chips = new RectTransform[rows.Length];
+            for (int i = 0; i < rows.Length; i++) chips[i] = BuildRewardChip(rows[i], i, rows.Length);
+            for (int i = 0; i < chips.Length && chestPanel.activeSelf; i++)
+            {
+                t = 0f;
+                while (t < 0.28f && chestPanel.activeSelf)
+                {
+                    t += Time.unscaledDeltaTime;
+                    chips[i].localScale = Vector3.one * EaseOutBack(t / 0.28f);
+                    yield return null;
+                }
+                chips[i].localScale = Vector3.one;
+                yield return new WaitForSecondsRealtime(0.08f);
+            }
+
             chestCollect.gameObject.SetActive(true);
+            RectTransform collectRect = chestCollect.GetComponent<RectTransform>();
+            t = 0f;
+            while (t < 0.25f && chestPanel.activeSelf)
+            {
+                t += Time.unscaledDeltaTime;
+                collectRect.localScale = Vector3.one * EaseOutBack(t / 0.25f);
+                yield return null;
+            }
+            collectRect.localScale = Vector3.one;
+
             while (chestPanel.activeSelf)
             {
                 chestGlow.localRotation = Quaternion.Euler(0f, 0f, Time.unscaledTime * 20f);
                 chestRays.localRotation = Quaternion.Euler(0f, 0f, -Time.unscaledTime * 15f);
-                chestGlow.localScale = Vector3.one * (1.05f + 0.06f * Mathf.Sin(Time.unscaledTime * 3f));
+                chestGlow.localScale = Vector3.one * (1.15f + 0.05f * Mathf.Sin(Time.unscaledTime * 3f));
                 yield return null;
             }
+        }
+
+        // One prize row: a dark rounded strip with the matching icon on the left.
+        private RectTransform BuildRewardChip(string text, int index, int count)
+        {
+            float y = (count - 1) * 44f - index * 88f;
+            RectTransform chip = UiPart("Reward chip", chestChipsRoot, new Vector2(0f, y), new Vector2(560f, 76f), CandyButtonSprite(), new Color(0.13f, 0.22f, 0.34f, 0.96f));
+            chip.GetComponent<Image>().type = Image.Type.Sliced;
+            string icon = text.Contains(T("diamonds")) ? "gem" : text.Contains(ST("fasterRepairs")) ? "stopwatch" : "coin";
+            UiPart("Icon", chip, new Vector2(-232f, 2f), new Vector2(52f, 52f), UiArtIcon(icon), Color.white);
+            Text label = UiText("Text", chip, new Vector2(24f, 2f), new Vector2(440f, 60f), 36, Color.white);
+            label.text = text;
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = 20;
+            label.resizeTextMaxSize = 36;
+            chip.localScale = Vector3.zero;
+            return chip;
+        }
+
+        // Coins (and gems for diamond prizes) thrown out of the open chest; they fall with gravity and fade.
+        private void SpawnChestBurst(int kind, string lines)
+        {
+            bool gems = lines.Contains(T("diamonds"));
+            int count = kind == BoxRules.Free ? 10 : 16;
+            for (int i = 0; i < count; i++)
+            {
+                bool gem = gems && i % 3 == 0;
+                RectTransform piece = UiPart("Burst piece", chestPanel.transform, new Vector2(0f, 200f), Vector2.one * UnityEngine.Random.Range(44f, 64f),
+                    gem ? UiArtIcon("gem") : CoinSprite(), Color.white);
+                StartCoroutine(FlyBurstPiece(piece));
+            }
+        }
+
+        private IEnumerator FlyBurstPiece(RectTransform piece)
+        {
+            Vector2 velocity = new Vector2(UnityEngine.Random.Range(-420f, 420f), UnityEngine.Random.Range(520f, 980f));
+            float spin = UnityEngine.Random.Range(-360f, 360f);
+            Image image = piece.GetComponent<Image>();
+            float t = 0f;
+            while (t < 1.1f && piece != null && chestPanel.activeSelf)
+            {
+                float dt = Time.unscaledDeltaTime;
+                t += dt;
+                velocity.y -= 1900f * dt;
+                piece.anchoredPosition += velocity * dt;
+                piece.localRotation = Quaternion.Euler(0f, 0f, spin * t);
+                image.color = new Color(1f, 1f, 1f, 1f - Mathf.Clamp01((t - 0.7f) / 0.4f));
+                yield return null;
+            }
+            if (piece != null) Destroy(piece.gameObject);
         }
 
         // The coloured ribbon header the other panels use, for panels built after PolishModals.

@@ -12,6 +12,9 @@ namespace RepairTown
     public sealed partial class RepairTownGame
     {
         private ScrollRect shopScroll;
+        private RectTransform shopScrollHint;
+        private Text shopScrollHintLabel;
+        private static Sprite bottomFadeSprite;
         private RectTransform shopContent;
         private float shopDiamondsY;
         private static Sprite gemSprite, noAdsSprite;
@@ -140,7 +143,39 @@ namespace RepairTown
             TopAnchor(buttons["shopClose"].GetComponent<RectTransform>(), new Vector2(0f, y - 40f));
             y -= 100f;
             shopContent.sizeDelta = new Vector2(820f, -y);
+            BuildShopScrollHint(card);
             BuildChestPanel();
+        }
+
+        // Fades the bottom edge of the shop into the card and shows a pill while more content is below.
+        private void BuildShopScrollHint(Transform card)
+        {
+            const float viewportBottom = -38f - 720f;
+            shopScrollHint = UiPart("Shop scroll hint", card, new Vector2(0f, viewportBottom + 70f), new Vector2(830f, 140f), BottomFadeSprite(), Cream);
+            RectTransform pill = UiPart("Hint pill", shopScrollHint, new Vector2(0f, -22f), new Vector2(250f, 50f), CandyButtonSprite(), new Color(0.13f, 0.22f, 0.34f, 0.92f));
+            pill.GetComponent<Image>().type = Image.Type.Sliced;
+            shopScrollHintLabel = UiText("Hint text", pill, new Vector2(0f, 2f), new Vector2(230f, 40f), 24, Color.white);
+            shopScroll.onValueChanged.AddListener(_ => UpdateShopScrollHint());
+        }
+
+        private void UpdateShopScrollHint()
+        {
+            if (shopScrollHint == null) return;
+            shopScrollHintLabel.text = ST("scrollHint");
+            shopScrollHint.gameObject.SetActive(shopScroll.verticalNormalizedPosition > 0.02f);
+        }
+
+        // Transparent at the top, opaque at the bottom; the Image colour supplies the card tint.
+        private static Sprite BottomFadeSprite()
+        {
+            if (bottomFadeSprite != null) return bottomFadeSprite;
+            const int height = 64;
+            Texture2D texture = new Texture2D(1, height, TextureFormat.RGBA32, false);
+            texture.wrapMode = TextureWrapMode.Clamp;
+            for (int y = 0; y < height; y++) texture.SetPixel(0, y, new Color(1f, 1f, 1f, Mathf.SmoothStep(0f, 1f, 1f - y / (height - 1f))));
+            texture.Apply();
+            bottomFadeSprite = Sprite.Create(texture, new Rect(0f, 0f, 1f, height), new Vector2(0.5f, 0.5f), 100f);
+            return bottomFadeSprite;
         }
 
         private void CloseShopPanel()
@@ -361,6 +396,7 @@ namespace RepairTown
             ResetShopDayIfNeeded();
             DateTime now = DateTime.UtcNow;
             labels["shopTitle"].text = ST("shopTitle");
+            UpdateShopScrollHint();
             labels["shopSectionChests"].text = CHT("myChests");
             labels["shopSectionGold"].text = SV("gold");
             labels["shopSectionDiamonds"].text = SV("diamonds");

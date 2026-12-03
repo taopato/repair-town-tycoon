@@ -565,10 +565,19 @@ namespace RepairTown
                         bool bothQueued = customer.phase == CustomerPhase.Queued && other.phase == CustomerPhase.Queued;
                         Vector3 push = CrowdPush(customer.body.transform.position, other.body.transform.position, i + j, bothQueued ? 1.65f : 1.45f);
                         if (push == Vector3.zero) continue;
+                        // A customer heading for the bench or the exit is never pushed back by someone waiting in line,
+                        // otherwise a full queue walls the bench off and nobody gets served. The waiting one steps aside
+                        // and walks back to its slot afterwards.
                         if (customer.phase == CustomerPhase.Queued && other.phase != CustomerPhase.Queued)
-                            other.body.transform.position -= push;
+                        {
+                            if (other.phase == CustomerPhase.ToStation || other.phase == CustomerPhase.Leaving) customer.body.transform.position += push;
+                            else other.body.transform.position -= push;
+                        }
                         else if (other.phase == CustomerPhase.Queued && customer.phase != CustomerPhase.Queued)
-                            customer.body.transform.position += push;
+                        {
+                            if (customer.phase == CustomerPhase.ToStation || customer.phase == CustomerPhase.Leaving) other.body.transform.position -= push;
+                            else customer.body.transform.position += push;
+                        }
                         else
                         {
                             // Both queue members can be moving to newly assigned slots; neither is an immovable obstacle.
