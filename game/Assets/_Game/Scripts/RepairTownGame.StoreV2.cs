@@ -437,7 +437,7 @@ namespace RepairTown
             labels["shopGems1000Tag"].text = SV("bestValue");
             SetTile("shopNoAds", SV("noAds"), SV("noAdsSub"), save.removeAds ? SV("owned") : Price(MonetizationRules.RemoveAds), PurchaseService.Ready && !save.removeAds, new Color(0.20f, 0.62f, 0.40f));
             string[] friends = ST("friendsLink").Split('\n');
-            SetTile("shopFriends", friends[0], friends.Length > 1 ? friends[1] : "", "›", true, Navy);
+            SetTile("shopFriends", friends[0], friends.Length > 1 ? friends[1] : "", ">", true, Navy);
         }
 
         // An earned chest: "Open (2)" while some wait, otherwise how to earn one (the tile stays tappable for the hint).

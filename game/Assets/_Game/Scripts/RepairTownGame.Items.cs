@@ -124,7 +124,7 @@ namespace RepairTown
             for (int x = 0; x < size; x++)
             {
                 // Dark glass with a few static bands and white cracks running out from the impact point.
-                Color c = new Color(0.10f, 0.12f, 0.18f);
+                Color c = new Color(0.34f, 0.42f, 0.56f);
                 if ((y / 4) % 7 == 2) c = Color.Lerp(c, new Color(0.65f, 0.25f, 0.55f), 0.35f);
                 if ((y / 3) % 11 == 6) c = Color.Lerp(c, new Color(0.25f, 0.65f, 0.45f), 0.3f);
                 Vector2 d = new Vector2(x, y) - hit;

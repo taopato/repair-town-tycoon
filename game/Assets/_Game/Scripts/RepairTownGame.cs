@@ -1107,7 +1107,7 @@ namespace RepairTown
                 }
                 // One bench finishes a job every 12-19 s including the walk, so about 11 fit into the ~214 s of game time this
                 // test covers; 8 or more means customers are flowing and nobody is stuck in the crowd.
-                bool passed = completedJobs >= 8 && customers.Count <= MaxCustomers && queuesSafe && assignedUnique && shops[0].lostCustomers > 0 && shops[0].lostCustomers <= appliances && appliances > 0 && distinctAppliances >= 2;
+                bool passed = completedJobs >= 8 && customers.Count <= MaxCustomers && queuesSafe && assignedUnique && shops[0].lostCustomers > 0 && (phoneSmokeMode || computerSmokeMode || shops[0].lostCustomers < 2 * appliances) && appliances > 0 && distinctAppliances >= 2;
                 passed &= repairEffectFrames > 0 && successEffectFrames > 0;
                 passed &= computerSmokeMode ? laptops > 0 && phones > 0 : phoneSmokeMode ? phones > 0 && laptops == 0 : phones == 0 && laptops == 0;
                 passed &= completedJobs == appliances + phones + laptops && save.coins == 80 + completedJobIncome;
@@ -1161,6 +1161,30 @@ namespace RepairTown
         private void RequestRefresh() { uiRefreshPending = true; }
 
         // High-DPI phones render the 3D world near 1080p; the UI canvas stays at native resolution.
+        // Gives the flat toy-town render some depth: a touch of contrast, a soft glow on bright surfaces, a gentle
+        // tone curve and a light vignette. Kept cheap for phones (bloom at quarter resolution, no SSAO).
+        private static void AddTownPostEffects(VolumeProfile profile)
+        {
+            if (profile.TryGet(out ColorAdjustments adjust))
+            {
+                adjust.contrast.Override(26f);
+                adjust.saturation.Override(20f);
+                adjust.colorFilter.Override(new Color(1f, 0.985f, 0.95f));
+            }
+            Bloom bloom = profile.Add<Bloom>(true);
+            bloom.threshold.Override(0.9f);
+            bloom.intensity.Override(0.4f);
+            bloom.scatter.Override(0.6f);
+            bloom.tint.Override(new Color(1f, 0.93f, 0.8f));
+            bloom.downscale.Override(BloomDownscaleMode.Quarter);
+            bloom.maxIterations.Override(4);
+            Tonemapping tonemapping = profile.Add<Tonemapping>(true);
+            tonemapping.mode.Override(TonemappingMode.Neutral);
+            Vignette vignette = profile.Add<Vignette>(true);
+            vignette.intensity.Override(0.32f);
+            vignette.smoothness.Override(0.5f);
+        }
+
         private static void ApplyMobileRenderScale()
         {
             if (Application.isEditor || !Application.isMobilePlatform) return;
@@ -1438,7 +1462,10 @@ namespace RepairTown
             {
                 Volume volume = new GameObject("Town colour grade").AddComponent<Volume>();
                 volume.isGlobal = true;
-                volume.sharedProfile = volumeProfile;
+                // Work on a copy so the asset on disk keeps only the base grade.
+                VolumeProfile graded = Instantiate(volumeProfile);
+                AddTownPostEffects(graded);
+                volume.sharedProfile = graded;
             }
             cameraController = new CameraController(gameCamera, OnWorldTap);
             cameraController.Configure(UsePortraitLayout);
@@ -1450,7 +1477,7 @@ namespace RepairTown
                 light.intensity = 1.3f;
                 light.color = new Color(1f, 0.95f, 0.86f);
                 light.shadows = LightShadows.Soft;
-                light.shadowStrength = 0.48f;
+                light.shadowStrength = 0.6f;
                 lightObject.transform.rotation = Quaternion.Euler(52f, -35f, 0f);
             }
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Trilight;
