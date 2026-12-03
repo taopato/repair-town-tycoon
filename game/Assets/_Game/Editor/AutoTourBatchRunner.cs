@@ -22,6 +22,7 @@ namespace RepairTown.EditorTools
         }
 
         public static void Usta() { Run("usta"); }
+        public static void Input() { Run("input"); }
         public static void Signs() { Run("signs"); }
         public static void Guide() { Run("guide"); }
         public static void Pads() { Run("pads"); }
@@ -46,6 +47,8 @@ namespace RepairTown.EditorTools
             string stage = SessionState.GetString(StageKey, "");
             if (stage == "usta" && condition.StartsWith("PASS Usta tour:", StringComparison.Ordinal))
                 SessionState.SetBool(PassKey, true);
+            if (stage == "input" && condition.StartsWith("PASS input tour:", StringComparison.Ordinal))
+                SessionState.SetBool(PassKey, true);
             if (stage == "guide" && condition.StartsWith("PASS guide tour:", StringComparison.Ordinal))
                 SessionState.SetBool(PassKey, true);
             if (stage == "pads" && condition.StartsWith("PASS pads tour:", StringComparison.Ordinal))
@@ -65,7 +68,7 @@ namespace RepairTown.EditorTools
             float elapsed = (float)EditorApplication.timeSinceStartup - SessionState.GetFloat(StartedKey, 0f);
             bool done = !File.Exists(Flag) && elapsed > 2f;
             if (!done && elapsed < 130f) return;
-            bool pass = done && ((stage != "usta" && stage != "guide" && stage != "pads" && stage != "urgent" && stage != "combo" && stage != "crowd") || SessionState.GetBool(PassKey, false));
+            bool pass = done && ((stage != "usta" && stage != "input" && stage != "guide" && stage != "pads" && stage != "urgent" && stage != "combo" && stage != "crowd") || SessionState.GetBool(PassKey, false));
             Debug.Log((pass ? "PASS" : "FAIL") + " batch autotour " + stage + " elapsed=" + elapsed.ToString("F1"));
             SessionState.EraseString(StageKey);
             EditorApplication.Exit(pass ? 0 : 1);

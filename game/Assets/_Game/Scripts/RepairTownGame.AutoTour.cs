@@ -16,7 +16,7 @@ namespace RepairTown
         {
             if (!File.Exists(TourFlag)) return;
             string stage = File.ReadAllText(TourFlag).Trim();
-            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : stage == "urgent" ? AutoTourUrgent() : stage == "combo" ? AutoTourCombo() : stage == "crowd" ? AutoTourCrowd() : AutoTour());
+            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "input" ? AutoTourInput() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : stage == "urgent" ? AutoTourUrgent() : stage == "combo" ? AutoTourCombo() : stage == "crowd" ? AutoTourCrowd() : AutoTour());
         }
 
         private void TourClosePanels()
@@ -188,6 +188,32 @@ namespace RepairTown
             Save();
             File.Delete(TourFlag);
             Debug.Log("[AutoTour] done");
+        }
+
+        private IEnumerator AutoTourInput()
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            TourClosePanels();
+            SelectShop(0);
+            cameraController.ZoomToShop(shops[0].center);
+            yield return new WaitForSecondsRealtime(1f);
+            TourClosePanels();
+            bool entered = ustaShop == 0 && usta.activeSelf;
+            Vector3 avatar = gameCamera.WorldToScreenPoint(usta.transform.position + Vector3.up);
+            bool emptyAreaPans = !cameraController.StickBegin(new Vector2(-100f, -100f));
+            bool avatarMoves = cameraController.StickBegin(new Vector2(avatar.x, avatar.y));
+            cameraController.StickEnd();
+            ShopRuntime shop = shops[0];
+            for (int i = 0; i < shop.state.stations; i++) save.benchParts[UstaRules.Slot(0, i)] = 0;
+            bool rackTapped = TryTapPartsRack(shop, RackPoint(shop));
+            bool supplied = save.benchParts[UstaRules.Slot(0, 0)] == 1;
+            TryTapPartsRack(shop, RackPoint(shop));
+            bool noDoubleTap = save.benchParts[UstaRules.Slot(0, 0)] == 1;
+            bool pass = entered && emptyAreaPans && avatarMoves && rackTapped && supplied && noDoubleTap;
+            Debug.Log((pass ? "PASS" : "FAIL") + " input tour: entered=" + entered + " emptyAreaPans=" + emptyAreaPans
+                + " avatarMoves=" + avatarMoves + " avatarDepth=" + avatar.z + " panels=" + AnyPanelOpen() + "/" + CustomizePanelOpen()
+                + " rackTapped=" + rackTapped + " supplied=" + supplied + " noDoubleTap=" + noDoubleTap);
+            File.Delete(TourFlag);
         }
 
         private IEnumerator AutoTourGuide()
