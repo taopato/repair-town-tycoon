@@ -387,14 +387,14 @@ namespace RepairTown
                 welcome &= save.coins == coinsBefore + 500 && !offlinePanel.activeSelf;
 
                 OpenStore();
-                bool store = storePanel.activeSelf;
-                buttons["storeClose"].onClick.Invoke();
-                store &= !storePanel.activeSelf;
+                bool store = shopPanel != null ? shopPanel.activeSelf : storePanel.activeSelf;
+                buttons[shopPanel != null ? "shopClose" : "storeClose"].onClick.Invoke();
+                store &= !(shopPanel != null ? shopPanel.activeSelf : storePanel.activeSelf);
 
                 bool bubbles = true;
                 if (!save.phones.unlocked)
                 {
-                    cameraController.FocusOn(shops[1].center);
+                    cameraController.ZoomToShop(shops[1].center);
                     cameraController.Snap();
                     RefreshAll();
                     PositionLotBubbles();
