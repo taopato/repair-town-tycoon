@@ -235,10 +235,15 @@ namespace RepairTown
             int delivered = 0;
             for (int bench = 0; bench < shop.state.stations && bench < UstaRules.MaxBenches; bench++)
             {
-                if (!UstaRules.AddPart(save, shop.index, bench)) continue;
+                bool filled = false;
+                while (UstaRules.AddPart(save, shop.index, bench))
+                {
+                    delivered++;
+                    filled = true;
+                }
+                if (!filled) continue;
                 GameObject box = PartBox(RackPoint(shop) + Vector3.up * 1.2f, shop.building.transform);
                 StartCoroutine(FlyBox(box, shop.stations[bench].position + Vector3.up * 1.95f));
-                delivered++;
             }
             if (delivered > 0)
             {

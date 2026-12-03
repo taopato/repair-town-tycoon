@@ -206,9 +206,9 @@ namespace RepairTown
             ShopRuntime shop = shops[0];
             for (int i = 0; i < shop.state.stations; i++) save.benchParts[UstaRules.Slot(0, i)] = 0;
             bool rackTapped = TryTapPartsRack(shop, RackPoint(shop));
-            bool supplied = save.benchParts[UstaRules.Slot(0, 0)] == 1;
+            bool supplied = save.benchParts[UstaRules.Slot(0, 0)] == UstaRules.MaxParts;
             TryTapPartsRack(shop, RackPoint(shop));
-            bool noDoubleTap = save.benchParts[UstaRules.Slot(0, 0)] == 1;
+            bool noDoubleTap = save.benchParts[UstaRules.Slot(0, 0)] == UstaRules.MaxParts;
             bool pass = entered && emptyAreaPans && avatarMoves && rackTapped && supplied && noDoubleTap;
             Debug.Log((pass ? "PASS" : "FAIL") + " input tour: entered=" + entered + " emptyAreaPans=" + emptyAreaPans
                 + " avatarMoves=" + avatarMoves + " avatarDepth=" + avatar.z + " panels=" + AnyPanelOpen() + "/" + CustomizePanelOpen()
