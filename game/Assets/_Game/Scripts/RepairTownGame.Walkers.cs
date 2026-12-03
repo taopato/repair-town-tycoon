@@ -537,7 +537,8 @@ namespace RepairTown
                         if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
                         Vector3 push = CrowdPush(walker.root.position, customer.body.transform.position, walker.id + j);
                         if (push == Vector3.zero) continue;
-                        bool customerMoves = customer.phase != CustomerPhase.Queued;
+                        bool customerMoves = customer.phase != CustomerPhase.Queued &&
+                            customer.phase != CustomerPhase.ToStation && customer.phase != CustomerPhase.Leaving;
                         ApplyWalkerPush(walker, customerMoves ? push * 0.5f : push);
                         if (customerMoves) customer.body.transform.position -= push * 0.5f;
                     }
@@ -551,7 +552,8 @@ namespace RepairTown
                         CustomerAgent customer = customers[j];
                         if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
                         Vector3 push = CrowdPush(customer.body.transform.position, passenger.root.position, passenger.id + j);
-                        if (push != Vector3.zero) customer.body.transform.position += push;
+                        if (push != Vector3.zero && customer.phase != CustomerPhase.ToStation &&
+                            customer.phase != CustomerPhase.Leaving) customer.body.transform.position += push;
                     }
                 }
                 for (int i = 0; i < customers.Count; i++)
@@ -568,7 +570,17 @@ namespace RepairTown
                         // A customer heading for the bench or the exit is never pushed back by someone waiting in line,
                         // otherwise a full queue walls the bench off and nobody gets served. The waiting one steps aside
                         // and walks back to its slot afterwards.
-                        if (customer.phase == CustomerPhase.Queued && other.phase != CustomerPhase.Queued)
+                        bool customerPriority = customer.phase == CustomerPhase.ToStation || customer.phase == CustomerPhase.Leaving;
+                        bool otherPriority = other.phase == CustomerPhase.ToStation || other.phase == CustomerPhase.Leaving;
+                        if (customerPriority && !otherPriority)
+                        {
+                            other.body.transform.position -= push;
+                        }
+                        else if (otherPriority && !customerPriority)
+                        {
+                            customer.body.transform.position += push;
+                        }
+                        else if (customer.phase == CustomerPhase.Queued && other.phase != CustomerPhase.Queued)
                         {
                             if (other.phase == CustomerPhase.ToStation || other.phase == CustomerPhase.Leaving) customer.body.transform.position += push;
                             else other.body.transform.position -= push;

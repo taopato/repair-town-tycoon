@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::RepairTown.ShopDefinition
   titleKey: appliances
   color: {r: 0.93, g: 0.44, b: 0.33, a: 1}
-  arrivalInterval: 9.5
+  arrivalInterval: 14.5
   baseRepairSeconds: 12
   reward: 15
   baseQueueLimit: 5

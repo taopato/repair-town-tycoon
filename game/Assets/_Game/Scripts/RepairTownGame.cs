@@ -1107,7 +1107,10 @@ namespace RepairTown
                 }
                 // One bench finishes a job every 12-19 s including the walk, so about 11 fit into the ~214 s of game time this
                 // test covers; 8 or more means customers are flowing and nobody is stuck in the crowd.
-                bool passed = completedJobs >= 8 && customers.Count <= MaxCustomers && queuesSafe && assignedUnique && shops[0].lostCustomers > 0 && (phoneSmokeMode || computerSmokeMode || shops[0].lostCustomers < 2 * appliances) && appliances > 0 && distinctAppliances >= 2;
+                // A healthy opening may lose nobody; the queue should create an
+                // upgrade incentive without discarding most first-time customers.
+                bool openingLossesSafe = phoneSmokeMode || computerSmokeMode || shops[0].lostCustomers <= Math.Max(2, appliances / 2);
+                bool passed = completedJobs >= 8 && customers.Count <= MaxCustomers && queuesSafe && assignedUnique && openingLossesSafe && appliances > 0 && distinctAppliances >= 2;
                 passed &= repairEffectFrames > 0 && successEffectFrames > 0;
                 passed &= computerSmokeMode ? laptops > 0 && phones > 0 : phoneSmokeMode ? phones > 0 && laptops == 0 : phones == 0 && laptops == 0;
                 passed &= completedJobs == appliances + phones + laptops && save.coins == 80 + completedJobIncome;
