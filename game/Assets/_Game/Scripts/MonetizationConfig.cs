@@ -10,7 +10,7 @@ namespace RepairTown
         public const string AndroidInterstitialId = "";
         public const string IosRewardedId = "";
         public const string IosInterstitialId = "";
-        public const string PrivacyPolicyUrl = "";
+        public const string PrivacyPolicyUrl = "https://control.builtwhys.space/repairtown/api/privacy";
 
         private const string TestAndroidRewarded = "ca-app-pub-3940256099942544/5224354917";
         private const string TestAndroidInterstitial = "ca-app-pub-3940256099942544/1033173712";

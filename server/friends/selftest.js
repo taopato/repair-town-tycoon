@@ -35,6 +35,17 @@ async function main() {
   port = server.address().port;
   try {
     assert.strictEqual((await call('GET', '/v1/health')).status, 200);
+    // The store listing needs a public privacy page; it is HTML, so it bypasses the JSON helper.
+    const privacyPage = await new Promise((resolve, reject) => {
+      require('http').get({ host: '127.0.0.1', port, path: '/repairtown/api/privacy' }, (res) => {
+        let text = '';
+        res.on('data', (c) => { text += c; });
+        res.on('end', () => resolve({ status: res.statusCode, type: res.headers['content-type'], text }));
+      }).on('error', reject);
+    });
+    assert.strictEqual(privacyPage.status, 200);
+    assert.ok(/text\/html/.test(privacyPage.type));
+    assert.ok(privacyPage.text.includes('Gizlilik Politikası') && privacyPage.text.includes('Privacy Policy'));
     assert.deepStrictEqual((await call('POST', '/v1/diag', { build: 'selftest', step: 'boot-test' })).body, { ok: true });
 
     const reg = async (device, name) => {

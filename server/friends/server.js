@@ -4,6 +4,7 @@ const http = require('http');
 const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
+const privacy = require('./privacy');
 
 const PORT = parseInt(process.env.PORT || '8787', 10);
 const HOST = process.env.HOST || '127.0.0.1';
@@ -289,6 +290,12 @@ async function handle(req, res) {
   let route = url.pathname;
   if (BASE_PATH && route.startsWith(BASE_PATH + '/')) route = route.slice(BASE_PATH.length);
   route = route.replace(/\/+$/, '');
+  if (req.method === 'GET' && route === '/privacy') {
+    const html = privacy.page(process.env.PRIVACY_CONTACT || '');
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+    res.end(html);
+    return;
+  }
   const handler = routes[req.method + ' ' + route];
   if (!handler) return send(res, 404, { error: 'not_found' });
 
