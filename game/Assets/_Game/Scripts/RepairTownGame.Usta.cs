@@ -52,9 +52,9 @@ namespace RepairTown
             switch (key)
             {
                 case "rack": return tr ? "PARÇA" : "PARTS";
-                case "hint": return tr ? "Sen ustasın! Parmağını sürükle: raftan parça al, tezgâhlara taşı. Tezgâhın yanında durursan tamir 2 kat hızlanır."
-                                       : "You're the technician! Drag to walk: grab parts from the rack and carry them to the benches. Stand by a bench to repair twice as fast.";
-                case "noParts": return tr ? "Tezgâhta parça bitti! Raftan parça taşı ya da çırak al." : "A bench ran out of parts! Carry some from the rack or hire an apprentice.";
+                case "hint": return tr ? "Şehri sürükleyerek gez. Parça rafına dokunup tezgâhları doldur; ustayı sürüklersen ona da yardım edebilirsin."
+                                       : "Drag to explore. Tap the parts rack to stock benches; drag your technician to help directly.";
+                case "noParts": return tr ? "Parça azaldı! Rafa dokunup tezgâhları doldur ya da çırak al." : "Parts are low! Tap the rack to restock or hire an apprentice.";
                 case "full": return tr ? "Kucağın dolu" : "Hands full";
                 case "help": return tr ? "Usta yardımı ×2" : "Master's touch ×2";
                 case "apprenticeRow": return tr ? "Çırak al" : "Hire an apprentice";
@@ -205,6 +205,10 @@ namespace RepairTown
         private bool StickBegin(Vector2 screen)
         {
             if (ustaShop < 0 || usta == null || !usta.activeSelf || AnyPanelOpen() || CustomizePanelOpen()) return false;
+            // Panning is the default gesture. The optional character control only
+            // claims a drag that starts on the technician himself.
+            Vector3 avatar = gameCamera.WorldToScreenPoint(usta.transform.position + Vector3.up * 1.0f);
+            if (avatar.z <= 0f || Vector2.Distance(screen, new Vector2(avatar.x, avatar.y)) > 72f) return false;
             stickBase.position = screen;
             stickKnob.anchoredPosition = Vector2.zero;
             stickBase.gameObject.SetActive(true);
@@ -218,6 +222,34 @@ namespace RepairTown
             float scale = canvas != null ? canvas.scaleFactor : 1f;
             Vector2 local = delta / Mathf.Max(0.01f, scale);
             stickKnob.anchoredPosition = Vector2.ClampMagnitude(local, 70f);
+        }
+
+        private readonly float[] lastRackTap = { -100f, -100f, -100f, -100f };
+
+        private bool TryTapPartsRack(ShopRuntime shop, Vector3 point)
+        {
+            if (!cameraController.ZoomedIn || !shop.state.unlocked || ShopUnderConstruction(shop.index)) return false;
+            if (Flat(point, RackPoint(shop) + new Vector3(0f, 0f, -0.45f)) > 1.65f) return false;
+            if (Time.unscaledTime - lastRackTap[shop.index] < 1.5f) return true;
+            lastRackTap[shop.index] = Time.unscaledTime;
+            int delivered = 0;
+            for (int bench = 0; bench < shop.state.stations && bench < UstaRules.MaxBenches; bench++)
+            {
+                if (!UstaRules.AddPart(save, shop.index, bench)) continue;
+                GameObject box = PartBox(RackPoint(shop) + Vector3.up * 1.2f, shop.building.transform);
+                StartCoroutine(FlyBox(box, shop.stations[bench].position + Vector3.up * 1.95f));
+                delivered++;
+            }
+            if (delivered > 0)
+            {
+                MarkSaveDirty();
+                pipClock = 0f;
+                PlaySound(purchaseSound);
+                Haptics.Tap();
+                Notice(save.language == "tr" ? "Parçalar tezgâhlara gönderildi" : "Parts sent to workbenches");
+            }
+            else Notice(save.language == "tr" ? "Tezgâhların parçası dolu" : "Workbenches are stocked");
+            return true;
         }
 
         // ================= tick =================

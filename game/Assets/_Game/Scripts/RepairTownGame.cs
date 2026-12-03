@@ -1190,6 +1190,7 @@ namespace RepairTown
             {
                 if (Mathf.Abs(point.x - shop.center.x) > 5f || Mathf.Abs(point.z - shop.center.z) > 5f) continue;
                 SelectShop(shop.index);
+                if (TryTapPartsRack(shop, point)) return;
                 // From the town view a tap glides into the shop and opens its upgrades straight away.
                 if (!cameraController.ZoomedIn)
                 {
