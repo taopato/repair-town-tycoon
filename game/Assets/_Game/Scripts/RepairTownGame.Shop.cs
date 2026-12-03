@@ -21,6 +21,13 @@ namespace RepairTown
         private static Sprite giftSprite;
 
 
+        // "1 diamond" but "5 diamonds"; Turkish does not inflect the word after a number.
+        private string DiamondCount(long amount)
+        {
+            if (save.language == "tr" || amount != 1) return amount + " " + T("diamonds");
+            return amount + " diamond";
+        }
+
         private string ST(string key)
         {
             bool tr = save.language == "tr";

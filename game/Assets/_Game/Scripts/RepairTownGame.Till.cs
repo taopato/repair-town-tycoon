@@ -329,7 +329,7 @@ namespace RepairTown
             {
                 string price = i == 0
                     ? (save.quickSkipAdsToday < QuickSkipAdsPerDay ? "▶ " + VT("watchAd") + " " + (QuickSkipAdsPerDay - save.quickSkipAdsToday) : VT("adsUsed"))
-                    : skipDiamonds[i] + " " + T("diamonds");
+                    : DiamondCount(skipDiamonds[i]);
                 string gain = "+" + Math.Max(50, TimeSkipCoins(skipMinutes[i] * 60d)).ToString("N0") + " " + T("coins") + (building ? " • " + VT("buildsShorter") : "");
                 labels["skip" + i].text = names[i] + "   " + price + "\n" + gain;
                 buttons["skip" + i].interactable = i == 0 ? save.quickSkipAdsToday < QuickSkipAdsPerDay && AdService.RewardedReady : true;

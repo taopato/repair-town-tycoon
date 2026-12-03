@@ -153,8 +153,8 @@ namespace RepairTown
             labels["profileName"].text = profileName;
             labels["profileCity"].text = string.IsNullOrEmpty(save.cityName) ? T("title") : save.cityName;
             labels["profileLevel"].text = T("profileLevel") + "\n" + PlayerProfileStats.TownLevel(save);
-            labels["profileRepairs"].text = T("profileRepairs") + "\n" + PlayerProfileStats.TotalRepairs(save);
-            labels["profileEarnings"].text = T("profileEarnings") + "\n" + save.totalEarned;
+            labels["profileRepairs"].text = T("profileRepairs") + "\n" + PlayerProfileStats.TotalRepairs(save).ToString("N0");
+            labels["profileEarnings"].text = T("profileEarnings") + "\n" + save.totalEarned.ToString("N0");
             labels["profileTime"].text = T("profileTime") + "\n" + PlayerProfileStats.PlayTime(save.playSeconds, save.language == "tr");
             labels["profileFootnote"].text = T("profileFootnote");
             labels["profileClose"].text = T("continue");

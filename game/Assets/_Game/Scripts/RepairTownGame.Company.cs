@@ -264,7 +264,7 @@ namespace RepairTown
             labels["companyRibbonName"].text = string.IsNullOrEmpty(draftName) ? LT("companyRibbonEmpty") : draftName.ToUpper(culture);
             companyRibbon.color = LogoArt.EdgeColor(draftLogoColor);
             int cost = companyPanel.activeSelf ? CompanyChangeCost() : 0;
-            labels["companyDone"].text = cost > 0 ? T("companySaveFor") + " " + cost + " " + T("diamonds") : companyWasSet ? T("companySave") : T("companyDone");
+            labels["companyDone"].text = cost > 0 ? T("companySaveFor") + " " + DiamondCount(cost) : companyWasSet ? T("companySave") : T("companyDone");
             labels["companyCancel"].text = T("companyCancel");
             buttons["companyCancel"].gameObject.SetActive(companyWasSet);
             // With Cancel shown, Done moves right to share the bottom row.

@@ -531,7 +531,7 @@ namespace RepairTown
             else if (CustomizeRules.IsDiamondItem(designTab, designPreview))
             {
                 int gems = CustomizeRules.DiamondPrice(designTab, designPreview);
-                labels["designAction"].text = string.Format(DT("buyFor"), gems + " " + T("diamonds"));
+                labels["designAction"].text = string.Format(DT("buyFor"), DiamondCount(gems));
                 action.interactable = true;
                 action.GetComponent<Image>().color = new Color(0.36f, 0.55f, 0.92f);
             }

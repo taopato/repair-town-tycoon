@@ -79,9 +79,9 @@ namespace RepairTown
             }
             ModalLabel("matchRewards", new Vector2(0f, -292f), new Vector2(690f, 56f), 20, Road, card);
             ModalLabel("matchResult", new Vector2(0f, -342f), new Vector2(680f, 50f), 27, Navy, card);
-            MakeButton("matchPlay", "", new Vector2(0f, -408f), new Vector2(560f, 76f), PlayPartsMatch, false, Teal, false, card);
-            MakeButton("matchClose", "", new Vector2(0f, -484f), new Vector2(560f, 60f), ClosePartsMatch, false, Coral, false, card);
-            ModalLabel("matchLimits", new Vector2(0f, -530f), new Vector2(680f, 30f), 19, Road, card);
+            MakeButton("matchPlay", "", new Vector2(0f, -448f), new Vector2(560f, 76f), PlayPartsMatch, false, Teal, false, card);
+            MakeButton("matchClose", "", new Vector2(0f, -510f), new Vector2(560f, 60f), ClosePartsMatch, false, Coral, false, card);
+            ModalLabel("matchLimits", new Vector2(0f, -392f), new Vector2(680f, 30f), 19, Road, card);
             ResetMatchBoard();
         }
 
