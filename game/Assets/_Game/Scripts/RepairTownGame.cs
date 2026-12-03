@@ -3857,7 +3857,6 @@ namespace RepairTown
             RefreshArcadeUi();
             RefreshConstructionCard();
             RefreshRoofSigns();
-            RefreshLotSigns();
             RefreshFriendsUi();
             RefreshCustomizeRows();
             RefreshApprenticeRow();
