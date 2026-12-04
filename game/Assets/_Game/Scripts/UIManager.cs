@@ -147,6 +147,8 @@ namespace RepairTown
             labels["settingsProfile"].text = T("profileOpen");
             labels["settingsPhoto"].text = T("photoMode");
             labels["settingsClose"].text = T("continue");
+            labels["musicVolume"].text = save.language == "tr" ? "Müzik" : "Music";
+            labels["effectsVolume"].text = save.language == "tr" ? "Ses efektleri" : "Sound effects";
             labels["settingsTutorial"].text = save.language == "tr" ? "Öğreticiyi tekrar oyna" : "Replay tutorial";
             string profileName = string.IsNullOrEmpty(save.nickname) ? T("defaultPlayer") : save.nickname;
             labels["profileTitle"].text = T("profileTitle");

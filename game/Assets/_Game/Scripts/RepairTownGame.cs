@@ -205,7 +205,8 @@ namespace RepairTown
             saveReadMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--save-read-test") >= 0;
             renderComputerMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-computer-test") >= 0;
             renderSafeAreaMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-safe-area-test") >= 0;
-            renderSettingsMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-settings-test") >= 0;
+            audioTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--audio-test") >= 0;
+            renderSettingsMode = audioTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-settings-test") >= 0;
             renderProfileMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-profile-test") >= 0;
             renderGoalsMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-goals-test") >= 0;
             renderUpgradesMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-upgrades-test") >= 0;
@@ -240,6 +241,7 @@ namespace RepairTown
             purchaseSound = Resources.Load<AudioClip>("Audio/maximize_006") ?? CreateTone("purchase", 540f, 740f, 0.15f);
             rewardSound = Resources.Load<AudioClip>("Audio/confirmation_002") ?? CreateTone("reward", 620f, 940f, 0.18f);
             Load();
+            BuildSoundscape();
             if (renderMode && (ArgAfter("--language") == "tr" || ArgAfter("--language") == "en"))
                 save.language = ArgAfter("--language");
             if (renderMode && Array.IndexOf(Environment.GetCommandLineArgs(), "--render-campaigns") >= 0)
@@ -385,6 +387,7 @@ namespace RepairTown
         private void Start()
         {
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
+            if (audioTestMode && !CheckSoundscape()) { Application.Quit(1); return; }
             if (renderMode)
             {
                 if ((renderPortraitMode || renderProfileMode || renderGoalsMode) && Screen.height <= Screen.width)
@@ -879,7 +882,11 @@ namespace RepairTown
             if (totalReward > 0)
             {
                 Notice(T("missionComplete") + " +" + totalReward + " " + T("coins") + (contractChest ? "  +  " + ChestName(BoxRules.Gold) + " " + CHT("added") : ""));
-                if (!smokeMode && !renderMode) Celebrate();
+                if (!smokeMode && !renderMode)
+                {
+                    PlaySound(milestoneSound);
+                    Celebrate();
+                }
             }
             return totalReward;
         }
@@ -1149,6 +1156,7 @@ namespace RepairTown
             TickPhoto();
             TickRatePrompt();
             SafeTick("Ses", tickAmbience, Time.unscaledDeltaTime);
+            TickSoundscape();
             if (tickV20 == null) { tickV20 = dt => TickHourglass(); tickBuilders = dt => TickBuilders(dt); }
             if (tickTills != null) SafeTick("Kasa", tickTills, Time.unscaledDeltaTime);
             SafeTick("Kum saati", tickV20, Time.unscaledDeltaTime);
@@ -1318,7 +1326,8 @@ namespace RepairTown
                     station.progressFill.GetComponent<Renderer>().sharedMaterial = MaterialFor(new Color(1f, 0.78f, 0.28f));
                     if (rewardPopups != null) rewardPopups.Show(spot + new Vector3(0f, 2.2f, 0f),
                         (save.language == "tr" ? "SERİ " + activeRepairStreak + "  +%" + tipPercent : "STREAK " + activeRepairStreak + "  +" + tipPercent + "%"));
-                    PlaySound(rewardSound);
+                    PlaySound(timingSound ?? rewardSound);
+                    Haptics.Success();
                 }
                 return true;
             }
@@ -1378,6 +1387,7 @@ namespace RepairTown
 
         private void OnApplicationPause(bool paused)
         {
+            PauseSoundscape(paused);
             MarkSession(!paused);
             if (!smokeMode && !renderMode) ScheduleReminders(paused);
             if (!paused || smokeMode || renderMode) return;
@@ -2222,6 +2232,7 @@ namespace RepairTown
             customer.lucky = !smokeMode && !renderMode && save.applianceJobs >= 3 && UnityEngine.Random.value < 1f / 24f;
             if (customer.lucky) EmoteBubble.Show(person.root, "emote_heart", 3f);
             customerBodies[customer] = person;
+            if (selectedShop == shop.index && cameraController.ZoomedIn && !AnyPanelOpen()) PlaySound(arrivalSound);
             customers.Add(customer);
             shop.queue.Enqueue(customer);
             RouteToQueue(customer, shop.queuePoints[shop.queue.Count - 1]);
@@ -2442,7 +2453,19 @@ namespace RepairTown
             if (shop.futureStationMarkers != null) shop.futureStationMarkers[shop.state.stations - 2].SetActive(false);
             shop.stations[shop.state.stations - 1].workerBody.SetActive(shop.state.workers >= shop.state.stations);
             RefreshHelperWorkers(shop);
-            if (CheckMissions() == 0 && !smokeMode && !renderMode) Celebrate();
+            if (!smokeMode && !renderMode)
+            {
+                Vector3 position = shop.stations[shop.state.stations - 1].position;
+                Puff(shop.index, position + Vector3.up * 0.5f);
+                StartCoroutine(StationBuildPop(shop, shop.state.stations));
+                if (cameraController.ZoomedIn) cameraController.FocusOn(shop.center);
+                if (CheckMissions() == 0)
+                {
+                    PlaySound(milestoneSound);
+                    Celebrate();
+                }
+            }
+            else CheckMissions();
             Save(); RefreshAll();
         }
 
@@ -2844,7 +2867,7 @@ namespace RepairTown
         {
             if (clip != null && clip == purchaseSound && !smokeMode) Haptics.Purchase();
             if (!save.soundEnabled || smokeMode || clip == null || soundSource == null) return;
-            soundSource.PlayOneShot(clip, 0.25f);
+            if (!soundscapePaused) soundSource.PlayOneShot(clip, 0.25f * Mathf.Clamp01(save.effectsVolume));
         }
 
         private static AudioClip CreateTone(string name, float startHz, float endHz, float seconds)
@@ -3650,6 +3673,7 @@ namespace RepairTown
             StyleUpgradeRow("settingsPrivacy", 2, Navy);
             MakeButton("settingsHaptics", "", new Vector2(-147, -355), new Vector2(280, 66), ToggleHaptics, false, new Color(0.36f, 0.62f, 0.55f), false, card.transform);
             StyleUpgradeRow("settingsHaptics", 10, new Color(0.36f, 0.62f, 0.55f));
+            BuildAudioVolumeControls(card.transform);
             MakeButton("settingsTutorial", "", new Vector2(-147, -428), new Vector2(280, 58), ReplayTutorial, false, Teal, false, card.transform);
             MakeButton("settingsClose", "", new Vector2(147, -428), new Vector2(280, 58), ToggleSettings, false, Coral, false, card.transform);
             settingsPanel.SetActive(false);
@@ -3928,6 +3952,7 @@ namespace RepairTown
             border.effectColor = new Color(0.11f, 0.16f, 0.25f, 0.45f);
             border.effectDistance = new Vector2(2f, -2f);
             obj.AddComponent<ButtonPressFeedback>();
+            button.onClick.AddListener(() => PlaySound(buttonSound));
             button.onClick.AddListener(action);
             GameObject textObj = new GameObject("Text", typeof(RectTransform), typeof(Text));
             textObj.transform.SetParent(obj.transform, false);

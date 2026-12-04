@@ -166,20 +166,26 @@ namespace RepairTown
             MoveButton("settingsTurkish", new Vector2(40f, 140f), new Vector2(220f, 66f));
             MoveButton("settingsEnglish", new Vector2(270f, 140f), new Vector2(220f, 66f));
 
-            // Without the haptics row (no Taptic Engine) the sound section is one row high.
             bool haptics = Haptics.Supported || Application.isEditor;
-            SettingsSection(card, "settingsSectionSound", haptics ? -25f : -25f + 46f, haptics ? 190f : 98f);
-            MoveButton("settingsSound", new Vector2(0f, haptics ? 22f : 21f), new Vector2(720f, 76f));
-            MoveButton("settingsHaptics", new Vector2(0f, -70f), new Vector2(720f, 76f));
+            SettingsSection(card, "settingsSectionSound", -25f, 190f);
+            MoveButton("settingsSound", new Vector2(haptics ? -180f : 0f, 34f), new Vector2(haptics ? 340f : 720f, 60f));
+            MoveButton("settingsHaptics", new Vector2(180f, 34f), new Vector2(340f, 60f));
+            foreach (string key in new[] { "musicVolume", "effectsVolume" })
+            {
+                float x = key == "musicVolume" ? -180f : 180f;
+                Move(key, new Vector2(x, -23f), new Vector2(300f, 32f));
+                Transform slider = card.Find(key + " slider");
+                if (slider != null) ((RectTransform)slider).anchoredPosition = new Vector2(x, -76f);
+            }
 
-            float compactShift = haptics ? 0f : 76f;
-            SettingsSection(card, "settingsSectionGame", -230f + compactShift, 190f);
-            MoveButton("settingsDay", new Vector2(0f, -183f + compactShift), new Vector2(720f, 76f));
-            MoveButton("settingsPhoto", new Vector2(0f, -275f + compactShift), new Vector2(720f, 76f));
+            SettingsSection(card, "settingsSectionGame", -230f, 190f);
+            MoveButton("settingsDay", new Vector2(0f, -183f), new Vector2(720f, 76f));
+            MoveButton("settingsPhoto", new Vector2(0f, -275f), new Vector2(720f, 76f));
 
-            SettingsSection(card, "settingsSectionAccount", -390f + compactShift, 100f);
-            MoveButton("settingsPrivacy", new Vector2(0f, -390f + compactShift), new Vector2(720f, 76f));
-            MoveButton("settingsClose", new Vector2(0f, -500f + compactShift), new Vector2(600f, 80f));
+            SettingsSection(card, "settingsSectionAccount", -390f, 100f);
+            MoveButton("settingsPrivacy", new Vector2(0f, -390f), new Vector2(720f, 76f));
+            MoveButton("settingsTutorial", new Vector2(-185f, -500f), new Vector2(344f, 78f));
+            MoveButton("settingsClose", new Vector2(185f, -500f), new Vector2(344f, 78f));
             settingsRestyled = true;
             foreach (string key in new[] { "settingsProfile", "settingsSound", "settingsHaptics", "settingsDay", "settingsPhoto", "settingsPrivacy" })
             {
@@ -187,6 +193,7 @@ namespace RepairTown
                 labels[key].resizeTextMaxSize = 28;
                 buttons[key].transform.SetAsLastSibling();
             }
+            buttons["settingsTutorial"].transform.SetAsLastSibling();
             buttons["settingsClose"].transform.SetAsLastSibling();
         }
 

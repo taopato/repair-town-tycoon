@@ -87,12 +87,13 @@ namespace RepairTown
         {
             if (birdsLoop == null || Time.unscaledTime < nextAmbience) return;
             nextAmbience = Time.unscaledTime + 0.25f;
-            bool sound = save.soundEnabled;
+            bool sound = save.soundEnabled && !soundscapePaused;
+            float gain = Mathf.Clamp01(save.effectsVolume);
             float rain = weatherKind == WeatherKind.Rain ? weatherLevel : 0f;
-            SetLoop(birdsLoop, sound ? 0.16f * currentDaylight * (1f - rain) : 0f);
-            SetLoop(cricketsLoop, sound ? 0.10f * Mathf.Clamp01(1f - currentDaylight * 2f) : 0f);
-            SetLoop(rainLoop, sound ? 0.22f * rain : 0f);
-            SetLoop(trafficLoop, sound && vehicles.Count > 0 ? 0.05f : 0f);
+            SetLoop(birdsLoop, sound ? gain * 0.16f * currentDaylight * (1f - rain) : 0f);
+            SetLoop(cricketsLoop, sound ? gain * 0.10f * Mathf.Clamp01(1f - currentDaylight * 2f) : 0f);
+            SetLoop(rainLoop, sound ? gain * 0.22f * rain : 0f);
+            SetLoop(trafficLoop, sound && vehicles.Count > 0 ? gain * 0.05f : 0f);
         }
 
         private static void SetLoop(AudioSource source, float volume)

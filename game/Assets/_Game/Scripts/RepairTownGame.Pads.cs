@@ -99,9 +99,6 @@ namespace RepairTown
                 if (shop.state.padPaid[slot] < price) continue;
                 if (ShopController.AddStation(save, shop.state, shop.stationCosts, MaxStations) != ShopController.Result.Success) continue;
                 CompleteStationPurchase(shop);
-                Puff(shop.index, shop.stations[slot + 1].position + new Vector3(0f, 0.5f, 0f));
-                StartCoroutine(StationBuildPop(shop, slot + 2));
-                Celebrate();
                 pad.SetActive(false);
             }
         }

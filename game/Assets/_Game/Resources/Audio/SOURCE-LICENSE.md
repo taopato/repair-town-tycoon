@@ -5,3 +5,7 @@ Author: Kenney (https://kenney.nl/assets/interface-sounds). License: Creative Co
 Downloaded file by file from the pinned mirror https://raw.githubusercontent.com/ETdoFresh/kenney.nl/45df48c4d45f8716216b1a9e22df0b69cd9f5932/kenney_interfacesounds (its License.txt states CC0).
 
 Files: maximize_006, confirmation_002.
+
+## V35 özgün müzik döngüleri
+
+TownDay.wav, TownRush.wav ve TownNight.wav bu proje için üretilmiş özgün döngülerdir. Üçü de programatik sentezle üretildi. Harici melodi, ses kaydı veya örnek kullanılmadı. Oyunun mevcut satın alma ve onay seslerinin kaynakları bu çalışmada değişmedi.

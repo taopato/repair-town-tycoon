@@ -323,6 +323,7 @@ namespace RepairTown
         private IEnumerator PlayChestReveal(int kind, string lines)
         {
             chestPanel.SetActive(true);
+            PlaySound(chestSound);
             chestPanel.transform.SetAsLastSibling();
             chestBody.sprite = ChestArt.Body(kind);
             chestLidImage.sprite = ChestArt.Lid(kind);

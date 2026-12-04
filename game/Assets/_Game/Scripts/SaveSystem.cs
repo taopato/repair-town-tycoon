@@ -48,6 +48,8 @@ namespace RepairTown
         public int contractTier;
         public long contractStartJobs;
         public bool soundEnabled = true;
+        public float musicVolume = 0.65f;
+        public float effectsVolume = 1f;
         public long lastSavedUtcTicks;
         public bool removeAds;
         public bool starterPackClaimed;
