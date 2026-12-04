@@ -274,7 +274,7 @@ namespace RepairTown
             stickVector = Vector2.zero;
             TickUrgent();
             bool rescued = targetCustomer.urgentSaved && targetCustomer.reward == UrgentRules.RescueReward(originalReward)
-                && shop.queue.Count > 0 && shop.queue.Peek() == targetCustomer;
+                && shop.queue.Contains(targetCustomer) && NextCustomerForStation(shop) == targetCustomer;
             CustomerAgent missed = null;
             foreach (CustomerAgent waiting in shop.queue) if (waiting != targetCustomer && waiting.phase == CustomerPhase.Queued) missed = waiting;
             if (missed == null)

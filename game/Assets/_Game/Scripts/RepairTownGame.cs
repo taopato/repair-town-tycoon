@@ -349,6 +349,7 @@ namespace RepairTown
             BootStep("menuIcon", AddMenuIcon);
             Haptics.Enabled = !save.hapticsOff;
             BootStep("guide", BuildGuide);
+            BuildQueuePatience();
             BootStep("language", BuildLanguageToggle);
             BootStep("tills", BuildTills);
             BootStep("hourglass", BuildHourglass);
@@ -1143,6 +1144,7 @@ namespace RepairTown
             TickMonetizationUi();
             TickMiniGame(Time.unscaledDeltaTime);
             TickHints();
+            TickQueuePatience();
             TickGuide();
             TickShop();
             TickCustomize(Time.unscaledDeltaTime);
@@ -1237,6 +1239,7 @@ namespace RepairTown
         {
             if (TutorialActive || photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
             if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
+            if (TryRescueUrgentFromScreen(screenPosition)) return;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
             if (!ground.Raycast(ray, out float distance)) return;
@@ -2327,13 +2330,39 @@ namespace RepairTown
             for (int i = 0; i < Mathf.Min(shop.state.stations, shop.state.workers) && shop.queue.Count > 0; i++)
             {
                 StationController station = shop.stations[i];
-                if (!station.TryAssign(shop.queue.Peek())) continue;
-                shop.queue.Dequeue();
-                int slot = 0;
-                foreach (CustomerAgent waiting in shop.queue) RouteToQueue(waiting, shop.queuePoints[slot++]);
+                if (station.customer != null) continue;
+                CustomerAgent candidate = NextCustomerForStation(shop);
+                if (candidate == null || !station.TryAssign(candidate)) continue;
+                RemoveQueueReservation(shop, candidate);
                 changed = true;
             }
             if (changed) RequestRefresh();
+        }
+
+        private static CustomerAgent NextCustomerForStation(ShopRuntime shop)
+        {
+            CustomerAgent first = null;
+            foreach (CustomerAgent waiting in shop.queue)
+            {
+                if (waiting.phase != CustomerPhase.Queued || !waiting.reservedQueuePoint.HasValue
+                    || Flat(waiting.body.transform.position, waiting.reservedQueuePoint.Value) > 0.6f) continue;
+                if (waiting.vip || waiting.urgentSaved) return waiting;
+                if (first == null) first = waiting;
+            }
+            return first;
+        }
+
+        private static void RemoveQueueReservation(ShopRuntime shop, CustomerAgent leaving)
+        {
+            int count = shop.queue.Count;
+            int slot = 0;
+            for (int i = 0; i < count; i++)
+            {
+                CustomerAgent waiting = shop.queue.Dequeue();
+                if (waiting == leaving) continue;
+                shop.queue.Enqueue(waiting);
+                RouteToQueue(waiting, shop.queuePoints[slot++]);
+            }
         }
 
         private void UpdateStations(ShopRuntime shop, float dt)
@@ -2404,7 +2433,16 @@ namespace RepairTown
                 if (customer.phase == CustomerPhase.Queued)
                 {
                     customer.queuedSeconds += dt;
-                    if (!customer.waitEmoteShown && customer.queuedSeconds > 10f)
+                    if (customer.queuedSeconds >= PatienceSeconds(customer.shop))
+                    {
+                        RemoveQueueReservation(customer.shop, customer);
+                        customer.shop.lostCustomers++;
+                        customer.phase = CustomerPhase.Leaving;
+                        RouteOut(customer);
+                        EmoteBubble.Show(customer.body, "urgent_angry", 1.5f);
+                        RequestRefresh();
+                    }
+                    else if (!customer.waitEmoteShown && customer.queuedSeconds > 10f)
                     {
                         customer.waitEmoteShown = true;
                         EmoteBubble.Show(customer.body, "emote_dots3", 2.4f);

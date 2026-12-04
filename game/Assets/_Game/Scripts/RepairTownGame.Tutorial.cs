@@ -210,12 +210,13 @@ namespace RepairTown
                     tutorialClick = () => { ToggleGoalsPanel(); AdvanceTutorial(); };
                     break;
                 case 7:
-                    caption = tr ? "Sıra büyüdüğünde yeni tezgâh daha çok müşteriye yetişir." : "Add a bench when the queue gets long to serve more customers.";
+                    caption = tr ? "Halka müşterinin sabrını gösterir. Yeni tezgâh sırayı kısaltır." : "The ring shows patience. Add a bench to shorten the queue.";
                     if (goalsPanel.activeSelf)
                     {
                         focus = TutorialButtonRect("goalsClose");
                         tutorialClick = () => ToggleGoalsPanel();
                     }
+                    else if (patienceBadge != null && patienceBadge.gameObject.activeSelf) focus = patienceBadge;
                     else if (shop.queue.Count > 0)
                         worldFocus = shop.queue.Peek().body.transform.position + Vector3.up;
                     break;

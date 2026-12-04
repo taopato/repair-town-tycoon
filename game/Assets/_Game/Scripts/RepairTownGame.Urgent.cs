@@ -17,9 +17,9 @@ namespace RepairTown
             if (nextUrgentAt <= 0f) nextUrgentAt = Time.time + UrgentRules.NextDelay(Random.value);
             if (urgentCustomer == null)
             {
-                if (Time.time < nextUrgentAt || ustaShop < 0 || AnyPanelOpen()) return;
+                if (Time.time < nextUrgentAt || !cameraController.ZoomedIn || selectedResaleStore >= 0 || AnyPanelOpen() || TutorialActive) return;
                 CustomerAgent candidate = null;
-                foreach (CustomerAgent queued in shops[ustaShop].queue)
+                foreach (CustomerAgent queued in shops[selectedShop].queue)
                     if (queued.phase == CustomerPhase.Queued) candidate = queued;
                 if (candidate == null) { nextUrgentAt = Time.time + 5f; return; }
                 BeginUrgent(candidate);
@@ -46,6 +46,16 @@ namespace RepairTown
                 return;
             }
             if (remaining <= 0f) MissUrgent();
+        }
+
+        private bool TryRescueUrgentFromScreen(Vector2 pointer)
+        {
+            if (urgentCustomer == null || urgentCustomer.phase != CustomerPhase.Queued || Time.time > urgentUntil) return false;
+            Vector3 point = gameCamera.WorldToScreenPoint(urgentCustomer.body.transform.position + Vector3.up * 2.05f);
+            float radius = 56f * Mathf.Max(0.5f, canvas.scaleFactor);
+            if (point.z <= 0 || Vector2.Distance(pointer, point) > radius) return false;
+            RescueUrgent();
+            return true;
         }
 
         private void BeginUrgent(CustomerAgent customer)
@@ -80,13 +90,6 @@ namespace RepairTown
             ShopRuntime shop = customer.shop;
             customer.reward = UrgentRules.RescueReward(customer.reward);
             customer.urgentSaved = true;
-            Queue<CustomerAgent> reordered = new Queue<CustomerAgent>();
-            reordered.Enqueue(customer);
-            foreach (CustomerAgent waiting in shop.queue) if (waiting != customer) reordered.Enqueue(waiting);
-            shop.queue.Clear();
-            foreach (CustomerAgent waiting in reordered) shop.queue.Enqueue(waiting);
-            int slot = 0;
-            foreach (CustomerAgent waiting in shop.queue) RouteToQueue(waiting, shop.queuePoints[slot++]);
             EmoteBubble.Show(customer.body, "emote_heart", 2f);
             Notice(save.language == "tr" ? "Acil müşteriye yetiştin! Ödül 2 kat" : "Urgent customer rescued! Double reward");
             PlaySound(rewardSound);
@@ -98,11 +101,8 @@ namespace RepairTown
         {
             CustomerAgent customer = urgentCustomer;
             ShopRuntime shop = customer.shop;
-            Queue<CustomerAgent> remaining = new Queue<CustomerAgent>();
-            foreach (CustomerAgent waiting in shop.queue) if (waiting != customer) remaining.Enqueue(waiting);
-            shop.queue.Clear();
-            int slot = 0;
-            foreach (CustomerAgent waiting in remaining) { shop.queue.Enqueue(waiting); RouteToQueue(waiting, shop.queuePoints[slot++]); }
+            RemoveQueueReservation(shop, customer);
+            shop.lostCustomers++;
             customer.phase = CustomerPhase.Leaving;
             RouteOut(customer);
             EmoteBubble.Show(customer.body, "urgent_angry", 1.5f);

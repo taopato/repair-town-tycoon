@@ -112,7 +112,8 @@ namespace RepairTown
             car.dwell = 2.5f;
             ShopRuntime shop = vipShop;
             vipShop = null;
-            if (shop == null || shop.queue.Count >= shop.queuePoints.Count || customers.Count >= MaxCustomers) return;
+            if (shop == null || !CustomerQueuePolicy.CanAccept(customers.Count, MaxCustomers, shop.queue.Count,
+                shop.queueLimit, shop.queuePoints.Count)) return;
             Vector3 door = car.root.position + new Vector3(0f, 0.12f, 1.2f);
             CustomerBody person = TakeCustomerBody(door);
             ItemKind itemKind = PickItem(shop.index);
@@ -122,13 +123,9 @@ namespace RepairTown
             customers.Add(vip);
             SetCrown(person.root, true);
             Debug.Log("[Ziyaretçi] VIP sıraya girdi: atölye " + shop.index);
-            // To the front of the queue; everyone else steps back one place.
-            CustomerAgent[] waiting = shop.queue.ToArray();
-            shop.queue.Clear();
+            // Priority is resolved when a bench opens. The VIP never moves other customers backwards.
             shop.queue.Enqueue(vip);
-            foreach (CustomerAgent other in waiting) shop.queue.Enqueue(other);
-            int slot = 0;
-            foreach (CustomerAgent queued in shop.queue) RouteToQueue(queued, shop.queuePoints[slot++]);
+            RouteToQueue(vip, shop.queuePoints[shop.queue.Count - 1]);
             EmoteBubble.Show(person.root, "emote_heart", 2f);
             RequestRefresh();
         }

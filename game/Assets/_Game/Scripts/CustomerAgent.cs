@@ -26,6 +26,7 @@ namespace RepairTown
             public StationController station;
             public CustomerPhase phase;
             public float queuedSeconds;
+            public Vector3? reservedQueuePoint;
             public float yieldedSeconds;
             public bool waitEmoteShown;
             public bool vip;

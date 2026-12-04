@@ -63,6 +63,8 @@ namespace RepairTown
 
         private static void RouteToQueue(CustomerAgent customer, Vector3 slot)
         {
+            if (customer.reservedQueuePoint == slot) return;
+            customer.reservedQueuePoint = slot;
             Vector3 p = customer.body.transform.position;
             bool besideShop = Mathf.Abs(p.x - customer.shop.center.x) > 4.7f;
             // Still in (or at) a neighbour's doorway: out of the door first, then along the pavement.
@@ -77,17 +79,23 @@ namespace RepairTown
 
         private static void RouteToStation(CustomerAgent customer, Vector3 spot)
         {
-            Vector3 door = DoorPoint(customer.shop);
-            if (NearWalkway(customer.shop, customer.body.transform.position))
-                customer.SetRoute(OnWalkway(customer.shop, door.x), door, spot);
-            else customer.SetRoute(door, spot);
+            Vector3 door = DoorPoint(customer.shop) + Vector3.left * 1.2f;
+            Vector3 outside = new Vector3(door.x, door.y, customer.body.transform.position.z);
+            customer.SetRoute(outside, door, spot);
+            customer.reservedQueuePoint = null;
         }
 
         private static void RouteOut(CustomerAgent customer)
         {
-            Vector3 door = DoorPoint(customer.shop);
+            Vector3 door = DoorPoint(customer.shop) + Vector3.right * 1.2f;
             Vector3 exit = ShopExit(customer.shop);
-            customer.SetRoute(door, OnWalkway(customer.shop, door.x), OnWalkway(customer.shop, exit.x), DoorOutsidePoint(customer.shop, exit.x), exit);
+            Vector3 position = customer.body.transform.position;
+            Vector3 aisle = new Vector3(door.x, position.y, customer.shop.center.z + AisleOffset);
+            Vector3 pavement = OnWalkway(customer.shop, customer.shop.center.x + 3.7f) + Vector3.back * 0.65f;
+            Vector3 exitLane = new Vector3(exit.x, pavement.y, pavement.z);
+            customer.reservedQueuePoint = null;
+            if (position.z >= door.z) customer.SetRoute(aisle, door, door + Vector3.back * 0.7f, pavement, exitLane, DoorOutsidePoint(customer.shop, exit.x), exit);
+            else customer.SetRoute(new Vector3(position.x, position.y, pavement.z), exitLane, DoorOutsidePoint(customer.shop, exit.x), exit);
         }
 
         // Second-row pavement, verge and lamps; the park now sits behind the second row.
