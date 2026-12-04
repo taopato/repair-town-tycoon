@@ -6,7 +6,7 @@ namespace RepairTown
     // Plain maths so the shapes can be previewed outside Unity; TradeArt turns them into badge sprites.
     public static class TradeGlyphs
     {
-        public const int Appliance = 0, Phone = 1, Laptop = 2, Bicycle = 3;
+        public const int Appliance = 0, Phone = 1, Laptop = 2, Bicycle = 3, Television = 4;
 
         // True where the white symbol is drawn.
         public static bool Inside(int kind, float x, float y)
@@ -16,6 +16,11 @@ namespace RepairTown
                 case Appliance: return Washer(x, y);
                 case Phone: return PhoneShape(x, y);
                 case Laptop: return LaptopShape(x, y);
+                case Television:
+                    return (RoundRect(x, y, 22f, 34f, 106f, 96f, 10f)
+                        && !RoundRect(x, y, 31f, 43f, 97f, 87f, 5f))
+                        || Seg(x, y, 64f, 34f, 64f, 23f, 3f)
+                        || Seg(x, y, 46f, 22f, 82f, 22f, 4f);
                 default: return Bike(x, y);
             }
         }

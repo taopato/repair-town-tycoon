@@ -229,7 +229,8 @@ namespace RepairTown
             visitorTimelineTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--visitor-timeline-test") >= 0;
             helmetTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--helmet-test") >= 0;
             themeTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--theme-test") >= 0;
-            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode) renderPortraitMode = true;
+            wheelTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--wheel-test") >= 0;
+            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode) renderPortraitMode = true;
             renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -411,6 +412,7 @@ namespace RepairTown
             if (renderMode && ArgAfter("--open") == "companyLogo" && !CheckCompanyLogo()) { Application.Quit(1); return; }
             if (helmetTestMode) { StartCoroutine(RunHelmetTest()); return; }
             if (themeTestMode) { StartCoroutine(RunThemeTest()); return; }
+            if (wheelTestMode) { StartCoroutine(RunWheelTest()); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
             if (eventTestMode) { StartCoroutine(RunCourierTest()); return; }
@@ -3323,6 +3325,7 @@ namespace RepairTown
             BuildOfflinePanel();
             BuildCompanyPanel();
             BuildMiniGamePanel();
+            BuildQuickFixDial();
             BuildCampaignPanel();
             BuildMoveCityPanel();
             if (UsePortraitLayout)
@@ -4471,9 +4474,9 @@ namespace RepairTown
                 case "companyIconLabel": return tr ? "Logo simgesi" : "Logo emblem";
                 case "companyEmptyHint": return tr ? "Örnek: Çetintürk yaz, tabelada Çetintürk Telefon Servisi olsun" : "Example: type Smith for Smith Phone Repair";
                 case "companyDone": return tr ? "Kaydet ve devam et" : "Save and continue";
-                case "miniGameRow": return tr ? "Atölye Köşesi" : "Workshop Corner";
-                case "miniTitle": return tr ? "ATÖLYE KÖŞESİ" : "WORKSHOP CORNER";
-                case "miniHint": return tr ? "İbre yeşil alandayken TAMİR ET'e bas. 3 tur; her doğru vuruş ödülü büyütür." : "Tap FIX IT while the marker is in the green. 3 rounds; every hit grows the reward.";
+                case "miniGameRow": return tr ? "Usta Çarkı" : "Master Wheel";
+                case "miniTitle": return tr ? "USTA ÇARKI" : "MASTER WHEEL";
+                case "miniHint": return tr ? "İbre yeşildeyken dokun. Altın çizgi mükemmel vuruş, art arda isabet seriyi büyütür." : "Tap in the green. Hit the gold stripe for a perfect and chain hits for a streak.";
                 case "miniTap": return tr ? "TAMİR ET!" : "FIX IT!";
                 case "miniPlayFree": return tr ? "Oyna" : "Play";
                 case "miniPlayAd": return tr ? "Reklamla oyna · 2 kat ödül" : "Play with an ad · 2× rewards";

@@ -91,6 +91,7 @@ namespace RepairTown
         private float dialFeedbackAt = -10f;
         private int miniPerfects;
         private const float DialStart = 120f, DialSweep = 240f;
+        private static readonly int[] WheelDevices = { TradeGlyphs.Appliance, TradeGlyphs.Television, TradeGlyphs.Phone, TradeGlyphs.Bicycle };
 
         private void BuildQuickFixDial()
         {
@@ -176,8 +177,8 @@ namespace RepairTown
             SetArc(dialZone, miniZoneStart, width);
             SetArc(dialPerfect, miniZoneStart + width * 0.35f, width * 0.3f);
             // A different broken device each round.
-            int kind = (miniRound + (int)(miniZoneStart * 10f)) % 4;
-            dialDevice.GetComponent<Image>().sprite = TradeArt.Badge(kind, shops != null && kind < shops.Length ? shops[kind].color : Teal);
+            int kind = WheelDevices[(miniDeviceSeed + miniRound) % WheelDevices.Length];
+            dialDevice.GetComponent<Image>().sprite = TradeArt.Badge(kind, kind < shops.Length ? shops[kind].color : Teal);
         }
 
         private void DialTick()
@@ -195,9 +196,10 @@ namespace RepairTown
             if (dialFeedback == null) return;
             dialFeedbackAt = Time.unscaledTime;
             dialFeedback.text = perfect ? AT("perfect") : hit ? AT("good") : AT("miss");
+            if (miniSeries > 1) dialFeedback.text += "  ×" + miniSeries;
             dialFeedback.color = perfect ? new Color(1f, 0.82f, 0.25f) : hit ? new Color(0.30f, 0.82f, 0.50f) : new Color(0.93f, 0.44f, 0.33f);
             if (perfect) { miniPerfects++; Haptics.Success(); }
-            else if (hit) Haptics.Tap();
+            else Haptics.Tap();
         }
 
         // ---------- 7-day login calendar ----------

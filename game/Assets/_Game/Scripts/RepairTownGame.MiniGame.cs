@@ -17,6 +17,13 @@ namespace RepairTown
         private int miniRewardMultiplier = 1;
         private int miniRound;
         private int miniHits;
+        private int miniSeries;
+        private int miniScore;
+        private int miniDeviceSeed;
+        private float miniRoundSeconds;
+        private bool wheelTestMode;
+        private AudioClip miniMissTone;
+        private readonly AudioClip[] miniHitTones = new AudioClip[MiniGameRules.Rounds];
         private float miniTime;
         private float miniZoneStart;
         private float miniMarkerValue;
@@ -24,7 +31,10 @@ namespace RepairTown
 
         private void BuildMiniGamePanel()
         {
-            miniGamePanel = ModalCard("Quick fix", new Vector2(760f, 800f), out Transform card);
+            miniMissTone = CreateTone("Wheel miss", 170f, 100f, 0.16f);
+            for (int i = 0; i < miniHitTones.Length; i++)
+                miniHitTones[i] = CreateTone("Wheel hit " + i, 520f + i * 110f, 780f + i * 130f, 0.18f);
+            miniGamePanel = ModalCard("Master wheel", new Vector2(760f, 800f), out Transform card);
             AddModalHeader(card, new Vector2(0f, 330f), new Vector2(720f, 100f));
             ModalLabel("miniTitle", new Vector2(0f, 330f), new Vector2(640f, 65f), 37, Color.white, card);
             ModalLabel("miniHint", new Vector2(0f, 240f), new Vector2(680f, 70f), 23, Road, card);
@@ -99,6 +109,9 @@ namespace RepairTown
             miniRunning = true;
             miniRound = 0;
             miniHits = 0;
+            miniSeries = 0;
+            miniScore = 0;
+            miniDeviceSeed = UnityEngine.Random.Range(0, WheelDevices.Length);
             miniPerfects = 0;
             miniTime = 0f;
             miniResult = "";
@@ -115,33 +128,60 @@ namespace RepairTown
             miniZone.anchoredPosition = new Vector2(miniZoneStart * MiniBarWidth, 0f);
             miniZone.sizeDelta = new Vector2(width * MiniBarWidth, 52f);
             miniTime = UnityEngine.Random.value;
+            miniMarkerValue = Mathf.PingPong(miniTime, 1f);
+            miniRoundSeconds = MiniGameRules.SecondsPerRound;
             DialSetZone();
         }
 
-        private void MiniTap()
+        private void MiniTap() => ScoreWheelRound(false);
+
+        private void ScoreWheelRound(bool timedOut)
         {
             if (!miniRunning) return;
-            bool hit = MiniGameRules.Hit(miniMarkerValue, miniZoneStart, miniRound);
+            bool hit = !timedOut && MiniGameRules.Hit(miniMarkerValue, miniZoneStart, miniRound);
             float zone = MiniGameRules.ZoneWidth(miniRound);
             bool perfect = hit && Mathf.Abs(miniMarkerValue - (miniZoneStart + zone * 0.5f)) <= zone * 0.15f;
-            if (hit) { miniHits++; PlaySound(rewardSound); }
+            if (hit)
+            {
+                miniHits++;
+                miniSeries++;
+                miniScore += miniSeries * (perfect ? 2 : 1);
+                PlaySound(miniHitTones[miniSeries - 1]);
+                if (perfect) Celebrate();
+            }
+            else
+            {
+                miniSeries = 0;
+                PlaySound(miniMissTone);
+            }
             DialFeedback(hit, perfect);
             miniDots[miniRound].color = perfect ? new Color(1f, 0.80f, 0.20f) : hit ? new Color(0.30f, 0.80f, 0.52f) : new Color(0.93f, 0.44f, 0.33f);
             miniRound++;
             if (miniRound >= MiniGameRules.Rounds) FinishMiniRun();
-            else NewMiniZone();
+            else
+            {
+                NewMiniZone();
+                RefreshMiniGameUi();
+            }
         }
 
         private void FinishMiniRun()
         {
             miniRunning = false;
             long coins = Math.Max(25, TimeSkipCoins(MiniGameRules.RewardSeconds(miniHits))) * miniRewardMultiplier;
+            coins += coins * Math.Max(0, miniScore - miniHits) / 16;
             // Three perfect hits add a diamond.
             int diamonds = (MiniGameRules.RewardDiamonds(miniHits) + (miniPerfects >= MiniGameRules.Rounds ? 1 : 0)) * miniRewardMultiplier;
             PlayerProfileStats.CreditCoins(save, coins);
             save.diamonds += diamonds;
             PlaySound(purchaseSound);
-            miniResult = miniHits + "/" + MiniGameRules.Rounds + "  •  +" + coins.ToString("N0") + " " + T("coins") + (diamonds > 0 ? "  +" + diamonds + " " + T("diamonds") : "");
+            miniResult = miniScore + (save.language == "tr" ? " PUAN" : " POINTS") + "  ·  +" + coins.ToString("N0") + " " + T("coins") + (diamonds > 0 ? "  +" + diamonds + " " + T("diamonds") : "");
+            if (miniPerfects >= 2 && UnityEngine.Random.value < 0.20f)
+            {
+                AddChest(BoxRules.Iron, quiet: true);
+                miniResult += save.language == "tr" ? "  ·  Demir sandık" : "  ·  Iron chest";
+            }
+            FlyCoins(shops[0].center + Vector3.up * 1.6f);
             Save();
             RefreshAll();
         }
@@ -161,9 +201,52 @@ namespace RepairTown
         private void TickMiniGame(float dt)
         {
             if (!miniRunning || miniGamePanel == null || !miniGamePanel.activeSelf) return;
+            miniRoundSeconds -= dt;
+            if (miniRoundSeconds <= 0f) { ScoreWheelRound(true); return; }
             miniTime += dt * MiniGameRules.Speed(miniRound);
             miniMarkerValue = Mathf.PingPong(miniTime, 1f);
             miniMarker.anchoredPosition = new Vector2(miniMarkerValue * MiniBarWidth, 0f);
+        }
+
+        private System.Collections.IEnumerator RunWheelTest()
+        {
+            DateTime now = DateTime.UtcNow;
+            save.miniGameDayUtcTicks = 0;
+            long startCoins = save.coins;
+            int startDiamonds = save.diamonds;
+            OpenMiniGame();
+            buttons["miniPlay"].onClick.Invoke();
+            bool started = miniRunning && MiniGameRules.FreePlaysLeft(save, now) == 2;
+            Sprite first = dialDevice.GetComponent<Image>().sprite;
+            miniMarkerValue = miniZoneStart + MiniGameRules.ZoneWidth(0) * 0.5f;
+            buttons["miniTap"].onClick.Invoke();
+            Sprite second = dialDevice.GetComponent<Image>().sprite;
+            miniMarkerValue = miniZoneStart + MiniGameRules.ZoneWidth(1) * 0.5f;
+            buttons["miniTap"].onClick.Invoke();
+            Sprite third = dialDevice.GetComponent<Image>().sprite;
+            bool devices = first != second && second != third && first != third;
+
+            string folder = System.IO.Path.Combine(Environment.CurrentDirectory, "Artifacts", "Screenshots");
+            System.IO.Directory.CreateDirectory(folder);
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = gameCamera;
+            canvas.planeDistance = 1f;
+            yield return new WaitForEndOfFrame();
+            bool shot = CaptureFrame(System.IO.Path.Combine(folder, "v37-master-wheel.png"));
+
+            miniMarkerValue = miniZoneStart + MiniGameRules.ZoneWidth(2) * 0.5f;
+            buttons["miniTap"].onClick.Invoke();
+            bool paid = !miniRunning && miniScore == 12 && save.coins > startCoins && save.diamonds >= startDiamonds + 3;
+            long paidCoins = save.coins;
+            MiniTap();
+            paid &= save.coins == paidCoins;
+            bool limits = MiniGameRules.UsePlay(save, now, false) && MiniGameRules.UsePlay(save, now, false)
+                && !MiniGameRules.UsePlay(save, now, false) && MiniGameRules.UsePlay(save, now, true)
+                && !MiniGameRules.UsePlay(save, now, true) && MiniGameRules.FreePlaysLeft(save, now.AddDays(1)) == 3;
+            bool pass = started && devices && paid && limits && shot;
+            Debug.Log((pass ? "PASS" : "FAIL") + " wheel-test: started=" + started + " different devices=" + devices
+                + " payment=" + paid + " limits=" + limits + " frame=" + shot);
+            Application.Quit(pass ? 0 : 1);
         }
 
         private void RefreshMiniGameUi()
@@ -177,7 +260,9 @@ namespace RepairTown
             labels["miniHint"].text = T("miniHint");
             labels["miniTap"].text = T("miniTap");
             buttons["miniTap"].interactable = miniRunning;
-            labels["miniResult"].text = miniResult;
+            labels["miniResult"].text = miniRunning
+                ? (save.language == "tr" ? "Seri ×" : "Streak ×") + Mathf.Max(1, miniSeries) + "  ·  " + miniScore
+                : miniResult;
             labels["miniPlay"].text = free > 0 ? T("miniPlayFree") + "  (" + free + ")" : ads > 0 ? T("miniPlayAd") : T("miniNoPlays");
             buttons["miniPlay"].interactable = !miniRunning && !miniAdPending && (free > 0 || (ads > 0 && AdService.RewardedReady));
             labels["miniClose"].text = T("continue");

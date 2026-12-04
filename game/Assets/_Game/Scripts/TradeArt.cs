@@ -5,7 +5,7 @@ namespace RepairTown
     // Round trade badges for the shop signs and panels: the shop colour, a darker rim and the white trade symbol.
     public static class TradeArt
     {
-        private static readonly Sprite[] badges = new Sprite[4];
+        private static readonly Sprite[] badges = new Sprite[TradeGlyphs.Television + 1];
         private const int Size = 128;
 
         public static Sprite Badge(int kind, Color color)

@@ -8,12 +8,13 @@ namespace RepairTown
     {
         public const int Rounds = 3;
         public const int FreePlaysPerDay = 3;
-        public const int AdPlaysPerDay = 3;
+        public const int AdPlaysPerDay = 1;
+        public const float SecondsPerRound = 12f;
 
         public static float ZoneWidth(int round) { return 0.22f - round * 0.04f; }
 
         // Full sweeps (0 -> 1) per second; each round is faster.
-        public static float Speed(int round) { return 0.9f + round * 0.35f; }
+        public static float Speed(int round) { return 0.72f + round * 0.30f; }
 
         public static bool Hit(float marker, float zoneStart, int round)
         {

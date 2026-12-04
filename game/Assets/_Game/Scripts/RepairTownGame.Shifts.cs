@@ -227,7 +227,7 @@ namespace RepairTown
 
         private void TickShift(float dt)
         {
-            if (!ShiftRunning || TutorialActive || (smokeMode || renderMode) && !shiftTestMode) return;
+            if (!ShiftRunning || TutorialActive || miniRunning || (smokeMode || renderMode) && !shiftTestMode) return;
             save.shiftSeconds = Mathf.Max(0f, save.shiftSeconds - dt);
             if (save.shiftSeconds == 0f)
             {
