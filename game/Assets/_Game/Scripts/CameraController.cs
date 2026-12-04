@@ -55,7 +55,7 @@ namespace RepairTown
         public float OverviewSize { get { return portraitLimits ? 18f : 15f; } }
         // A portrait close-up must make the repair work legible while keeping the
         // front cash pad and rear parts rack inside the playable viewport.
-        public float ShopSize { get { return portraitLimits ? 13.5f : 8f; } }
+        public float ShopSize { get { return portraitLimits ? 11.5f : 8f; } }
         public bool ZoomedIn { get { return targetSize < (OverviewSize + ShopSize) * 0.5f; } }
 
         // Bigger cities have more to look at on both sides of the block.
