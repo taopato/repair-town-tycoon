@@ -50,7 +50,6 @@ namespace RepairTown
             private string ResaleUpgradeLabel(ResaleStoreSave store, int index) { return game.ResaleUpgradeLabel(store, index); }
             private long TotalSavedJobs() { return game.TotalSavedJobs(); }
             private string MissionText() { return game.MissionText(); }
-            private float MissionProgressFraction() { return game.MissionProgressFraction(); }
             private void RefreshRenovationMarkers() { game.RefreshRenovationMarkers(); }
             private void Save() { game.Save(); }
             private void PlaySound(AudioClip clip) { game.PlaySound(clip); }
@@ -223,9 +222,12 @@ namespace RepairTown
             buttons["speed"].interactable = shop.state.unlocked && shop.state.speedLevel < EconomyRules.MaxSpeedLevel && save.coins >= speedCost;
             buttons["queue"].interactable = shop.state.unlocked && shop.state.queueLevel < MaxQueueLevel && save.coins >= queueCost;
             buttons["phone"].interactable = !save.bicycles.unlocked && shops[next - 1].state.stations >= 2 && save.coins >= shops[next].unlockCost;
-            objectiveText.text = game.ShiftRunning ? game.ShiftHudText() : MissionText();
+            bool showObjective = game.ShiftRunning && !game.ShiftReportOpen;
+            game.objectiveCard.SetActive(showObjective);
+            objectiveText.gameObject.SetActive(showObjective);
+            if (showObjective) objectiveText.text = game.ShiftHudText();
             game.RefreshShiftGoal();
-            if (objectiveProgressFill != null) objectiveProgressFill.sizeDelta = new Vector2(471f * MissionProgressFraction(), 4f);
+            if (objectiveProgressFill != null) objectiveProgressFill.sizeDelta = new Vector2(471f * game.ShiftRepairProgress, 4f);
             labels["investmentTitle"].text = T("renovationTitle") + "  " + save.applianceRenovation.level + "/" + BuildingInvestment.MaxLevel;
             labels["constructionStatus"].text = BuildingInvestment.IsBuilding(save.applianceRenovation)
                 ? T("constructionInProgress") + "  " + TimeSpan.FromSeconds(BuildingInvestment.RemainingSeconds(save.applianceRenovation, DateTime.UtcNow)).ToString(@"mm\:ss") + "  •  " + save.appliances.workers + " " + T("workersShort")

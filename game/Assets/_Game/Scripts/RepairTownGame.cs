@@ -69,6 +69,7 @@ namespace RepairTown
         private Text noticeText;
         private GameObject noticeToast;
         private Text objectiveText;
+        private GameObject objectiveCard;
         private RectTransform objectiveProgressFill;
         private Image cityProgressImage;
         private readonly Image[] renovationProgressImages = new Image[BuildingInvestment.PartCount];
@@ -100,6 +101,7 @@ namespace RepairTown
         private int completedJobs;
         private bool queueSoakMode;
         private float queueSoakElapsed, queueSoakLongestGap, queueSoakLastRepair;
+        private const float MinimumRepairHitPixels = 88f;
         private int activeRepairStreak;
         private float lastActiveRepairAt;
         private int repairEffectFrames;
@@ -236,7 +238,14 @@ namespace RepairTown
             routeTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--route-test") >= 0;
             smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || dailyTestMode || offlineTestMode || cityTestMode || investmentTestMode || monetizationTestMode || routeTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
             smokeMode |= queueSoakMode;
-            if (smokeMode) { Time.timeScale = queueSoakMode ? 12f : 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
+            if (smokeMode)
+            {
+                Time.timeScale = queueSoakMode ? 12f : 5f;
+                smokeStartedAt = Time.realtimeSinceStartup;
+                string seedArg = Array.Find(Environment.GetCommandLineArgs(), arg => arg.StartsWith("--smoke-seed=", StringComparison.Ordinal));
+                int seed = seedArg != null && int.TryParse(seedArg.Substring("--smoke-seed=".Length), out int parsed) ? parsed : 12345;
+                UnityEngine.Random.InitState(seed);
+            }
             symbolFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             font = Resources.Load<Font>("Fonts/RepairTownUI-Regular") ?? symbolFont;
             buttonFont = Resources.Load<Font>("Fonts/RepairTownUI-Bold") ?? font;
@@ -373,7 +382,7 @@ namespace RepairTown
             BootStep("upgradePager", BuildUpgradePager);
             BootStep("packs", ClaimPendingPacks);
             BootMark("core:start");
-            rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont);
+            rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont, () => ShiftReportOpen);
             RefreshAll();
             if (!smokeMode && !renderMode) StartCoroutine(ShowBrandSplash());
             if (!smokeMode && !renderMode) StartMonetization(false);
@@ -941,22 +950,6 @@ namespace RepairTown
             return T("missionPrefix") + " " + goal + "  " + progress + "  +" + MissionRewards[save.mission];
         }
 
-        private float MissionProgressFraction()
-        {
-            switch (save.mission)
-            {
-                case 0: return Mathf.Clamp01(save.applianceJobs / 3f);
-                case 1: return Mathf.Clamp01(save.appliances.stations / 2f);
-                case 2: return save.phones.unlocked ? 1f : 0f;
-                case 3: return Mathf.Clamp01(save.phoneJobs / 5f);
-                case 4: return Mathf.Clamp01(save.phones.stations / 2f);
-                case 5: return save.computers.unlocked ? 1f : 0f;
-                case 6: return Mathf.Clamp01(save.computerJobs / 5f);
-                default:
-                    return Mathf.Clamp01((TotalSavedJobs() - save.contractStartJobs) / (float)ContractGoal(save.contractTier));
-            }
-        }
-
         private IEnumerator RenderTest()
         {
             float settleSeconds = ShotName() == "07-sandik-acilis" ? 2.4f : ShotName() == "28-vida-avi" ? 4f : ShotName() != null ? 15f : 30f;
@@ -1261,9 +1254,10 @@ namespace RepairTown
 
         private void OnWorldTap(Vector2 screenPosition)
         {
-            if (TutorialActive || photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
+            if (TutorialActive || ShiftReportOpen || photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
             if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
             if (TryRescueUrgentFromScreen(screenPosition)) return;
+            if (cameraController.ZoomedIn && TryTapActiveRepairFromScreen(shops[selectedShop], screenPosition)) return;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
             if (!ground.Raycast(ray, out float distance)) return;
@@ -1333,6 +1327,26 @@ namespace RepairTown
         }
 
         // A short optional action on the real bench; missed timing never penalises idle play.
+        private bool TryTapActiveRepairFromScreen(ShopRuntime shop, Vector2 point)
+        {
+            if (!shop.state.unlocked) return false;
+            StationController nearest = null;
+            float closest = Mathf.Pow(Mathf.Max(MinimumRepairHitPixels, Screen.width * 0.18f) * 0.5f, 2f);
+            for (int i = 0; i < shop.state.stations; i++)
+            {
+                StationController station = shop.stations[i];
+                if (station.customer == null || station.customer.phase != CustomerPhase.Repairing ||
+                    station.activeBoosted || Time.time > station.activePromptUntil) continue;
+                Vector3 screen = gameCamera.WorldToScreenPoint(station.position + Vector3.up * 0.8f);
+                if (screen.z <= 0f) continue;
+                float distance = ((Vector2)screen - point).sqrMagnitude;
+                if (distance > closest) continue;
+                nearest = station;
+                closest = distance;
+            }
+            return nearest != null && TryTapActiveRepair(shop, nearest.position);
+        }
+
         private bool TryTapActiveRepair(ShopRuntime shop, Vector3 point)
         {
             if ((!cameraController.ZoomedIn && !TutorialRepairReady) || !shop.state.unlocked) return false;
@@ -1433,6 +1447,7 @@ namespace RepairTown
         }
         private void OnDestroy()
         {
+            if (tutorialShade != null) Destroy(tutorialShade);
             // After a city move the new game object may already use the shared caches; only the last one frees them.
             if (current != null && current != this) return;
             foreach (Material material in materialCache.Values) if (material != null) Destroy(material);
@@ -2408,7 +2423,7 @@ namespace RepairTown
                 if (repairing && !station.activePromptShown && !smokeMode && cameraController.ZoomedIn && selectedShop == shop.index)
                 {
                     station.activePromptShown = true;
-                    if (rewardPopups != null) rewardPopups.Show(station.position + new Vector3(0f, 2.0f, 0f), save.language == "tr" ? "DOKUN!" : "TAP!");
+                    if (!TutorialActive) rewardPopups?.Show(station.position + new Vector3(0f, 2.0f, 0f), save.language == "tr" ? "DOKUN!" : "TAP!");
                 }
                 if (TutorialRepairReady && shop.index == 0 && repairing && !station.activeBoosted && station.remaining <= station.total * 0.5f) continue;
                 if (!station.AdvanceRepair(dt * BenchFactor(shop, i) * (station.activeBoosted ? 2f : 1f))) continue;
@@ -3025,7 +3040,7 @@ namespace RepairTown
                 tabText.resizeTextMaxSize = 23;
                 tabText.resizeTextMinSize = 16;
             }
-            GameObject objectiveCard = new GameObject("Objective card", typeof(RectTransform), typeof(Image));
+            objectiveCard = new GameObject("Objective card", typeof(RectTransform), typeof(Image));
             objectiveCard.transform.SetParent(safeRoot, false);
             RectTransform objectiveRect = objectiveCard.GetComponent<RectTransform>();
             objectiveRect.anchorMin = objectiveRect.anchorMax = new Vector2(1f, 1f);
@@ -4073,7 +4088,7 @@ namespace RepairTown
         }
         private void Notice(string message)
         {
-            if (noticeText == null) return;
+            if (noticeText == null || ShiftReportOpen) return;
             noticeText.text = message;
             noticeUntil = Time.time + 2.2f;
             if (noticeToast != null) { noticeToast.SetActive(true); noticeToast.transform.SetAsLastSibling(); }

@@ -10,7 +10,8 @@ namespace RepairTown
     {
         private const int TutorialFinished = 10;
         private RectTransform tutorialRoot, guideRing, guideArrow, tutorialTarget, tutorialMessageCard;
-        private readonly RectTransform[] tutorialShade = new RectTransform[4];
+        private Material tutorialShade;
+        private Text tutorialTapLabel;
         private readonly Vector3[] tutorialCorners = new Vector3[4];
         private Button tutorialAction, tutorialSkip;
         private Text tutorialPrompt, tutorialActionText, tutorialSkipText;
@@ -44,13 +45,26 @@ namespace RepairTown
             tutorialRoot.anchorMin = Vector2.zero;
             tutorialRoot.anchorMax = Vector2.one;
             tutorialRoot.offsetMin = tutorialRoot.offsetMax = Vector2.zero;
-            for (int i = 0; i < tutorialShade.Length; i++)
+            RectTransform shade = TutorialRect("Tutorial shade", tutorialRoot);
+            shade.anchorMin = Vector2.zero;
+            shade.anchorMax = Vector2.one;
+            shade.offsetMin = shade.offsetMax = Vector2.zero;
+            Image dimmer = shade.gameObject.AddComponent<Image>();
+            dimmer.color = new Color(0.025f, 0.055f, 0.085f, 0.73f);
+            Shader spotlight = Resources.Load<Shader>("TutorialSpotlight");
+            if (spotlight != null)
             {
-                tutorialShade[i] = TutorialRect("Tutorial shade", tutorialRoot);
-                tutorialShade[i].gameObject.AddComponent<Image>().color = new Color(0.025f, 0.055f, 0.085f, 0.72f);
+                tutorialShade = new Material(spotlight);
+                dimmer.material = tutorialShade;
             }
+            else dimmer.color = Color.clear;
             guideRing = TutorialMark("Tutorial focus", RingSprite());
             guideArrow = TutorialMark("Tutorial arrow", ArrowSprite());
+            tutorialTapLabel = UiText("Repair tap label", guideArrow, new Vector2(0f, 51f), new Vector2(190f, 48f), 36, Color.white);
+            Outline labelOutline = tutorialTapLabel.gameObject.AddComponent<Outline>();
+            labelOutline.effectColor = Navy;
+            labelOutline.effectDistance = new Vector2(2f, -2f);
+            tutorialTapLabel.raycastTarget = false;
             tutorialMessageCard = TutorialRect("Tutorial instruction", tutorialRoot);
             Image card = tutorialMessageCard.gameObject.AddComponent<Image>();
             card.sprite = RoundedUiSprite();
@@ -266,17 +280,24 @@ namespace RepairTown
             {
                 Vector3 screen = gameCamera.WorldToScreenPoint(worldFocus.Value);
                 if (screen.z > 0 && RectTransformUtility.ScreenPointToLocalPointInRectangle(tutorialRoot, screen, null, out Vector2 local))
-                    hole = new Rect(local - new Vector2(63f, 63f), new Vector2(126f, 126f));
+                    {
+                    float minimumHit = Mathf.Max(184f, MinimumRepairHitPixels / canvas.scaleFactor);
+                    Vector2 size = Vector2.one * minimumHit;
+                    hole = new Rect(local - size * 0.5f, size);
+                }
             }
-            bool targetVisible = hole.width > 0 && bounds.Contains(hole.center);
+            bool targetVisible = actionEnabled && hole.width > 0 && bounds.Contains(hole.center);
             if (!targetVisible || !actionEnabled) hole = new Rect(bounds.center, Vector2.zero);
             hole = Rect.MinMaxRect(Mathf.Clamp(hole.xMin, bounds.xMin, bounds.xMax), Mathf.Clamp(hole.yMin, bounds.yMin, bounds.yMax),
                 Mathf.Clamp(hole.xMax, bounds.xMin, bounds.xMax), Mathf.Clamp(hole.yMax, bounds.yMin, bounds.yMax));
 
-            SetTutorialRect(tutorialShade[0], Rect.MinMaxRect(bounds.xMin, hole.yMax, bounds.xMax, bounds.yMax));
-            SetTutorialRect(tutorialShade[1], Rect.MinMaxRect(bounds.xMin, bounds.yMin, bounds.xMax, hole.yMin));
-            SetTutorialRect(tutorialShade[2], Rect.MinMaxRect(bounds.xMin, hole.yMin, hole.xMin, hole.yMax));
-            SetTutorialRect(tutorialShade[3], Rect.MinMaxRect(hole.xMax, hole.yMin, bounds.xMax, hole.yMax));
+            if (tutorialShade != null)
+            {
+                tutorialShade.SetVector("_Frame", new Vector4(bounds.width, bounds.height,
+                    hole.center.x - bounds.xMin, hole.center.y - bounds.yMin));
+                tutorialShade.SetVector("_Focus", new Vector4(hole.width * 0.5f, hole.height * 0.5f,
+                    useWorldTarget ? 1f : 0f, targetVisible ? 1f : 0f));
+            }
             bool direct = actionEnabled && targetVisible && (focus != null || useWorldTarget);
             tutorialAction.gameObject.SetActive(actionEnabled);
             tutorialAction.interactable = actionEnabled;
@@ -292,11 +313,15 @@ namespace RepairTown
             tutorialSkip.gameObject.SetActive(step >= 3 && !tutorialChestRevealing);
             tutorialSkipText.text = tr ? "Atla" : "Skip";
             SetTutorialRect((RectTransform)tutorialSkip.transform, new Rect(bounds.xMax - 175f, bounds.yMax - 78f, 150f, 62f));
-            guideRing.gameObject.SetActive(targetVisible);
+            guideRing.gameObject.SetActive(targetVisible && useWorldTarget);
+            tutorialTapLabel.gameObject.SetActive(step == 2 && targetVisible);
+            tutorialTapLabel.text = tr ? "DOKUN" : "TAP";
             guideArrow.gameObject.SetActive(targetVisible);
             float pulse = 1f + (Time.unscaledTime - tutorialStepStarted > 20f ? 0.14f : 0.07f) * Mathf.Sin(Time.unscaledTime * 6f);
-            SetTutorialRect(guideRing, new Rect(hole.center - hole.size * pulse * 0.5f, hole.size * pulse));
-            SetTutorialRect(guideArrow, new Rect(hole.center.x - 24f, hole.yMax + 8f + 9f * Mathf.Sin(Time.unscaledTime * 5f), 48f, 62f));
+            Vector2 ringSize = hole.size * pulse * 0.84f;
+            SetTutorialRect(guideRing, new Rect(hole.center - ringSize * 0.5f, ringSize));
+            float arrowY = Mathf.Min(bounds.yMax - 116f, hole.yMax + 8f + 9f * Mathf.Sin(Time.unscaledTime * 5f));
+            SetTutorialRect(guideArrow, new Rect(hole.center.x - 36f, arrowY, 72f, 76f));
         }
 
         private CustomerAgent tutorialRepairCustomer;
@@ -350,7 +375,7 @@ namespace RepairTown
         private IEnumerator RunTutorialTest()
         {
             float deadline = Time.realtimeSinceStartup + 165f;
-            string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots/v35-tutorial"));
+            string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots/v36-tutorial"));
             Directory.CreateDirectory(dir);
             int photographed = -1;
             int actions = 0;
@@ -362,6 +387,11 @@ namespace RepairTown
                 if (!tutorialRoot.gameObject.activeInHierarchy || !tutorialAction.gameObject.activeInHierarchy || !tutorialAction.interactable) continue;
                 Canvas.ForceUpdateCanvases();
                 int step = save.tutorialStep;
+                if (step == 2)
+                {
+                    Vector2 hitSize = tutorialTarget.rect.size * canvas.scaleFactor;
+                    if (hitSize.x < MinimumRepairHitPixels - 0.5f || hitSize.y < MinimumRepairHitPixels - 0.5f) break;
+                }
                 Vector2 point = RectTransformUtility.WorldToScreenPoint(null, tutorialTarget.position);
                 var pointer = new PointerEventData(EventSystem.current) { position = point, button = PointerEventData.InputButton.Left };
                 EventSystem.current.RaycastAll(pointer, hits);

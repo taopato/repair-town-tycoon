@@ -16,6 +16,8 @@ namespace RepairTown
         private readonly UnityEngine.UI.Image[] shiftStars = new UnityEngine.UI.Image[3];
 
         private bool ShiftRunning => save.shiftSeconds > 0f;
+        private bool ShiftReportOpen => shiftPanel != null && shiftPanel.activeSelf;
+        private float ShiftRepairProgress => Mathf.Clamp01((float)save.shiftRepairs / ShiftRepairGoal);
         private bool ShiftRushActive => ShiftRunning && save.shiftSeconds <= 120f && save.shiftSeconds > 95f;
 
         private void BuildShiftUi()
@@ -56,6 +58,11 @@ namespace RepairTown
             shiftPanel.SetActive(false);
             save.shiftNumber = Mathf.Clamp(save.shiftNumber, 0, 999999) + 1;
             save.shiftSeconds = ShiftDuration;
+            if (save.shiftNumber == 1)
+            {
+                SelectShop(0);
+                cameraController.ZoomToShop(shops[0].center);
+            }
             save.shiftRepairs = save.shiftLosses = save.shiftVipRepairs = 0;
             save.shiftBenchEventStarted = false;
             save.shiftResultStars = 0;
@@ -121,6 +128,7 @@ namespace RepairTown
             if (current == lastShiftHudSecond) return;
             lastShiftHudSecond = current;
             if (objectiveText != null) objectiveText.text = ShiftHudText();
+            if (objectiveProgressFill != null) objectiveProgressFill.sizeDelta = new Vector2(471f * ShiftRepairProgress, 4f);
             if (current % 5 == 0) MarkSaveDirty();
         }
 
@@ -180,6 +188,9 @@ namespace RepairTown
                 + (tr ? "    İtibar " : "    Reputation ") + save.shiftReputation;
             labels["shiftNext"].text = tr ? "Sonraki vardiya" : "Next shift";
             labels["shiftClose"].text = tr ? "Kasabaya dön" : "Back to town";
+            rewardPopups?.Clear();
+            if (noticeToast != null) noticeToast.SetActive(false);
+            noticeUntil = 0f;
             shiftPanel.SetActive(true);
             shiftPanel.transform.SetAsLastSibling();
             PlaySound(milestoneSound);
@@ -191,7 +202,7 @@ namespace RepairTown
             yield return null;
             long gold = save.coins;
             StartShift();
-            bool first = ShiftRunning && save.shiftNumber == 1;
+            bool first = ShiftRunning && save.shiftNumber == 1 && objectiveCard.activeSelf && objectiveText.text == ShiftHudText();
             cameraController.ZoomToShop(shops[0].center);
             StationController bench = shops[0].stations[0];
             CustomerAgent previousCustomer = bench.customer;
@@ -206,7 +217,9 @@ namespace RepairTown
             CountShiftLoss();
             TickShift(ShiftDuration);
             long paid = save.coins - gold;
-            bool finished = !ShiftRunning && save.shiftResultStars == 3 && paid == save.shiftResultGold && shiftPanel.activeSelf;
+            Notice("This notification must stay hidden behind the result");
+            bool finished = !ShiftRunning && save.shiftResultStars == 3 && paid == save.shiftResultGold && shiftPanel.activeSelf
+                && !noticeToast.activeSelf && !objectiveCard.activeSelf && !objectiveText.gameObject.activeSelf;
             TickShift(ShiftDuration);
             bool once = save.coins == gold + paid;
             yield return new WaitForEndOfFrame();
@@ -216,7 +229,7 @@ namespace RepairTown
             canvas.worldCamera = gameCamera;
             canvas.planeDistance = 1f;
             Canvas.ForceUpdateCanvases();
-            CaptureFrame(System.IO.Path.Combine(folder, "v35-shift.png"));
+            CaptureFrame(System.IO.Path.Combine(folder, "v36-shift.png"));
             canvas.renderMode = UnityEngine.RenderMode.ScreenSpaceOverlay;
             buttons["shiftNext"].onClick.Invoke();
             bool next = ShiftRunning && save.shiftNumber == 2 && save.shiftRepairs == 0 && save.shiftReputation == 3;

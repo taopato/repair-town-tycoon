@@ -14,11 +14,13 @@ namespace RepairTown
         private readonly Vector3[] origins = new Vector3[PoolSize];
         private readonly float[] bornAt = new float[PoolSize];
         private int next;
+        private readonly System.Func<bool> isBlocked;
 
-        public RewardPopups(RectTransform canvasRoot, Camera camera, Font font)
+        public RewardPopups(RectTransform canvasRoot, Camera camera, Font font, System.Func<bool> isBlocked)
         {
             this.canvasRoot = canvasRoot;
             this.camera = camera;
+            this.isBlocked = isBlocked;
             for (int i = 0; i < PoolSize; i++)
             {
                 GameObject obj = new GameObject("Reward popup", typeof(RectTransform), typeof(Text), typeof(Outline));
@@ -42,6 +44,7 @@ namespace RepairTown
 
         public void Show(Vector3 worldPosition, string message)
         {
+            if (isBlocked()) return;
             int slot = next;
             next = (next + 1) % PoolSize;
             labels[slot].text = message;
@@ -50,6 +53,11 @@ namespace RepairTown
             labels[slot].gameObject.SetActive(true);
             labels[slot].transform.SetAsLastSibling();
             Place(slot, 0f);
+        }
+
+        public void Clear()
+        {
+            foreach (Text label in labels) label.gameObject.SetActive(false);
         }
 
         public void Tick()
