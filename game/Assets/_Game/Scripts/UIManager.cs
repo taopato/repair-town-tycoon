@@ -100,7 +100,7 @@ namespace RepairTown
             int openWorkshops = (save.appliances.unlocked ? 1 : 0) + (save.phones.unlocked ? 1 : 0) + (save.computers.unlocked ? 1 : 0) + (save.bicycles.unlocked ? 1 : 0);
             int openResaleStores = (save.city.electronics.unlocked ? 1 : 0) + (save.city.furnishings.unlocked ? 1 : 0);
             labels["cityRequirements"].text = T("cityWorkshopCount") + " " + openWorkshops + "/4  •  " + T("cityStoreCount") + " " + openResaleStores + "/2\n" +
-                T("cityMainGoals") + " " + Math.Min(save.mission, MissionRewards.Length) + "/7  •  " + T("cityDevelopment") + " " + CityCompletionService.DevelopmentLevel(save) + "/10\n" + T("cityUpgradeReminder");
+                T("cityMainGoals") + " " + Math.Min(save.mission, MissionRewards.Length) + "/7  •  " + T("cityDevelopment") + " " + CityCompletionService.DevelopmentLevel(save) + "/10\n" + game.ReputationCityText();
             labels["cityStoreOne"].text = T("electronicsStore") + "  +" + ResaleIncome(save.city.electronics, 8) + "/20s";
             labels["cityStoreTwo"].text = T("furnishingsStore") + "  +" + ResaleIncome(save.city.furnishings, 12) + "/20s";
             // The rows only take you to the store; upgrading happens on the store's own card.

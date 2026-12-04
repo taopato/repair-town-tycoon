@@ -185,10 +185,20 @@ namespace RepairTown.EditorTools
                 target = BuildTarget.Android,
                 options = development ? BuildOptions.Development : BuildOptions.None
             };
-            BuildReport report = BuildPipeline.BuildPlayer(options);
-            if (report.summary.result != BuildResult.Succeeded) throw new Exception("Android build failed: " + report.summary.result);
-            VerifyAndroidUnityLibrary(path, architecture);
-            Debug.Log("Android build ready: " + path);
+            bool framePacing = PlayerSettings.Android.optimizedFramePacing;
+            try
+            {
+                // The translated Android preview can abort inside Swappy during its first GLES frame.
+                PlayerSettings.Android.optimizedFramePacing = false;
+                BuildReport report = BuildPipeline.BuildPlayer(options);
+                if (report.summary.result != BuildResult.Succeeded) throw new Exception("Android build failed: " + report.summary.result);
+                VerifyAndroidUnityLibrary(path, architecture);
+                Debug.Log("Android build ready: " + path);
+            }
+            finally
+            {
+                PlayerSettings.Android.optimizedFramePacing = framePacing;
+            }
         }
 
         // Android Resolver can leave an ABI exclusion from the previous build target in the Gradle template.

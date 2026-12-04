@@ -4367,7 +4367,7 @@ namespace RepairTown
                 case "cityFinalHint": return tr ? "Final siparişi · toplam tamir" : "Final order · total repairs";
                 case "cityFinalClaim": return tr ? "Final sözleşmesini teslim et · +1200 altın +5 elmas" : "Complete final contract · +1200 coins +5 diamonds";
                 case "cityFinalDone": return tr ? "Final sözleşmesi tamamlandı" : "Final contract complete";
-                case "modernCenterLocked": return tr ? "Yeni şehir: 4 atölye + 2 ikinci el aç" : "New city: open 4 workshops + 2 stores";
+                case "modernCenterLocked": return tr ? "Dükkânları aç veya itibar kazan" : "Open businesses or earn reputation";
                 case "modernCenterSoon": return tr ? "Modern Merkez açıldı · yeni bölüm yakında" : "Modern Center unlocked · chapter coming soon";
                 case "cityCompleted": return tr ? "Eski Çarşı'nın Ustası! +2500 altın +20 elmas" : "Master of Old Quarter! +2500 coins +20 diamonds";
                 case "defaultPlayer": return tr ? "Tamirci" : "Repairer";
