@@ -68,6 +68,9 @@ namespace RepairTown
         public long lowGraphicsUntilUtcTicks;
         public bool hintManageShown;
         public bool guideDone;
+        public int tutorialStep;
+        public bool tutorialInitialized;
+        public bool tutorialRewardClaimed;
         public bool hapticsOff; // false = haptics on, also for saves written before this field
         public int dayCycleMode;
         // 0 not asked, 1 asked once (later), 2 rated, 3 never again.

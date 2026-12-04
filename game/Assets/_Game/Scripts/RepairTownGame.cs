@@ -216,6 +216,8 @@ namespace RepairTown
             renderCelebrationMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-celebration-test") >= 0;
             renderRenovationMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-test") >= 0;
             renderRenovationCompleteMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-complete-test") >= 0;
+            tutorialTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--tutorial-test") >= 0;
+            if (tutorialTestMode) renderPortraitMode = true;
             renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -382,6 +384,7 @@ namespace RepairTown
 
         private void Start()
         {
+            if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (renderMode)
             {
                 if ((renderPortraitMode || renderProfileMode || renderGoalsMode) && Screen.height <= Screen.width)
@@ -1224,7 +1227,7 @@ namespace RepairTown
 
         private void OnWorldTap(Vector2 screenPosition)
         {
-            if (photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
+            if (TutorialActive || photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
             if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
@@ -1296,7 +1299,7 @@ namespace RepairTown
         // A short optional action on the real bench; missed timing never penalises idle play.
         private bool TryTapActiveRepair(ShopRuntime shop, Vector3 point)
         {
-            if (!cameraController.ZoomedIn || !shop.state.unlocked) return false;
+            if ((!cameraController.ZoomedIn && !TutorialRepairReady) || !shop.state.unlocked) return false;
             for (int i = 0; i < shop.state.stations; i++)
             {
                 StationController station = shop.stations[i];
@@ -1304,7 +1307,7 @@ namespace RepairTown
                 Vector3 spot = station.position;
                 float dx = point.x - spot.x, dz = point.z - spot.z;
                 if (dx * dx + dz * dz > 1.5f * 1.5f) continue;
-                if (!station.activeBoosted && Time.time <= station.activePromptUntil)
+                if (!station.activeBoosted && (Time.time <= station.activePromptUntil || TutorialRepairReady))
                 {
                     station.activeBoosted = true;
                     station.activeTip = true;
@@ -2330,7 +2333,7 @@ namespace RepairTown
                 station.UpdateVisuals(dt, out bool repairing, out bool successVisible);
                 if (repairing) repairEffectFrames++;
                 else if (successVisible) successEffectFrames++;
-                if (repairing && ManagerHired(shop.index) && !station.activeBoosted)
+                if (repairing && ManagerHired(shop.index) && !station.activeBoosted && !(TutorialRepairReady && shop.index == 0))
                 {
                     station.activeBoosted = true;
                     station.activePromptShown = true;
@@ -2340,6 +2343,7 @@ namespace RepairTown
                     station.activePromptShown = true;
                     if (rewardPopups != null) rewardPopups.Show(station.position + new Vector3(0f, 2.0f, 0f), save.language == "tr" ? "DOKUN!" : "TAP!");
                 }
+                if (TutorialRepairReady && shop.index == 0 && repairing && !station.activeBoosted && station.remaining <= station.total * 0.5f) continue;
                 if (!station.AdvanceRepair(dt * BenchFactor(shop, i) * (station.activeBoosted ? 2f : 1f))) continue;
                 CustomerAgent customer = station.customer;
                 if (customer.TryMarkPaid())
@@ -3646,7 +3650,8 @@ namespace RepairTown
             StyleUpgradeRow("settingsPrivacy", 2, Navy);
             MakeButton("settingsHaptics", "", new Vector2(-147, -355), new Vector2(280, 66), ToggleHaptics, false, new Color(0.36f, 0.62f, 0.55f), false, card.transform);
             StyleUpgradeRow("settingsHaptics", 10, new Color(0.36f, 0.62f, 0.55f));
-            MakeButton("settingsClose", "", new Vector2(0, -428), new Vector2(580, 58), ToggleSettings, false, Coral, false, card.transform);
+            MakeButton("settingsTutorial", "", new Vector2(-147, -428), new Vector2(280, 58), ReplayTutorial, false, Teal, false, card.transform);
+            MakeButton("settingsClose", "", new Vector2(147, -428), new Vector2(280, 58), ToggleSettings, false, Coral, false, card.transform);
             settingsPanel.SetActive(false);
         }
 

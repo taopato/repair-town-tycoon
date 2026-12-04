@@ -787,8 +787,8 @@ namespace RepairTown
         {
             yield return new WaitForSecondsRealtime(2.5f);
             float waited = 0f;
-            while ((AnyPanelOpen() || ArcadePanelOpen()) && waited < 120f) { waited += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
-            if (LoginCalendar.TodayIndex(save, DateTime.UtcNow) >= 0 && !AnyPanelOpen()) OpenLoginCalendar();
+            while ((AnyPanelOpen() || ArcadePanelOpen() || TutorialActive) && waited < 120f) { waited += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
+            if (LoginCalendar.TodayIndex(save, DateTime.UtcNow) >= 0 && !AnyPanelOpen() && !TutorialActive) OpenLoginCalendar();
         }
 
         private void TickArcade(float dt)
