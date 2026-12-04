@@ -874,7 +874,11 @@ namespace RepairTown
                     if (save.contractTier % 5 == 0 && !smokeMode && !economyMode) { AddChest(BoxRules.Gold, 1, true); contractChest = true; }
                 }
             }
-            if (totalReward > 0) Notice(T("missionComplete") + " +" + totalReward + " " + T("coins") + (contractChest ? "  +  " + ChestName(BoxRules.Gold) + " " + CHT("added") : ""));
+            if (totalReward > 0)
+            {
+                Notice(T("missionComplete") + " +" + totalReward + " " + T("coins") + (contractChest ? "  +  " + ChestName(BoxRules.Gold) + " " + CHT("added") : ""));
+                if (!smokeMode && !renderMode) Celebrate();
+            }
             return totalReward;
         }
 
@@ -2434,7 +2438,7 @@ namespace RepairTown
             if (shop.futureStationMarkers != null) shop.futureStationMarkers[shop.state.stations - 2].SetActive(false);
             shop.stations[shop.state.stations - 1].workerBody.SetActive(shop.state.workers >= shop.state.stations);
             RefreshHelperWorkers(shop);
-            CheckMissions();
+            if (CheckMissions() == 0 && !smokeMode && !renderMode) Celebrate();
             Save(); RefreshAll();
         }
 
