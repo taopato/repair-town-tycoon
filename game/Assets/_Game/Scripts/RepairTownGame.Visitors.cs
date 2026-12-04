@@ -4,19 +4,23 @@ namespace RepairTown
 {
     // Special visitors. Every few minutes a black limousine stops in front of a street-side workshop and a VIP
     // with a gold crown steps out, goes to the front of the queue and pays three times the usual (sometimes a
-    // diamond too). A parcel van also calls at the delivery bay: the courier carries a box onto the pad and
-    // repairs run 20% faster for a minute.
+    // diamond too). The parcel van delivers an optional reward outside the first workshop.
     public sealed partial class RepairTownGame
     {
         private const float DeliveryBayX = -11.0f;
-        private static float partsBoostUntil;
+        private float repairTurboUntil;
+        private GameObject courierPackage, courierOpenPackage;
+        private Vector3 courierPackageScale;
+        private RectTransform courierPackageRing;
+        private float courierPackageReadyUntil, courierPackageOpenUntil;
+        private bool eventTestMode;
         private Vehicle limo;
         private Vehicle van;
         private ShopRuntime vipShop;
         private float nextVipAt;
         private float nextDeliveryAt;
 
-        private static float PartsBoostFactor() { return Time.time < partsBoostUntil ? 1.2f : 1f; }
+        private float RepairTurboFactor() { return Time.time < repairTurboUntil ? 1.2f : 1f; }
 
         private void BuildVisitors()
         {
@@ -34,7 +38,7 @@ namespace RepairTown
                 vehicles.Add(van);
             }
             nextVipAt = Time.time + Random.Range(90f, 150f);
-            nextDeliveryAt = Time.time + Random.Range(60f, 120f);
+            nextDeliveryAt = Time.time + Random.Range(180f, 240f);
         }
 
         // Waits out of sight, not part of the traffic, until it is called.
@@ -75,6 +79,7 @@ namespace RepairTown
 
         private void TickVisitors(float dt)
         {
+            TickCourierPackage();
             if (limo == null) return;
             if (Time.time >= nextVipAt && limo.parked)
             {
@@ -92,12 +97,12 @@ namespace RepairTown
                 }
                 else nextVipAt = Time.time + 10f; // A full queue should postpone, not consume, this visit.
             }
-            if (van != null && Time.time >= nextDeliveryAt && van.parked)
+            if (van != null && Time.time >= nextDeliveryAt && van.parked && !TutorialActive)
             {
                 Walker courier = ReserveOffstageWalker();
                 if (courier != null)
                 {
-                    nextDeliveryAt = Time.time + Random.Range(220f, 320f);
+                    nextDeliveryAt = Time.time + Random.Range(180f, 240f);
                     van.passenger = courier;
                     Dispatch(van, DeliveryBayX, VehicleJob.Delivery);
                     Debug.Log("[Ziyaretçi] Kargo yola çıktı");
@@ -176,7 +181,9 @@ namespace RepairTown
             courier.path.Clear();
             courier.step = 0;
             courier.path.Add(new Vector3(DeliveryBayX, 0.08f, NorthWalkZ));
-            courier.path.Add(new Vector3(DeliveryBayX, 0.08f, -4.0f));
+            Vector3 drop = CourierDropPoint(shops[0]);
+            courier.path.Add(new Vector3(drop.x, 0.08f, NorthWalkZ));
+            courier.path.Add(drop);
             courier.after = AfterPath.Deliver;
             courier.car = car;
         }
@@ -184,16 +191,134 @@ namespace RepairTown
         private void CourierDelivered(Walker courier)
         {
             if (courier.box != null) courier.box.SetActive(false);
-            partsBoostUntil = Mathf.Max(partsBoostUntil, Time.time + 60f); // never cut a longer chest boost
-            Debug.Log("[Ziyaretçi] Kargo teslim edildi; 60 saniye hız bonusu");
-            Notice(T("partsArrived"));
-            if (rewardPopups != null) rewardPopups.Show(courier.position + new Vector3(0f, 2f, 0f), "+20%");
+            ShowCourierPackage();
             Vehicle car = courier.car;
             courier.path.Clear();
             courier.step = 0;
+            courier.path.Add(new Vector3(CourierDropPoint(shops[0]).x, 0.08f, NorthWalkZ));
             courier.path.Add(new Vector3(DeliveryBayX, 0.08f, NorthWalkZ));
             courier.path.Add(car != null ? car.root.position + new Vector3(0f, 0.08f, 1.15f) : new Vector3(DeliveryBayX, 0.08f, -6.05f));
             courier.after = AfterPath.BackToVan;
+        }
+
+        private static Vector3 CourierDropPoint(ShopRuntime shop)
+        {
+            return shop.center + new Vector3(-1.6f, 0.08f, -4.1f);
+        }
+
+        private void ShowCourierPackage()
+        {
+            if (van == null) return;
+            if (courierPackage == null)
+            {
+                courierPackage = PlaceSizedModel("KenneyFurniture/cardboardBoxClosed", "Delivery to open",
+                    CourierDropPoint(shops[0]), new Vector3(0.85f, 0.65f, 0.7f), -12f, van.root.parent);
+                if (courierPackage == null) return;
+                courierPackageScale = courierPackage.transform.localScale;
+                courierOpenPackage = PlaceSizedModel("KenneyFurniture/cardboardBoxOpen", "Opened delivery",
+                    courierPackage.transform.position, new Vector3(0.9f, 0.65f, 0.75f), -12f, van.root.parent);
+                courierPackageRing = UiPart("Delivery tap ring", safeRoot, Vector2.zero, new Vector2(112f, 112f), RingSprite(), Gold);
+                courierPackageRing.GetComponent<UnityEngine.UI.Image>().raycastTarget = false;
+            }
+
+            courierPackageReadyUntil = Time.time + 32f;
+            courierPackage.SetActive(true);
+            if (courierOpenPackage != null) courierOpenPackage.SetActive(false);
+            PlaySound(arrivalSound);
+            Notice(save.language == "tr" ? "Teslimat geldi. Pakete dokun!" : "Delivery arrived. Tap the parcel!");
+            TickCourierPackage();
+        }
+
+        private Vector3 CourierPackageScreenPoint()
+        {
+            return gameCamera.WorldToScreenPoint(courierPackage.transform.position + Vector3.up * 0.3f);
+        }
+
+        private void TickCourierPackage()
+        {
+            if (courierPackage == null) return;
+            bool ready = Time.time < courierPackageReadyUntil;
+            courierPackage.SetActive(ready);
+            if (courierOpenPackage != null) courierOpenPackage.SetActive(Time.time < courierPackageOpenUntil);
+            Vector3 screen = CourierPackageScreenPoint();
+            bool showRing = ready && screen.z > 0f && !TutorialActive && !ShiftReportOpen && !photoMode && !AnyPanelOpen()
+                && RectTransformUtility.RectangleContainsScreenPoint(safeRoot, screen);
+            courierPackageRing.gameObject.SetActive(showRing);
+            if (!showRing) return;
+            float pulse = 1f + Mathf.Sin(Time.time * 5f) * 0.12f;
+            courierPackage.transform.localScale = courierPackageScale * pulse;
+            if (RectTransformUtility.ScreenPointToLocalPointInRectangle(safeRoot, screen, null, out Vector2 local))
+                courierPackageRing.anchoredPosition = local;
+            courierPackageRing.localScale = Vector3.one * pulse;
+        }
+
+        private bool TryOpenCourierPackage(Vector2 point)
+        {
+            if (courierPackage == null || Time.time >= courierPackageReadyUntil) return false;
+            Vector3 screen = CourierPackageScreenPoint();
+            if (screen.z <= 0f || ((Vector2)screen - point).sqrMagnitude > 52f * 52f) return false;
+            courierPackageReadyUntil = 0f;
+            courierPackageOpenUntil = Time.time + 1.4f;
+            TickCourierPackage();
+
+            float roll = Random.value;
+            string result;
+            if (roll < 0.55f)
+            {
+                long coins = System.Math.Max(45L, TimeSkipCoins(120d));
+                PlayerProfileStats.CreditCoins(save, coins);
+                FlyCoins(courierPackage.transform.position);
+                result = "+" + coins.ToString("N0") + " " + T("coins");
+            }
+            else if (roll < 0.75f)
+            {
+                save.diamonds += 2;
+                result = "+2 " + T("diamonds");
+            }
+            else if (roll < 0.90f)
+            {
+                AddChest(BoxRules.Iron, 1, false);
+                result = ChestName(BoxRules.Iron);
+            }
+            else
+            {
+                repairTurboUntil = Mathf.Max(repairTurboUntil, Time.time + 60f);
+                result = save.language == "tr" ? "60 sn tamir turbosu" : "60 s repair turbo";
+            }
+            rewardPopups?.Show(courierPackage.transform.position + Vector3.up * 1.2f, result);
+            PlaySound(rewardSound);
+            Haptics.Success();
+            Save();
+            RefreshAll();
+            return true;
+        }
+
+        private System.Collections.IEnumerator RunCourierTest()
+        {
+            cameraController.ZoomToShop(shops[0].center);
+            cameraController.Snap();
+            ShowCourierPackage();
+            yield return null;
+            if (van == null || courierPackage == null)
+            {
+                Debug.LogError("FAIL Unity courier test: missing delivery asset");
+                Application.Quit(1);
+                yield break;
+            }
+            Vector3 screen = CourierPackageScreenPoint();
+            bool ready = courierPackage.activeSelf && courierPackageRing.gameObject.activeSelf;
+            bool missed = !TryOpenCourierPackage(new Vector2(-500f, -500f)) && courierPackage.activeSelf;
+            OnWorldTap(screen);
+            bool collected = !courierPackage.activeSelf && courierOpenPackage != null && courierOpenPackage.activeSelf;
+            bool onlyOnce = !TryOpenCourierPackage(screen);
+            ShowCourierPackage();
+            courierPackageReadyUntil = Time.time;
+            TickCourierPackage();
+            bool expired = !courierPackage.activeSelf && !TryOpenCourierPackage(screen) && !AnyPanelOpen();
+            bool pass = ready && missed && collected && onlyOnce && expired;
+            Debug.Log((pass ? "PASS" : "FAIL") + " Unity courier test: ready=" + ready + " missed=" + missed
+                + " collected=" + collected + " onlyOnce=" + onlyOnce + " expired=" + expired);
+            Application.Quit(pass ? 0 : 1);
         }
 
         private void CourierBack(Walker courier)

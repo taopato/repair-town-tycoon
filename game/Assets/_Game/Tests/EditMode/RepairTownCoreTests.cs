@@ -143,21 +143,6 @@ namespace RepairTown.Tests
             Assert.That(BuildRules.SkipDiamonds(61), Is.EqualTo(2));
         }
 
-        [Test]
-        public void SideGames_RewardOddsAndPairsMatchTheDisplayedRules()
-        {
-            Assert.That(LuckyChestRules.Prize(0.59), Is.EqualTo(LuckyChestRules.SmallGold));
-            Assert.That(LuckyChestRules.Prize(0.60), Is.EqualTo(LuckyChestRules.BigGold));
-            Assert.That(LuckyChestRules.Prize(0.90), Is.EqualTo(LuckyChestRules.DiamondPrize));
-            int[] deck = PartsMatchRules.Deal(1234, 8);
-            Assert.That(deck.Length, Is.EqualTo(12));
-            Assert.That(new System.Collections.Generic.HashSet<int>(deck).Count, Is.EqualTo(6));
-            foreach (int emblem in new System.Collections.Generic.HashSet<int>(deck))
-                Assert.That(System.Array.FindAll(deck, value => value == emblem).Length, Is.EqualTo(2));
-            Assert.That(PartsMatchRules.RewardDiamonds(6), Is.EqualTo(1));
-            Assert.That(PartsMatchRules.RewardDiamonds(5), Is.EqualTo(0));
-        }
-
         private static ShopTuning Tuning(string key, float averageItemBonus)
         {
             ShopDefinition definition = UnityEngine.Resources.Load<ShopDefinition>("ShopDefinitions/" + key);

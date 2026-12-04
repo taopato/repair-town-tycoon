@@ -40,7 +40,7 @@ namespace RepairTown
                        Visible(cityPanel) || Visible(investmentPanel) || Visible(storePanel) ||
                        Visible(offlinePanel) || Visible(companyPanel) || Visible(miniGamePanel) ||
                        Visible(campaignPanel) || Visible(moveCityPanel) || Visible(cityCelebrationPanel) ||
-                       Visible(ratePanel) || Visible(shopPanel) || Visible(chestPanel) || Visible(friendsPanel) || SideGamePanelOpen() || ArcadePanelOpen();
+                       Visible(ratePanel) || Visible(shopPanel) || Visible(chestPanel) || Visible(friendsPanel) || ArcadePanelOpen();
             }
         }
 

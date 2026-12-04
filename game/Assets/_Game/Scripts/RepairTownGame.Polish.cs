@@ -112,7 +112,7 @@ namespace RepairTown
             Pulse(manage, !blocked && affordable);
             buttons.TryGetValue("mobileRewards", out Button rewards);
             Pulse(rewards, !blocked && !rewardsPanel.activeSelf && MiniGameRules.FreePlaysLeft(save, DateTime.UtcNow) > 0);
-            if (affordable && !blocked && !save.hintManageShown)
+            if (!TutorialActive && affordable && !blocked && !save.hintManageShown)
             {
                 save.hintManageShown = true;
                 Notice(T("hintManage"));

@@ -1,88 +1,37 @@
 using System;
 using System.Collections;
 using UnityEngine;
-using UnityEngine.Events;
 using UnityEngine.UI;
 
 namespace RepairTown
 {
-    // v21 arcade: a games hall (six cards), Quick Fix as a dial with a "perfect" zone and stars, two new games
-    // (Screw Rush, Wire Connect), the 7-day login calendar and a gamepad button on the town screen.
+    // Workshop Corner timing dial and the seven-day login calendar.
     public sealed partial class RepairTownGame
     {
-        private GameObject arcadePanel, screwPanel, wirePanel, loginPanel;
+        private GameObject loginPanel;
         private static readonly System.Globalization.CultureInfo TrCulture = new System.Globalization.CultureInfo("tr-TR");
-        private int arcadeFreeShown;
-        private Button arcadeHud;
-        private Text arcadeBadgeText;
-        private GameObject arcadeBadge;
-        private static Sprite gaugeSprite, screwSprite, plugSprite, cardsSprite, calendarSprite, gamepadSprite, ratingStarSprite, checkSprite;
-        private static readonly Color[] WireColors = { new Color(0.93f, 0.33f, 0.30f), new Color(0.98f, 0.78f, 0.20f), new Color(0.30f, 0.75f, 0.40f), new Color(0.30f, 0.55f, 0.95f) };
+        private Button workshopCornerHud;
+        private static Sprite gamepadSprite, ratingStarSprite, checkSprite;
 
         private string AT(string key)
         {
             bool tr = save.language == "tr";
             switch (key)
             {
-                case "hall": return tr ? "OYUN SALONU" : "GAME HALL";
-                case "hallHint": return tr ? "Her gün ücretsiz oyna, altın ve elmas kazan" : "Play free every day, win gold and diamonds";
-                case "quick": return tr ? "Hızlı Tamir" : "Quick Fix";
-                case "quickSub": return tr ? "İbreyi yeşilde durdur" : "Stop the needle on green";
-                case "screw": return tr ? "Vida Avı" : "Screw Rush";
-                case "screwSub": return tr ? "Çıkan vidaları sök" : "Pull the screws that pop up";
-                case "wire": return tr ? "Kablo Bağla" : "Wire Connect";
-                case "wireSub": return tr ? "Renkleri eşleştir" : "Match the colours";
-                case "lucky": return tr ? "Şanslı Sandıklar" : "Lucky Chests";
-                case "luckySub": return tr ? "Doğru sandığı seç" : "Pick the right chest";
-                case "match": return tr ? "Parça Eşle" : "Parts Match";
-                case "matchSub": return tr ? "Eşleri bul" : "Find the pairs";
                 case "login": return tr ? "Günlük Ödül" : "Daily Reward";
-                case "loginSub": return tr ? "7. gün elmas sandık" : "Diamond chest on day 7";
-                case "free": return tr ? "Ücretsiz" : "Free";
-                case "ad": return tr ? "Reklamla" : "With an ad";
-                case "tomorrow": return tr ? "Yarın" : "Tomorrow";
-                case "ready": return tr ? "Hazır!" : "Ready!";
                 case "taken": return tr ? "Alındı" : "Taken";
                 case "perfect": return tr ? "MÜKEMMEL!" : "PERFECT!";
                 case "good": return tr ? "GÜZEL!" : "NICE!";
                 case "miss": return tr ? "KAÇTI" : "MISSED";
-                case "screwHint": return tr ? "Çıkan vidalara dokun! Altın vida 3 puan." : "Tap the screws that pop up! Gold screws are worth 3.";
-                case "wireHint": return tr ? "Önce soldaki fişe, sonra aynı renk prize dokun." : "Tap a plug on the left, then the socket of the same colour.";
-                case "time": return tr ? "Süre" : "Time";
-                case "score": return tr ? "Puan" : "Score";
-                case "best": return tr ? "En iyi" : "Best";
-                case "board": return tr ? "Pano" : "Board";
-                case "start": return tr ? "Başla" : "Start";
-                case "noPlays": return tr ? "Bugünlük haklar bitti, yarın yine gel" : "No plays left today, come back tomorrow";
                 case "day": return tr ? ". Gün" : "Day ";
                 case "today": return tr ? "BUGÜN" : "TODAY";
                 case "collect": return tr ? "Topla" : "Collect";
                 case "loginHint": return tr ? "Her gün gel; bir gün kaçarsa takvim baştan başlar." : "Come every day; miss a day and the week starts again.";
-                case "iron": return tr ? "Metal sandık" : "Iron chest";
-                case "silver": return tr ? "Gümüş sandık" : "Silver chest";
-                case "gold": return tr ? "Altın sandık" : "Gold chest";
                 default: return key;
             }
         }
 
         // ---------- building blocks ----------
-
-        private Button SpriteButton(Transform parent, string name, Vector2 position, Vector2 size, Sprite sprite, Color color, UnityAction action)
-        {
-            GameObject obj = new GameObject(name, typeof(RectTransform), typeof(Image), typeof(Button));
-            obj.transform.SetParent(parent, false);
-            RectTransform rect = obj.GetComponent<RectTransform>();
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.anchoredPosition = position;
-            rect.sizeDelta = size;
-            Image image = obj.GetComponent<Image>();
-            image.sprite = sprite;
-            image.color = color;
-            Button button = obj.GetComponent<Button>();
-            button.onClick.AddListener(action);
-            obj.AddComponent<ButtonPressFeedback>();
-            return button;
-        }
 
         private Text CardText(Transform parent, string key, Vector2 position, Vector2 size, int fontSize, Color color, bool bold)
         {
@@ -104,149 +53,33 @@ namespace RepairTown
             ModalLabel(key, new Vector2(-20f, y), new Vector2(560f, 62f), 38, Color.white, card);
         }
 
-        // ---------- games hall ----------
-
         private void BuildArcade()
         {
-            arcadePanel = ModalCard("Game hall", new Vector2(840f, 660f), out Transform card);
-            PanelHeader(card, "hallTitle", 265f, new Color(0.45f, 0.32f, 0.70f));
-            MakeButton("hallX", "×", new Vector2(355f, 265f), new Vector2(66f, 58f), () => arcadePanel.SetActive(false), false, Coral, false, card);
-            ModalLabel("hallHint", new Vector2(0f, 190f), new Vector2(760f, 44f), 24, Road, card);
-            // Keep the two most distinct skill games. Old saves retain their unused game statistics.
-            string[] keys = { "hallQuick", "hallWire" };
-            Color[] tops = { new Color(0.93f, 0.44f, 0.33f), new Color(0.30f, 0.55f, 0.95f) };
-            Sprite[] icons = { GaugeSprite(), PlugSprite() };
-            UnityAction[] actions =
-            {
-                () => { arcadePanel.SetActive(false); OpenMiniGame(); },
-                () => { arcadePanel.SetActive(false); OpenWireConnect(); },
-            };
-            for (int i = 0; i < keys.Length; i++)
-            {
-                Vector2 at = new Vector2(i == 0 ? -200f : 200f, -55f);
-                Button cardButton = SpriteButton(card, keys[i], at, new Vector2(380f, 310f), RoundedUiSprite(), new Color(1f, 0.995f, 0.975f), actions[i]);
-                cardButton.GetComponent<Image>().type = Image.Type.Sliced;
-                Shadow shadow = cardButton.gameObject.AddComponent<Shadow>();
-                shadow.effectColor = new Color(0.05f, 0.10f, 0.15f, 0.22f);
-                shadow.effectDistance = new Vector2(0f, -5f);
-                buttons[keys[i]] = cardButton;
-                RectTransform band = UiPart("Card top", cardButton.transform, new Vector2(0f, 62f), new Vector2(356f, 166f), RoundedUiSprite(), tops[i]);
-                band.GetComponent<Image>().type = Image.Type.Sliced;
-                UiPart("Card icon", band, Vector2.zero, new Vector2(120f, 120f), icons[i], Color.white);
-                CardText(cardButton.transform, keys[i] + "Title", new Vector2(0f, -54f), new Vector2(350f, 40f), 30, Navy, true);
-                CardText(cardButton.transform, keys[i] + "Sub", new Vector2(0f, -88f), new Vector2(350f, 30f), 21, Road, false);
-                RectTransform chip = UiPart("Plays chip", cardButton.transform, new Vector2(0f, -126f), new Vector2(240f, 40f), CandyButtonSprite(), Teal);
-                chip.GetComponent<Image>().type = Image.Type.Sliced;
-                CardText(chip, keys[i] + "Plays", Vector2.zero, new Vector2(230f, 36f), 22, Color.white, true);
-            }
-            MakeButton("hallClose", "", new Vector2(0f, -265f), new Vector2(560f, 76f), () => arcadePanel.SetActive(false), false, Coral, false, card);
-            arcadePanel.SetActive(false);
-            if (buttons.ContainsKey("miniGameLink"))
-            {
-                buttons["miniGameLink"].onClick.RemoveAllListeners();
-                buttons["miniGameLink"].onClick.AddListener(OpenArcade);
-            }
-
-            // Gamepad button on the town screen, opposite the hourglass, with a badge for free plays.
-            arcadeHud = MakeButton("arcadeHud", "", Vector2.zero, new Vector2(96f, 96f), OpenArcade, false, new Color(0.93f, 0.44f, 0.33f));
-            RectTransform hud = arcadeHud.GetComponent<RectTransform>();
-            hud.anchorMin = hud.anchorMax = new Vector2(0f, 0f);
+            workshopCornerHud = MakeButton("arcadeHud", "", Vector2.zero, new Vector2(96f, 96f), OpenMiniGame, false, Teal);
+            RectTransform hud = workshopCornerHud.GetComponent<RectTransform>();
+            hud.anchorMin = hud.anchorMax = Vector2.zero;
             hud.pivot = new Vector2(0.5f, 0.5f);
-            hud.anchoredPosition = new Vector2(14f + 48f, bottomCardTop + 176f + 48f);
-            Image face = arcadeHud.GetComponent<Image>();
+            hud.anchoredPosition = new Vector2(62f, bottomCardTop + 224f);
+            Image face = workshopCornerHud.GetComponent<Image>();
             face.sprite = DiscSprite();
             face.type = Image.Type.Simple;
-            UiPart("Gamepad rim", arcadeHud.transform, Vector2.zero, new Vector2(96f, 96f), RingSprite(), new Color(1f, 1f, 1f, 0.85f));
-            UiPart("Gamepad", arcadeHud.transform, Vector2.zero, new Vector2(62f, 62f), GamepadSprite(), Color.white);
-            labels["arcadeHud"].text = "";
-            RectTransform badge = UiPart("Plays badge", arcadeHud.transform, new Vector2(34f, 34f), new Vector2(38f, 38f), DiscSprite(), new Color(0.86f, 0.18f, 0.22f));
-            arcadeBadge = badge.gameObject;
-            arcadeBadgeText = UiText("Plays badge count", badge, Vector2.zero, new Vector2(36f, 34f), 22, Color.white);
-            arcadeBadgeText.font = buttonFont;
-        }
-
-        private void OpenArcade()
-        {
-            if (rewardsPanel != null) rewardsPanel.SetActive(false);
-            arcadePanel.SetActive(true);
-            arcadePanel.transform.SetAsLastSibling();
-            RefreshArcade();
+            UiPart("Workshop Corner rim", hud, Vector2.zero, hud.sizeDelta, RingSprite(), new Color(1f, 1f, 1f, 0.85f));
+            UiPart("Gamepad", hud, Vector2.zero, new Vector2(62f, 62f), GamepadSprite(), Color.white);
         }
 
         private bool ArcadePanelOpen()
         {
-            return (arcadePanel != null && arcadePanel.activeSelf) || (screwPanel != null && screwPanel.activeSelf)
-                || (wirePanel != null && wirePanel.activeSelf) || (loginPanel != null && loginPanel.activeSelf);
+            return (miniGamePanel != null && miniGamePanel.activeSelf) || (loginPanel != null && loginPanel.activeSelf);
         }
 
-        private int FreePlaysEverywhere()
+        private void TickWorkshopCornerHud()
         {
-            DateTime now = DateTime.UtcNow;
-            return MiniGameRules.FreePlaysLeft(save, now) + ArcadeRules.FreeLeft(save, ArcadeRules.Wire, now);
-        }
-
-        private string PlaysText(int free, int ads)
-        {
-            return free > 0 ? AT("free") + " " + free : ads > 0 ? AT("ad") : AT("tomorrow");
-        }
-
-        private void RefreshArcade()
-        {
-            if (arcadePanel == null) return;
-            DateTime now = DateTime.UtcNow;
-            labels["hallTitle"].text = AT("hall");
-            labels["hallHint"].text = AT("hallHint");
-            labels["hallClose"].text = T("continue");
-            SetHallCard("hallQuick", AT("quick"), AT("quickSub"), PlaysText(MiniGameRules.FreePlaysLeft(save, now), MiniGameRules.AdPlaysLeft(save, now)));
-            SetHallCard("hallWire", AT("wire"), AT("wireSub"), PlaysText(ArcadeRules.FreeLeft(save, ArcadeRules.Wire, now), ArcadeRules.AdLeft(save, ArcadeRules.Wire, now)));
-        }
-
-        private void SetHallCard(string key, string title, string sub, string plays)
-        {
-            labels[key + "Title"].text = title;
-            labels[key + "Sub"].text = sub;
-            labels[key + "Plays"].text = plays;
-            bool open = plays != AT("tomorrow");
-            labels[key + "Plays"].transform.parent.GetComponent<Image>().color = open ? (plays == AT("ad") ? Gold : Teal) : new Color(0.62f, 0.66f, 0.68f);
-        }
-
-        private void TickArcadeHud()
-        {
-            if (arcadeHud == null) return;
-            bool hide = AnyPanelOpen() || ArcadePanelOpen();
-            if (arcadeHud.gameObject.activeSelf == hide) arcadeHud.gameObject.SetActive(!hide);
-            if (hide) return;
-            // A small wobble while free plays wait.
-            arcadeHud.transform.localRotation = Quaternion.Euler(0f, 0f, arcadeFreeShown > 0 ? Mathf.Sin(Time.unscaledTime * 3f) * 6f : 0f);
-            if (Time.frameCount % 30 != 0) return;
-            int free = FreePlaysEverywhere();
-            arcadeFreeShown = free;
-            if (arcadeBadge.activeSelf != free > 0) arcadeBadge.SetActive(free > 0);
-            arcadeBadgeText.text = free > 9 ? "9+" : free.ToString();
-        }
-
-        private void StartArcadeGame(int game, Action begin)
-        {
-            DateTime now = DateTime.UtcNow;
-            if (ArcadeRules.UsePlay(save, game, now, false)) { MarkSaveDirty(); begin(); return; }
-            if (ArcadeRules.AdLeft(save, game, now) <= 0 || !AdService.RewardedReady) { Notice(AT("noPlays")); return; }
-            AdService.ShowRewarded(ok =>
-            {
-                if (!ok) { Notice(T("adNoReward")); return; }
-                if (ArcadeRules.UsePlay(save, game, DateTime.UtcNow, true)) { MarkSaveDirty(); begin(); }
-            });
-        }
-
-        private void PayArcade(double seconds, int diamonds, out string line)
-        {
-            long coins = Math.Max(25, TimeSkipCoins(seconds));
-            PlayerProfileStats.CreditCoins(save, coins);
-            save.diamonds += diamonds;
-            PlaySound(purchaseSound);
-            Celebrate();
-            line = "+" + coins.ToString("N0") + " " + T("coins") + (diamonds > 0 ? "  +" + diamonds + " " + T("diamonds") : "");
-            Save();
-            RefreshAll();
+            if (workshopCornerHud == null) return;
+            bool visible = !TutorialActive && !AnyPanelOpen();
+            if (workshopCornerHud.gameObject.activeSelf != visible) workshopCornerHud.gameObject.SetActive(visible);
+            if (!visible) return;
+            bool ready = MiniGameRules.FreePlaysLeft(save, DateTime.UtcNow) > 0;
+            workshopCornerHud.image.color = ready ? Color.Lerp(Teal, Gold, 0.2f + 0.15f * Mathf.Sin(Time.unscaledTime * 3f)) : Teal;
         }
 
         // ---------- Quick Fix as a dial ----------
@@ -367,315 +200,6 @@ namespace RepairTown
             else if (hit) Haptics.Tap();
         }
 
-        // ---------- Screw Rush ----------
-
-        private const int Holes = 9;
-        private readonly Button[] screws = new Button[Holes];
-        private readonly float[] screwUntil = new float[Holes];
-        private readonly float[] screwBorn = new float[Holes];
-        private readonly bool[] screwGold = new bool[Holes];
-        private bool screwRunning;
-        private float screwElapsed, nextScrewSpawn;
-        private int screwScore;
-        private string screwResult = "";
-        private Text screwPop;
-        private float screwPopAt = -10f;
-
-        private void BuildScrewRush()
-        {
-            screwPanel = ModalCard("Screw rush", new Vector2(800f, 1160f), out Transform card);
-            PanelHeader(card, "screwTitle", 520f, new Color(0.40f, 0.46f, 0.55f));
-            ModalLabel("screwHint", new Vector2(0f, 440f), new Vector2(720f, 50f), 24, Road, card);
-            ModalLabel("screwStatus", new Vector2(0f, 384f), new Vector2(720f, 46f), 28, Navy, card);
-            RectTransform plate = UiPart("Screw plate", card, new Vector2(0f, 60f), new Vector2(630f, 620f), RoundedUiSprite(), new Color(0.66f, 0.70f, 0.74f));
-            plate.GetComponent<Image>().type = Image.Type.Sliced;
-            RectTransform inner = UiPart("Screw plate inner", plate, Vector2.zero, new Vector2(590f, 580f), RoundedUiSprite(), new Color(0.74f, 0.78f, 0.82f));
-            inner.GetComponent<Image>().type = Image.Type.Sliced;
-            for (int i = 0; i < Holes; i++)
-            {
-                int hole = i;
-                Vector2 at = new Vector2(-190f + (i % 3) * 190f, 190f - (i / 3) * 190f);
-                UiPart("Screw hole", plate, at, new Vector2(118f, 118f), DiscSprite(), new Color(0.26f, 0.30f, 0.34f));
-                UiPart("Screw hole shine", plate, at + new Vector2(0f, -6f), new Vector2(104f, 104f), RingSprite(), new Color(1f, 1f, 1f, 0.18f));
-                screws[i] = SpriteButton(plate, "Screw", at, new Vector2(112f, 112f), ScrewSprite(), new Color(0.88f, 0.90f, 0.93f), () => TapScrew(hole));
-                UiPart("Screw shine", screws[i].transform, new Vector2(-14f, 16f), new Vector2(40f, 22f), DiscSprite(), new Color(1f, 1f, 1f, 0.45f));
-                screws[i].gameObject.SetActive(false);
-            }
-            screwPop = UiText("Screw pop", plate, Vector2.zero, new Vector2(160f, 60f), 40, new Color(1f, 0.82f, 0.25f));
-            screwPop.text = "";
-            ModalLabel("screwResult", new Vector2(0f, -300f), new Vector2(720f, 60f), 27, Navy, card);
-            MakeButton("screwPlay", "", new Vector2(0f, -385f), new Vector2(580f, 80f), () => StartArcadeGame(ArcadeRules.Screw, BeginScrewRun), false, Teal, false, card);
-            MakeButton("screwClose", "", new Vector2(0f, -480f), new Vector2(580f, 70f), () => { screwRunning = false; screwPanel.SetActive(false); RefreshAll(); }, false, Coral, false, card);
-            screwPanel.SetActive(false);
-        }
-
-        private void OpenScrewRush()
-        {
-            screwRunning = false;
-            screwResult = "";
-            foreach (Button s in screws) s.gameObject.SetActive(false);
-            screwPanel.SetActive(true);
-            screwPanel.transform.SetAsLastSibling();
-            RefreshScrewRush();
-        }
-
-        private void BeginScrewRun()
-        {
-            screwRunning = true;
-            screwElapsed = 0f;
-            screwScore = 0;
-            nextScrewSpawn = 0.4f;
-            screwResult = "";
-            foreach (Button s in screws) s.gameObject.SetActive(false);
-            RefreshScrewRush();
-        }
-
-        private void TapScrew(int hole)
-        {
-            if (!screwRunning || !screws[hole].gameObject.activeSelf) return;
-            int points = screwGold[hole] ? ArcadeRules.GoldScrewPoints : 1;
-            screwScore += points;
-            screws[hole].gameObject.SetActive(false);
-            screwPop.text = "+" + points;
-            screwPop.rectTransform.anchoredPosition = screws[hole].GetComponent<RectTransform>().anchoredPosition + new Vector2(0f, 60f);
-            screwPopAt = Time.unscaledTime;
-            PlaySound(rewardSound);
-            Haptics.Tap();
-        }
-
-        private void TickScrewRush(float dt)
-        {
-            if (screwPanel == null || !screwPanel.activeSelf) return;
-            float popAge = Time.unscaledTime - screwPopAt;
-            screwPop.color = new Color(1f, 0.82f, 0.25f, Mathf.Clamp01(1f - popAge * 1.6f));
-            screwPop.rectTransform.anchoredPosition += new Vector2(0f, dt * 60f);
-            if (!screwRunning) return;
-            screwElapsed += dt;
-            float now = Time.unscaledTime;
-            for (int i = 0; i < Holes; i++)
-            {
-                if (!screws[i].gameObject.activeSelf) continue;
-                if (now >= screwUntil[i]) { screws[i].gameObject.SetActive(false); continue; }
-                float age = now - screwBorn[i];
-                float k = Mathf.Clamp01(age / 0.12f);
-                screws[i].transform.localScale = Vector3.one * Mathf.Lerp(0.3f, 1f, k);
-                screws[i].transform.localRotation = Quaternion.Euler(0f, 0f, (1f - k) * 120f);
-            }
-            if (screwElapsed >= nextScrewSpawn)
-            {
-                nextScrewSpawn = screwElapsed + ArcadeRules.ScrewSpawnSeconds(screwElapsed);
-                int start = UnityEngine.Random.Range(0, Holes);
-                for (int step = 0; step < Holes; step++)
-                {
-                    int i = (start + step) % Holes;
-                    if (screws[i].gameObject.activeSelf) continue;
-                    screwGold[i] = UnityEngine.Random.value < ArcadeRules.GoldScrewChance;
-                    screws[i].GetComponent<Image>().color = screwGold[i] ? new Color(1f, 0.80f, 0.25f) : new Color(0.88f, 0.90f, 0.93f);
-                    screwBorn[i] = now;
-                    screwUntil[i] = now + ArcadeRules.ScrewUpSeconds(screwElapsed);
-                    screws[i].gameObject.SetActive(true);
-                    break;
-                }
-            }
-            if (screwElapsed >= ArcadeRules.ScrewSeconds) FinishScrewRun();
-            else if (Time.frameCount % 6 == 0) RefreshScrewRush();
-        }
-
-        private void FinishScrewRun()
-        {
-            screwRunning = false;
-            foreach (Button s in screws) s.gameObject.SetActive(false);
-            save.bestScrew = Math.Max(save.bestScrew, screwScore);
-            PayArcade(ArcadeRules.ScrewRewardSeconds(screwScore), ArcadeRules.ScrewRewardDiamonds(screwScore), out string line);
-            screwResult = AT("score") + " " + screwScore + "  •  " + line;
-            Debug.Log("[Oyun salonu] Vida Avı: " + screwScore);
-            RefreshScrewRush();
-        }
-
-        private void RefreshScrewRush()
-        {
-            if (screwPanel == null || !screwPanel.activeSelf) return;
-            DateTime now = DateTime.UtcNow;
-            labels["screwTitle"].text = AT("screw").ToUpper(save.language == "tr" ? TrCulture : System.Globalization.CultureInfo.InvariantCulture);
-            labels["screwHint"].text = AT("screwHint");
-            float left = Mathf.Max(0f, ArcadeRules.ScrewSeconds - screwElapsed);
-            labels["screwStatus"].text = AT("time") + " " + Mathf.CeilToInt(screwRunning ? left : ArcadeRules.ScrewSeconds) + "  •  " + AT("score") + " " + screwScore + "  •  " + AT("best") + " " + save.bestScrew;
-            labels["screwResult"].text = screwResult;
-            int free = ArcadeRules.FreeLeft(save, ArcadeRules.Screw, now), ads = ArcadeRules.AdLeft(save, ArcadeRules.Screw, now);
-            labels["screwPlay"].text = AT("start") + "  (" + PlaysText(free, ads) + ")";
-            buttons["screwPlay"].interactable = !screwRunning && (free > 0 || (ads > 0 && AdService.RewardedReady));
-            labels["screwClose"].text = T("continue");
-        }
-
-        // ---------- Wire Connect ----------
-
-        private readonly Button[] plugs = new Button[ArcadeRules.WireColors];
-        private readonly Button[] sockets = new Button[ArcadeRules.WireColors];
-        private readonly Image[] wireLines = new Image[ArcadeRules.WireColors];
-        private readonly bool[] plugDone = new bool[ArcadeRules.WireColors];
-        private readonly bool[] socketDone = new bool[ArcadeRules.WireColors];
-        private int[] socketColors = { 0, 1, 2, 3 };
-        private int selectedPlug = -1, wireBoards, wireLinked;
-        private bool wireRunning;
-        private float wireElapsed, wireFlashAt = -10f, wireNextBoardAt = -1f;
-        private int wireFlashSocket = -1;
-        private string wireResult = "";
-        private readonly System.Random wireRandom = new System.Random();
-        private const float PlugX = 230f;
-
-        private float WireY(int row) { return 225f - row * 150f; }
-
-        private void BuildWireConnect()
-        {
-            wirePanel = ModalCard("Wire connect", new Vector2(800f, 1160f), out Transform card);
-            PanelHeader(card, "wireTitle", 520f, new Color(0.25f, 0.45f, 0.80f));
-            ModalLabel("wireHint", new Vector2(0f, 440f), new Vector2(720f, 50f), 24, Road, card);
-            ModalLabel("wireStatus", new Vector2(0f, 384f), new Vector2(720f, 46f), 28, Navy, card);
-            RectTransform board = UiPart("Wire board", card, new Vector2(0f, 40f), new Vector2(660f, 640f), RoundedUiSprite(), new Color(0.16f, 0.22f, 0.30f));
-            board.GetComponent<Image>().type = Image.Type.Sliced;
-            for (int i = 0; i < wireLines.Length; i++)
-            {
-                RectTransform line = UiPart("Wire", board, Vector2.zero, new Vector2(10f, 18f), RoundedUiSprite(), Color.white);
-                line.GetComponent<Image>().type = Image.Type.Sliced;
-                wireLines[i] = line.GetComponent<Image>();
-                RectTransform head = UiPart("Wire head", line, Vector2.zero, new Vector2(34f, 30f), RoundedUiSprite(), new Color(0.12f, 0.14f, 0.18f));
-                head.anchorMin = head.anchorMax = new Vector2(1f, 0.5f);
-                head.GetComponent<Image>().type = Image.Type.Sliced;
-                line.gameObject.SetActive(false);
-            }
-            for (int i = 0; i < ArcadeRules.WireColors; i++)
-            {
-                int row = i;
-                plugs[i] = SpriteButton(board, "Plug", new Vector2(-PlugX, WireY(i)), new Vector2(116f, 116f), DiscSprite(), WireColors[i], () => TapPlug(row));
-                UiPart("Plug icon", plugs[i].transform, Vector2.zero, new Vector2(70f, 70f), PlugSprite(), Color.white);
-                sockets[i] = SpriteButton(board, "Socket", new Vector2(PlugX, WireY(i)), new Vector2(116f, 116f), ThickRingSprite(), WireColors[i], () => TapSocket(row));
-                UiPart("Socket hole", sockets[i].transform, Vector2.zero, new Vector2(56f, 56f), DiscSprite(), new Color(0.08f, 0.10f, 0.14f));
-            }
-            ModalLabel("wireResult", new Vector2(0f, -300f), new Vector2(720f, 60f), 27, Navy, card);
-            MakeButton("wirePlay", "", new Vector2(0f, -385f), new Vector2(580f, 80f), () => StartArcadeGame(ArcadeRules.Wire, BeginWireRun), false, Teal, false, card);
-            MakeButton("wireClose", "", new Vector2(0f, -480f), new Vector2(580f, 70f), () => { wireRunning = false; wirePanel.SetActive(false); RefreshAll(); }, false, Coral, false, card);
-            wirePanel.SetActive(false);
-        }
-
-        private void OpenWireConnect()
-        {
-            wireRunning = false;
-            wireResult = "";
-            NewWireBoard();
-            wirePanel.SetActive(true);
-            wirePanel.transform.SetAsLastSibling();
-            RefreshWireConnect();
-        }
-
-        private void BeginWireRun()
-        {
-            wireRunning = true;
-            wireElapsed = 0f;
-            wireBoards = 0;
-            wireResult = "";
-            NewWireBoard();
-            RefreshWireConnect();
-        }
-
-        private void NewWireBoard()
-        {
-            socketColors = ArcadeRules.ShuffledSockets(wireRandom);
-            selectedPlug = -1;
-            wireLinked = 0;
-            wireNextBoardAt = -1f;
-            for (int i = 0; i < ArcadeRules.WireColors; i++)
-            {
-                plugDone[i] = socketDone[i] = false;
-                wireLines[i].gameObject.SetActive(false);
-                sockets[i].GetComponent<Image>().color = WireColors[socketColors[i]];
-                plugs[i].transform.localScale = Vector3.one;
-            }
-        }
-
-        private void TapPlug(int row)
-        {
-            if (!wireRunning || plugDone[row] || wireNextBoardAt > 0f) return;
-            selectedPlug = row;
-            for (int i = 0; i < plugs.Length; i++) plugs[i].transform.localScale = Vector3.one * (i == row ? 1.18f : 1f);
-            Haptics.Tap();
-        }
-
-        private void TapSocket(int row)
-        {
-            if (!wireRunning || selectedPlug < 0 || socketDone[row] || wireNextBoardAt > 0f) return;
-            if (socketColors[row] != selectedPlug)
-            {
-                wireElapsed += ArcadeRules.WirePenaltySeconds;
-                wireFlashSocket = row;
-                wireFlashAt = Time.unscaledTime;
-                return;
-            }
-            plugDone[selectedPlug] = socketDone[row] = true;
-            DrawWire(wireLines[selectedPlug], new Vector2(-PlugX + 58f, WireY(selectedPlug)), new Vector2(PlugX - 58f, WireY(row)), WireColors[selectedPlug]);
-            plugs[selectedPlug].transform.localScale = Vector3.one;
-            selectedPlug = -1;
-            wireLinked++;
-            PlaySound(rewardSound);
-            Haptics.Tap();
-            if (wireLinked < ArcadeRules.WireColors) return;
-            wireBoards++;
-            Celebrate();
-            if (wireBoards >= ArcadeRules.WireBoards) { FinishWireRun(); return; }
-            wireNextBoardAt = Time.unscaledTime + 0.5f;
-        }
-
-        private static void DrawWire(Image line, Vector2 from, Vector2 to, Color color)
-        {
-            Vector2 d = to - from;
-            RectTransform rect = line.rectTransform;
-            rect.anchoredPosition = (from + to) * 0.5f;
-            rect.sizeDelta = new Vector2(d.magnitude, 18f);
-            rect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg);
-            line.color = color;
-            line.gameObject.SetActive(true);
-        }
-
-        private void TickWireConnect(float dt)
-        {
-            if (wirePanel == null || !wirePanel.activeSelf) return;
-            for (int i = 0; i < sockets.Length; i++)
-            {
-                Color baseColor = WireColors[socketColors[i]];
-                bool flash = i == wireFlashSocket && Time.unscaledTime - wireFlashAt < 0.4f;
-                sockets[i].GetComponent<Image>().color = flash ? (Mathf.Repeat(Time.unscaledTime * 10f, 1f) < 0.5f ? Color.white : new Color(0.93f, 0.33f, 0.30f)) : baseColor;
-            }
-            if (!wireRunning) return;
-            wireElapsed += dt;
-            if (wireNextBoardAt > 0f && Time.unscaledTime >= wireNextBoardAt) NewWireBoard();
-            if (wireElapsed >= ArcadeRules.WireSeconds) FinishWireRun();
-            else if (Time.frameCount % 6 == 0) RefreshWireConnect();
-        }
-
-        private void FinishWireRun()
-        {
-            wireRunning = false;
-            save.bestWire = Math.Max(save.bestWire, wireBoards);
-            PayArcade(ArcadeRules.WireRewardSeconds(wireBoards), ArcadeRules.WireRewardDiamonds(wireBoards), out string line);
-            wireResult = AT("board") + " " + wireBoards + "/" + ArcadeRules.WireBoards + "  •  " + line;
-            Debug.Log("[Oyun salonu] Kablo Bağla: " + wireBoards);
-            RefreshWireConnect();
-        }
-
-        private void RefreshWireConnect()
-        {
-            if (wirePanel == null || !wirePanel.activeSelf) return;
-            DateTime now = DateTime.UtcNow;
-            labels["wireTitle"].text = AT("wire").ToUpper(save.language == "tr" ? TrCulture : System.Globalization.CultureInfo.InvariantCulture);
-            labels["wireHint"].text = AT("wireHint");
-            float left = Mathf.Max(0f, ArcadeRules.WireSeconds - wireElapsed);
-            labels["wireStatus"].text = AT("time") + " " + Mathf.CeilToInt(wireRunning ? left : ArcadeRules.WireSeconds) + "  •  " + AT("board") + " " + wireBoards + "/" + ArcadeRules.WireBoards + "  •  " + AT("best") + " " + save.bestWire;
-            labels["wireResult"].text = wireResult;
-            int free = ArcadeRules.FreeLeft(save, ArcadeRules.Wire, now), ads = ArcadeRules.AdLeft(save, ArcadeRules.Wire, now);
-            labels["wirePlay"].text = AT("start") + "  (" + PlaysText(free, ads) + ")";
-            buttons["wirePlay"].interactable = !wireRunning && (free > 0 || (ads > 0 && AdService.RewardedReady));
-            labels["wireClose"].text = T("continue");
-        }
-
         // ---------- 7-day login calendar ----------
 
         private readonly Image[] loginTiles = new Image[LoginCalendar.Days];
@@ -793,94 +317,17 @@ namespace RepairTown
 
         private void TickArcade(float dt)
         {
-            TickArcadeHud();
+            TickWorkshopCornerHud();
             TickShopTabBadge();
-            TickScrewRush(dt);
-            TickWireConnect(dt);
             if (miniGamePanel != null && miniGamePanel.activeSelf) DialTick();
         }
 
         private void RefreshArcadeUi()
         {
-            RefreshArcade();
-            RefreshScrewRush();
-            RefreshWireConnect();
             RefreshLoginCalendar();
-            if (labels.ContainsKey("miniGameLink")) labels["miniGameLink"].text = AT("hall") + "  •  " + FreePlaysEverywhere() + " " + AT("free").ToLowerInvariant();
         }
 
         // ---------- icons ----------
-
-        private static Sprite GaugeSprite()
-        {
-            if (gaugeSprite != null) return gaugeSprite;
-            gaugeSprite = SmoothSprite(96, (x, y) =>
-            {
-                float dx = x - 48f, dy = y - 42f, d = Mathf.Sqrt(dx * dx + dy * dy);
-                float angle = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
-                bool arc = d >= 30f && d <= 40f && (angle > -30f || angle < -150f);
-                float t = Mathf.Clamp01((dx * 0.55f + dy * 0.83f) / 30f);
-                float nx = x - (48f + 0.55f * 30f * t), ny = y - (42f + 0.83f * 30f * t);
-                bool needle = nx * nx + ny * ny < 16f;
-                return arc || needle || d < 7f;
-            });
-            return gaugeSprite;
-        }
-
-        private static Sprite ScrewSprite()
-        {
-            if (screwSprite != null) return screwSprite;
-            screwSprite = SmoothSprite(96, (x, y) =>
-            {
-                float dx = x - 48f, dy = y - 48f, d = Mathf.Sqrt(dx * dx + dy * dy);
-                bool head = d <= 44f;
-                bool slotA = Mathf.Abs(dx) < 5f && d < 28f;
-                bool slotB = Mathf.Abs(dy) < 5f && d < 28f;
-                bool rim = d > 38f && d < 40.5f;
-                return head && !slotA && !slotB && !rim;
-            });
-            return screwSprite;
-        }
-
-        private static Sprite PlugSprite()
-        {
-            if (plugSprite != null) return plugSprite;
-            plugSprite = SmoothSprite(96, (x, y) =>
-            {
-                bool body = x >= 26f && x <= 70f && y >= 24f && y <= 62f && !(Mathf.Abs(x - 48f) > 16f && y < 32f);
-                bool prongs = y >= 62f && y <= 84f && (Mathf.Abs(x - 38f) < 4f || Mathf.Abs(x - 58f) < 4f);
-                bool cable = x >= 44f && x <= 52f && y >= 6f && y < 24f;
-                return body || prongs || cable;
-            });
-            return plugSprite;
-        }
-
-        private static Sprite CardsSprite()
-        {
-            if (cardsSprite != null) return cardsSprite;
-            cardsSprite = SmoothSprite(96, (x, y) =>
-            {
-                bool back = x >= 14f && x <= 56f && y >= 22f && y <= 80f && !(x >= 19f && x <= 51f && y >= 27f && y <= 75f);
-                bool front = x >= 40f && x <= 82f && y >= 14f && y <= 72f;
-                bool mark = (x - 61f) * (x - 61f) + (y - 43f) * (y - 43f) < 64f;
-                return back || (front && !mark);
-            });
-            return cardsSprite;
-        }
-
-        private static Sprite CalendarSprite()
-        {
-            if (calendarSprite != null) return calendarSprite;
-            calendarSprite = SmoothSprite(96, (x, y) =>
-            {
-                bool frame = x >= 14f && x <= 82f && y >= 12f && y <= 76f;
-                bool inner = x >= 20f && x <= 76f && y >= 18f && y <= 60f;
-                bool rings = (Mathf.Abs(x - 32f) < 4f || Mathf.Abs(x - 64f) < 4f) && y >= 68f && y <= 86f;
-                bool cells = inner && ((int)((x - 20f) / 14f) + (int)((y - 18f) / 14f)) % 2 == 0;
-                return (frame && !inner) || rings || cells;
-            });
-            return calendarSprite;
-        }
 
         private static Sprite GamepadSprite()
         {

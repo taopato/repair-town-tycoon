@@ -25,7 +25,7 @@ namespace RepairTown
             foreach (GameObject panel in new[] { companyPanel, loginPanel, offlinePanel, upgradesPanel, cityPanel, designPanel, layoutPanel,
                 settingsPanel, goalsPanel, workerPanel, rewardsPanel, investmentPanel, profilePanel, cityCelebrationPanel, ratePanel, splashOverlay,
                 storePanel, miniGamePanel, campaignPanel, moveCityPanel, shopPanel, chestPanel, friendsPanel,
-                luckyPanel, matchPanel, arcadePanel, screwPanel, wirePanel, resalePanel })
+                miniGamePanel, loginPanel, resalePanel })
                 if (panel != null) panel.SetActive(false);
         }
 

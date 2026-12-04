@@ -35,8 +35,6 @@ namespace RepairTown
                 case "feature": canvas.gameObject.SetActive(false); break;
                 case "shop": OpenShopPanel(); break;
                 case "friends": OpenFriendsPanel(); break;
-                case "lucky": OpenLuckyChests(); break;
-                case "match": OpenPartsMatch(); break;
                 case "building":
                     save.phones.unlocked = true;
                     StartConstruction(1, BuildRules.Opening, BuildRules.OpeningSeconds(1));
@@ -65,10 +63,12 @@ namespace RepairTown
                     for (int i = 0; i < shops.Length; i++) { RefreshTillCapacity(i); save.tills[i] = shops[i].state.unlocked ? tillCapacity[i] * (i + 1) / 2 : 0; }
                     break;
                 case "hourglass": ToggleSkipTray(); break;
-                case "arcade": OpenArcade(); break;
                 case "quickfix": OpenMiniGame(); BeginMiniRun(); break;
-                case "screw": OpenScrewRush(); BeginScrewRun(); break;
-                case "wire": OpenWireConnect(); BeginWireRun(); TapPlug(0); for (int s = 0; s < 4; s++) if (socketColors[s] == 0) TapSocket(s); break;
+                case "courier":
+                    cameraController.ZoomToShop(shops[0].center);
+                    cameraController.Snap();
+                    ShowCourierPackage();
+                    break;
                 case "login": OpenLoginCalendar(); break;
                 case "diamondChest": RevealChest(BoxRules.Diamond); break;
                 case "resale": GoToResaleStore(0); cameraController.Snap(); break;

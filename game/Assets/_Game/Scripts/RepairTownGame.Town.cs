@@ -161,7 +161,7 @@ namespace RepairTown
                             bench.FinishRepair(customer);
                             customer.CompleteRepair();
                         }
-                        done = customer.Tick(0.05f, save);
+                        done = customer.Tick(0.05f, save, RepairTurboFactor(), false);
                         Vector3 p = customer.body.transform.position;
                         float dx = Mathf.Abs(p.x - c.x);
                         bool inSideWall = dx > 4.25f && dx < 4.65f && p.z > c.z - 1.25f && p.z < c.z + 4.45f;

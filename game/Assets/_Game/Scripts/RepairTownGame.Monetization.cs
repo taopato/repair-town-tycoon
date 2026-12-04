@@ -232,7 +232,7 @@ namespace RepairTown
         {
             return (storePanel != null && storePanel.activeSelf) || (offlinePanel != null && offlinePanel.activeSelf)
                 || (companyPanel != null && companyPanel.activeSelf) || (miniGamePanel != null && miniGamePanel.activeSelf)
-                || (campaignPanel != null && campaignPanel.activeSelf) || (moveCityPanel != null && moveCityPanel.activeSelf) || ShopPanelOpen() || FriendsPanelOpen() || SideGamePanelOpen() || ResalePanelOpen() || ArcadePanelOpen() || CustomizePanelOpen();
+                || (campaignPanel != null && campaignPanel.activeSelf) || (moveCityPanel != null && moveCityPanel.activeSelf) || ShopPanelOpen() || FriendsPanelOpen() || ResalePanelOpen() || ArcadePanelOpen() || CustomizePanelOpen();
         }
 
         private void RefreshMonetizationUi()

@@ -224,7 +224,8 @@ namespace RepairTown
             renderRenovationCompleteMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-complete-test") >= 0;
             tutorialTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--tutorial-test") >= 0;
             shiftTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--shift-test") >= 0;
-            if (tutorialTestMode || shiftTestMode) renderPortraitMode = true;
+            eventTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--event-test") >= 0;
+            if (tutorialTestMode || shiftTestMode || eventTestMode) renderPortraitMode = true;
             renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -356,7 +357,6 @@ namespace RepairTown
             BootStep("rate", BuildRatePanel);
             BootStep("shop", BuildShopPanel);
             BootStep("friends", BuildFriendsPanel);
-            BootStep("sideGames", BuildSideGames);
             BootStep("construction", BuildConstructionUi);
             ReplaceRowIcon("settingsDay", SunIcon());
             ReplaceRowIcon("settingsPhoto", CameraIcon());
@@ -371,8 +371,6 @@ namespace RepairTown
             BootStep("resale", BuildResalePanel);
             BootStep("manager", AddManagerRow);
             BootStep("arcade", BuildArcade);
-            BootStep("screwRush", BuildScrewRush);
-            BootStep("wireConnect", BuildWireConnect);
             BootStep("loginCalendar", BuildLoginCalendar);
             BootStep("dial", BuildQuickFixDial);
             BootStep("chestBadge", BuildShopTabBadge);
@@ -405,6 +403,7 @@ namespace RepairTown
             if (renderMode && ArgAfter("--open") == "companyLogo" && !CheckCompanyLogo()) { Application.Quit(1); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
+            if (eventTestMode) { StartCoroutine(RunCourierTest()); return; }
             if (audioTestMode && !CheckSoundscape()) { Application.Quit(1); return; }
             if (renderMode)
             {
@@ -1166,9 +1165,8 @@ namespace RepairTown
             TickShop();
             TickCustomize(Time.unscaledDeltaTime);
             TickUsta(Time.deltaTime);
-            if (tickConstruction == null) { tickConstruction = dt => TickConstruction(dt); tickSideGames = dt => TickSideGames(dt); }
+            if (tickConstruction == null) tickConstruction = dt => TickConstruction(dt);
             SafeTick("İnşaat", tickConstruction, Time.unscaledDeltaTime);
-            SafeTick("Yan oyunlar", tickSideGames, Time.unscaledDeltaTime);
             TickPerformance();
             SafeTick("Efektler", tickEffects, Time.unscaledDeltaTime);
             SafeTick("Pencereler", tickModals, Time.unscaledDeltaTime);
@@ -1256,7 +1254,7 @@ namespace RepairTown
         {
             if (TutorialActive || ShiftReportOpen || photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
             if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
-            if (TryRescueUrgentFromScreen(screenPosition)) return;
+            if (TryOpenCourierPackage(screenPosition) || TryRescueUrgentFromScreen(screenPosition)) return;
             if (cameraController.ZoomedIn && TryTapActiveRepairFromScreen(shops[selectedShop], screenPosition)) return;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
@@ -2502,7 +2500,7 @@ namespace RepairTown
                 bool crowded = CustomerMustYieldAtWaypoint(customer, i);
                 customer.yieldedSeconds = crowded ? customer.yieldedSeconds + dt : 0f;
                 bool yield = crowded && customer.yieldedSeconds < MaxYieldSeconds;
-                if (!customer.Tick(dt, save, yield)) continue;
+                if (!customer.Tick(dt, save, RepairTurboFactor(), yield)) continue;
                 RecycleCustomer(customer);
                 customers.RemoveAt(i);
             }
@@ -3401,12 +3399,6 @@ namespace RepairTown
             ModalLabel("rewardsHint", new Vector2(0, 305), new Vector2(630, 70), 23, Road, card.transform);
             MakeButton("miniGameLink", "", new Vector2(0, 210), new Vector2(570, 80), OpenMiniGame, false, Coral, false, card.transform);
             StyleUpgradeRow("miniGameLink", 5, Coral);
-            MakeButton("luckyLink", "", new Vector2(0, 228), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); OpenLuckyChests(); }, false, new Color(0.85f, 0.58f, 0.18f), false, card.transform);
-            StyleUpgradeRow("luckyLink", 0, new Color(0.85f, 0.58f, 0.18f));
-            MakeButton("matchLink", "", new Vector2(0, 136), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); OpenPartsMatch(); }, false, Teal, false, card.transform);
-            StyleUpgradeRow("matchLink", 4, Teal);
-            buttons["luckyLink"].gameObject.SetActive(false);
-            buttons["matchLink"].gameObject.SetActive(false);
             MakeButton("dailyDiamond", "", new Vector2(0, 110), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
             MakeButton("adDiamonds", "", new Vector2(0, 10), new Vector2(570, 80), WatchDiamondAd, false, Gold, false, card.transform);
             MakeButton("dailyRewardsLink", "", new Vector2(0, -90), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
@@ -4254,12 +4246,12 @@ namespace RepairTown
                 case "companyIconLabel": return tr ? "Logo simgesi" : "Logo emblem";
                 case "companyEmptyHint": return tr ? "Örnek: Çetintürk yaz, tabelada Çetintürk Telefon Servisi olsun" : "Example: type Smith for Smith Phone Repair";
                 case "companyDone": return tr ? "Kaydet ve devam et" : "Save and continue";
-                case "miniGameRow": return tr ? "Mini oyun: Hızlı Tamir" : "Mini-game: Quick Fix";
-                case "miniTitle": return tr ? "HIZLI TAMİR" : "QUICK FIX";
+                case "miniGameRow": return tr ? "Atölye Köşesi" : "Workshop Corner";
+                case "miniTitle": return tr ? "ATÖLYE KÖŞESİ" : "WORKSHOP CORNER";
                 case "miniHint": return tr ? "İbre yeşil alandayken TAMİR ET'e bas. 3 tur; her doğru vuruş ödülü büyütür." : "Tap FIX IT while the marker is in the green. 3 rounds; every hit grows the reward.";
                 case "miniTap": return tr ? "TAMİR ET!" : "FIX IT!";
                 case "miniPlayFree": return tr ? "Oyna" : "Play";
-                case "miniPlayAd": return tr ? "Reklam izle ve oyna" : "Watch an ad to play";
+                case "miniPlayAd": return tr ? "Reklamla oyna · 2 kat ödül" : "Play with an ad · 2× rewards";
                 case "miniNoPlays": return tr ? "Bugünlük hakların bitti, yarın gel!" : "No plays left today, come back tomorrow!";
                 case "campaignHud": return tr ? "REKLAM VER" : "ADVERTISE";
                 case "campaignTitle": return tr ? "REKLAM KAMPANYALARI" : "AD CAMPAIGNS";
@@ -4310,7 +4302,6 @@ namespace RepairTown
                 case "zoomOut": return tr ? "Şehir" : "Town";
                 case "vipComing": return tr ? "VIP müşteri geliyor! Ödülü 3 kat" : "A VIP customer is coming! Pays 3x";
                 case "vipDiamond": return tr ? "VIP müşteri bahşiş bıraktı: +1 elmas" : "The VIP left a tip: +1 diamond";
-                case "partsArrived": return tr ? "Yedek parça geldi: 60 sn tamirler %20 hızlı" : "Spare parts arrived: repairs 20% faster for 60 s";
                 case "nightShift": return tr ? "Gece mesaisi" : "Night shift";
                 case "nightOwned": return tr ? "Gece mesaisi açık" : "Night shift on";
                 case "nightBenefit": return tr ? "Akşamdan sonra tamirler %25 fazla kazandırır" : "Repairs pay 25% more after dark";

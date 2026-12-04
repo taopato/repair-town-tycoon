@@ -8,36 +8,19 @@ namespace RepairTown.Tests
         private static readonly DateTime Now = new DateTime(2026, 11, 22, 10, 0, 0, DateTimeKind.Utc);
 
         [Test]
-        public void Plays_AreCountedPerGameAndResetNextDay()
+        public void WorkshopCorner_TracksSeparateDailyPlayLimits()
         {
-            GameSave save = new GameSave { arcadeFree = null, arcadeAd = null };
-            for (int i = 0; i < ArcadeRules.FreePerDay; i++) Assert.IsTrue(ArcadeRules.UsePlay(save, ArcadeRules.Screw, Now, false));
-            Assert.IsFalse(ArcadeRules.UsePlay(save, ArcadeRules.Screw, Now, false));
-            Assert.AreEqual(ArcadeRules.FreePerDay, ArcadeRules.FreeLeft(save, ArcadeRules.Wire, Now));
-            Assert.IsTrue(ArcadeRules.UsePlay(save, ArcadeRules.Screw, Now, true));
-            Assert.AreEqual(ArcadeRules.FreePerDay, ArcadeRules.FreeLeft(save, ArcadeRules.Screw, Now.AddDays(1)));
-        }
+            GameSave save = new GameSave();
+            for (int i = 0; i < MiniGameRules.FreePlaysPerDay; i++)
+                Assert.IsTrue(MiniGameRules.UsePlay(save, Now, false));
 
-        [Test]
-        public void Rewards_GrowWithScoreAndScrewsSpeedUp()
-        {
-            Assert.Less(ArcadeRules.ScrewRewardSeconds(3), ArcadeRules.ScrewRewardSeconds(22));
-            Assert.AreEqual(3, ArcadeRules.ScrewStars(25));
-            Assert.Less(ArcadeRules.ScrewUpSeconds(18f), ArcadeRules.ScrewUpSeconds(0f));
-            Assert.GreaterOrEqual(ArcadeRules.ScrewSpawnSeconds(60f), 0.32f);
-            Assert.Less(ArcadeRules.WireRewardSeconds(1), ArcadeRules.WireRewardSeconds(3));
-        }
+            Assert.IsFalse(MiniGameRules.UsePlay(save, Now, false));
+            Assert.AreEqual(MiniGameRules.AdPlaysPerDay, MiniGameRules.AdPlaysLeft(save, Now));
+            for (int i = 0; i < MiniGameRules.AdPlaysPerDay; i++)
+                Assert.IsTrue(MiniGameRules.UsePlay(save, Now, true));
 
-        [Test]
-        public void Sockets_AreAlwaysShuffled()
-        {
-            Random random = new Random(7);
-            for (int n = 0; n < 50; n++)
-            {
-                int[] order = ArcadeRules.ShuffledSockets(random);
-                CollectionAssert.AreEquivalent(new[] { 0, 1, 2, 3 }, order);
-                CollectionAssert.AreNotEqual(new[] { 0, 1, 2, 3 }, order);
-            }
+            Assert.IsFalse(MiniGameRules.UsePlay(save, Now, true));
+            Assert.AreEqual(MiniGameRules.FreePlaysPerDay, MiniGameRules.FreePlaysLeft(save, Now.AddDays(1)));
         }
 
         [Test]

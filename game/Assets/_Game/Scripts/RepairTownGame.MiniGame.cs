@@ -13,6 +13,8 @@ namespace RepairTown
         private RectTransform miniMarker;
         private readonly Image[] miniDots = new Image[MiniGameRules.Rounds];
         private bool miniRunning;
+        private bool miniAdPending;
+        private int miniRewardMultiplier = 1;
         private int miniRound;
         private int miniHits;
         private float miniTime;
@@ -70,14 +72,25 @@ namespace RepairTown
 
         private void StartMiniGame()
         {
-            if (miniRunning) return;
+            if (miniRunning || miniAdPending) return;
             DateTime now = DateTime.UtcNow;
-            if (MiniGameRules.UsePlay(save, now, false)) { BeginMiniRun(); return; }
+            if (MiniGameRules.UsePlay(save, now, false)) { miniRewardMultiplier = 1; Save(); BeginMiniRun(); return; }
             if (MiniGameRules.AdPlaysLeft(save, now) <= 0) { Notice(T("miniNoPlays")); return; }
+            miniAdPending = true;
+            RefreshMiniGameUi();
             AdService.ShowRewarded(earned =>
             {
-                if (!earned) { Notice(T("adNoReward")); return; }
-                if (MiniGameRules.UsePlay(save, DateTime.UtcNow, true)) BeginMiniRun();
+                miniAdPending = false;
+                if (!earned) Notice(T("adNoReward"));
+                else if (MiniGameRules.UsePlay(save, DateTime.UtcNow, true))
+                {
+                    miniRewardMultiplier = 2;
+                    Save();
+                    miniGamePanel.SetActive(true);
+                    miniGamePanel.transform.SetAsLastSibling();
+                    BeginMiniRun();
+                }
+                RefreshMiniGameUi();
             });
         }
 
@@ -122,9 +135,9 @@ namespace RepairTown
         private void FinishMiniRun()
         {
             miniRunning = false;
-            long coins = Math.Max(25, TimeSkipCoins(MiniGameRules.RewardSeconds(miniHits)));
+            long coins = Math.Max(25, TimeSkipCoins(MiniGameRules.RewardSeconds(miniHits))) * miniRewardMultiplier;
             // Three perfect hits add a diamond.
-            int diamonds = MiniGameRules.RewardDiamonds(miniHits) + (miniPerfects >= MiniGameRules.Rounds ? 1 : 0);
+            int diamonds = (MiniGameRules.RewardDiamonds(miniHits) + (miniPerfects >= MiniGameRules.Rounds ? 1 : 0)) * miniRewardMultiplier;
             PlayerProfileStats.CreditCoins(save, coins);
             save.diamonds += diamonds;
             PlaySound(purchaseSound);
@@ -166,7 +179,7 @@ namespace RepairTown
             buttons["miniTap"].interactable = miniRunning;
             labels["miniResult"].text = miniResult;
             labels["miniPlay"].text = free > 0 ? T("miniPlayFree") + "  (" + free + ")" : ads > 0 ? T("miniPlayAd") : T("miniNoPlays");
-            buttons["miniPlay"].interactable = !miniRunning && (free > 0 || (ads > 0 && AdService.RewardedReady));
+            buttons["miniPlay"].interactable = !miniRunning && !miniAdPending && (free > 0 || (ads > 0 && AdService.RewardedReady));
             labels["miniClose"].text = T("continue");
         }
     }

@@ -67,13 +67,12 @@ namespace RepairTown
         private void RestoreSpeedBoost()
         {
             double seconds = (save.speedBoostUntilUtcTicks - DateTime.UtcNow.Ticks) / (double)TimeSpan.TicksPerSecond;
-            if (seconds > 0d) partsBoostUntil = Mathf.Max(partsBoostUntil, Time.time + (float)seconds);
+            if (seconds > 0d) repairTurboUntil = Mathf.Max(repairTurboUntil, Time.time + (float)seconds);
         }
 
         private void BuildShopPanel()
         {
             BuildShopPanelV2();
-            ReplaceRowIcon("luckyLink", GiftSprite());
         }
 
         // v19 list layout, kept for reference; v20 builds the storefront in RepairTownGame.StoreV2.cs.
@@ -102,7 +101,6 @@ namespace RepairTown
             StyleUpgradeRow("shopSkipAd", 5, Gold);
             StyleUpgradeRow("shopDiamonds", 9, new Color(0.30f, 0.62f, 0.85f));
             foreach (string key in new[] { "shopFree", "shopSilver", "shopGold" }) ReplaceRowIcon(key, GiftSprite());
-            ReplaceRowIcon("luckyLink", GiftSprite());
             BuildChestPanel();
         }
 
@@ -125,8 +123,6 @@ namespace RepairTown
             if (shopPanel == null) return;
             if (labels.ContainsKey("mobileShop")) labels["mobileShop"].text = ST("shopTab");
             if (labels.ContainsKey("friendsLink")) labels["friendsLink"].text = ST("friendsLink");
-            if (labels.ContainsKey("luckyLink")) labels["luckyLink"].text = SideGamesRowText(0);
-            if (labels.ContainsKey("matchLink")) labels["matchLink"].text = SideGamesRowText(1);
             if (!shopPanel.activeSelf) return;
             RefreshShopUiV2();
         }

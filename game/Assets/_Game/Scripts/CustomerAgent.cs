@@ -79,7 +79,7 @@ namespace RepairTown
             }
 
             // True means the customer has reached the exit and can be removed.
-            public bool Tick(float dt, GameSave save, bool waitAtWaypoint = false)
+            public bool Tick(float dt, GameSave save, float repairTurbo, bool waitAtWaypoint)
             {
                 age += dt;
                 if (phase != CustomerPhase.Arriving && phase != CustomerPhase.Queued &&
@@ -121,18 +121,18 @@ namespace RepairTown
                 rightLeg.localRotation = Quaternion.identity;
                 leftArm.localRotation = Quaternion.identity;
                 if (phase == CustomerPhase.Arriving) phase = CustomerPhase.Queued;
-                else if (phase == CustomerPhase.ToStation) BeginRepair(save);
+                else if (phase == CustomerPhase.ToStation) BeginRepair(save, repairTurbo);
                 else if (phase == CustomerPhase.Leaving) return true;
                 return false;
             }
 
-            private void BeginRepair(GameSave save)
+            private void BeginRepair(GameSave save, float repairTurbo)
             {
                 phase = CustomerPhase.Repairing;
                 int workerIndex = shop.stations.IndexOf(station);
                 int skill = workerIndex >= 0 && workerIndex < MaxStations ? shop.state.workerSkills[workerIndex] : 0;
                 float renovationSpeed = shop.index == 0 ? BuildingInvestment.RepairFactor(save.applianceRenovation) : 1f;
-                station.total = repairSeconds / (EconomyRules.RepairSpeedFactor(shop.state, skill) * renovationSpeed * PartsBoostFactor());
+                station.total = repairSeconds / (EconomyRules.RepairSpeedFactor(shop.state, skill) * renovationSpeed * repairTurbo);
                 station.remaining = station.total;
                 station.activePromptUntil = Time.time + 2f;
                 station.activePromptShown = false;

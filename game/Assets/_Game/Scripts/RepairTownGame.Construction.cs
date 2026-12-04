@@ -15,7 +15,7 @@ namespace RepairTown
         private readonly GameObject[] buildScaffolds = new GameObject[4];
         private readonly Dictionary<GameObject, Pose> workerRest = new Dictionary<GameObject, Pose>();
         private float nextBuildUiRefresh;
-        private Action<float> tickConstruction, tickSideGames;
+        private Action<float> tickConstruction;
         private const int MaxBuildSeconds = 600;
 
         private string CT(string key)
