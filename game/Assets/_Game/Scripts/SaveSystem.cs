@@ -73,6 +73,14 @@ namespace RepairTown
         public int tutorialStep;
         public bool tutorialInitialized;
         public bool tutorialRewardClaimed;
+        public int shiftNumber;
+        public float shiftSeconds;
+        public int shiftRepairs;
+        public int shiftLosses;
+        public int shiftVipRepairs;
+        public int shiftResultStars;
+        public long shiftResultGold;
+        public long shiftReputation;
         public bool hapticsOff; // false = haptics on, also for saves written before this field
         public int dayCycleMode;
         // 0 not asked, 1 asked once (later), 2 rated, 3 never again.
@@ -160,6 +168,8 @@ namespace RepairTown
                     state.workers = Mathf.Clamp(state.workers, 1, maxWorkers);
                 loaded.totalEarned = Math.Max(0, loaded.totalEarned);
                 loaded.playSeconds = Math.Max(0, loaded.playSeconds);
+                loaded.shiftSeconds = float.IsNaN(loaded.shiftSeconds) ? 0f : Mathf.Clamp(loaded.shiftSeconds, 0f, 225f);
+                loaded.shiftResultStars = Mathf.Clamp(loaded.shiftResultStars, 0, 3);
                 if (loaded.dailyMissions == null) loaded.dailyMissions = new DailyMissionSave();
                 loaded.dailyMissions.claimedMask &= 7;
                 if (loaded.grantedOrders == null) loaded.grantedOrders = new List<string>();

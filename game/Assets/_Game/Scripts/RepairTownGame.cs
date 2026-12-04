@@ -218,7 +218,8 @@ namespace RepairTown
             renderRenovationMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-test") >= 0;
             renderRenovationCompleteMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-complete-test") >= 0;
             tutorialTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--tutorial-test") >= 0;
-            if (tutorialTestMode) renderPortraitMode = true;
+            shiftTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--shift-test") >= 0;
+            if (tutorialTestMode || shiftTestMode) renderPortraitMode = true;
             renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -350,6 +351,7 @@ namespace RepairTown
             Haptics.Enabled = !save.hapticsOff;
             BootStep("guide", BuildGuide);
             BuildQueuePatience();
+            BuildShiftUi();
             BootStep("language", BuildLanguageToggle);
             BootStep("tills", BuildTills);
             BootStep("hourglass", BuildHourglass);
@@ -388,6 +390,7 @@ namespace RepairTown
         private void Start()
         {
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
+            if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
             if (audioTestMode && !CheckSoundscape()) { Application.Quit(1); return; }
             if (renderMode)
             {
@@ -1072,6 +1075,7 @@ namespace RepairTown
                 if (!shop.state.unlocked || ShopUnderConstruction(shop.index)) continue;
                 shop.arrivalClock += dt;
                 float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / StyleArrivalFactor(shop) / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f) / (float)CampaignRules.DemandMultiplier(save, DateTime.UtcNow);
+                if (shop.index == 0 && ShiftRushActive) arrivalInterval *= 0.5f;
                 if (shop.arrivalClock >= arrivalInterval)
                 {
                     shop.arrivalClock = 0f;
@@ -1082,6 +1086,7 @@ namespace RepairTown
                 AssignStations(shop);
             }
             UpdateCustomers(dt);
+            TickShift(dt);
             TickUrgent();
             if (!smokeMode)
             {
@@ -2219,6 +2224,7 @@ namespace RepairTown
             if (!CustomerQueuePolicy.CanAccept(customers.Count, MaxCustomers, shop.queue.Count, shop.queueLimit, shop.queuePoints.Count))
             {
                 shop.lostCustomers++;
+                CountShiftLoss();
                 if (selectedShop == shop.index && Time.time - shop.lastQueueNotice >= 45f)
                 {
                     Notice(T("queueFullHint"));
@@ -2389,6 +2395,7 @@ namespace RepairTown
                 if (customer.TryMarkPaid())
                 {
                     long reward = (long)Math.Round(customer.reward * CampaignRules.IncomeMultiplier(save, DateTime.UtcNow) * NightShiftRules.IncomeFactor(customer.shop.state.nightShift, currentDaylight));
+                    if (shop.index == 0 && ShiftRushActive) reward += Math.Max(1L, reward * 3 / 10);
                     if (station.activeTip) reward += Math.Max(1L, (long)Math.Round(reward * (10 + 10 * station.activeTipTier) / 100.0));
                     // Into the shop's till (or straight to the player when a manager runs the shop).
                     reward = PayIntoShop(shop, reward, station.position);
@@ -2407,6 +2414,7 @@ namespace RepairTown
                     completedJobIncome += reward;
                     PlaySound(rewardSound);
                     completedJobs++;
+                    CountShiftRepair(customer.vip);
                     completedByKind[(int)customer.itemKind]++;
                     if (shop.index == 0) save.applianceJobs++;
                     else if (shop.index == 1) save.phoneJobs++;
@@ -2437,6 +2445,7 @@ namespace RepairTown
                     {
                         RemoveQueueReservation(customer.shop, customer);
                         customer.shop.lostCustomers++;
+                        CountShiftLoss();
                         customer.phase = CustomerPhase.Leaving;
                         RouteOut(customer);
                         EmoteBubble.Show(customer.body, "urgent_angry", 1.5f);

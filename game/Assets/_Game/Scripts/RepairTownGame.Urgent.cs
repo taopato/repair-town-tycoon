@@ -103,6 +103,7 @@ namespace RepairTown
             ShopRuntime shop = customer.shop;
             RemoveQueueReservation(shop, customer);
             shop.lostCustomers++;
+            CountShiftLoss();
             customer.phase = CustomerPhase.Leaving;
             RouteOut(customer);
             EmoteBubble.Show(customer.body, "urgent_angry", 1.5f);

@@ -60,7 +60,7 @@ namespace RepairTown
         // Floating world buttons (tills, hourglass) hide behind every window.
         private bool AnyPanelOpen()
         {
-            return settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf
+            return (shiftPanel != null && shiftPanel.activeSelf) || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf
                 || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || MonetizationPanelOpen() || photoMode
                 || ResalePanelOpen() || (profilePanel != null && profilePanel.activeSelf) || (cityCelebrationPanel != null && cityCelebrationPanel.activeSelf)
                 || (ratePanel != null && ratePanel.activeSelf) || (splashOverlay != null && splashOverlay.activeSelf);

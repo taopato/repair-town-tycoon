@@ -247,9 +247,9 @@ namespace RepairTown
                     }
                     break;
                 default:
-                    caption = tr ? "Her tamirle atölyen büyür. İşe koyul!" : "Every repair grows your workshop. Let’s get to work!";
+                    caption = tr ? "İlk vardiyan hazır. Hedefin 12 tamir!" : "Your first shift is ready. Aim for 12 repairs!";
                     actionLabel = tr ? "Başla" : "Start";
-                    tutorialClick = FinishTutorial;
+                    tutorialClick = () => { FinishTutorial(); StartShift(); };
                     break;
             }
 
