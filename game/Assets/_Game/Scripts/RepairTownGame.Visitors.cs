@@ -123,7 +123,7 @@ namespace RepairTown
             CustomerBody person = TakeCustomerBody(door);
             ItemKind itemKind = PickItem(shop.index);
             PooledItem item = TakeItem(itemKind, person.root.transform);
-            CustomerAgent vip = new CustomerAgent { baseScale = person.baseScale, body = person.root, carriedItem = item.root, itemStatus = item.status, itemKind = itemKind, reward = CityRules.ScaleReward((RewardForShop(shop) + ItemBonus(itemKind)) * 3, save.cityIndex), repairSeconds = shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm = person.leftArm, rightArm = person.rightArm, leftLeg = person.leftLeg, rightLeg = person.rightLeg, animator = person.animator, shop = shop, phase = CustomerPhase.Arriving, vip = true };
+            CustomerAgent vip = new CustomerAgent { baseScale = person.baseScale, body = person.root, carriedItem = item.root, itemStatus = item.status, itemKind = itemKind, reward = CityRules.ScaleReward((RewardForShop(shop) + ItemBonus(itemKind)) * 3, save.cityIndex), repairSeconds = RepairSecondsForItem(shop, itemKind), leftArm = person.leftArm, rightArm = person.rightArm, leftLeg = person.leftLeg, rightLeg = person.rightLeg, animator = person.animator, shop = shop, phase = CustomerPhase.Arriving, vip = true };
             customerBodies[vip] = person;
             customers.Add(vip);
             SetCrown(person.root, true);

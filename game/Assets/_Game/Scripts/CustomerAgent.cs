@@ -26,6 +26,7 @@ namespace RepairTown
             public StationController station;
             public CustomerPhase phase;
             public float queuedSeconds;
+            public bool greeted;
             public Vector3? reservedQueuePoint;
             public float yieldedSeconds;
             public bool waitEmoteShown;
@@ -106,7 +107,7 @@ namespace RepairTown
                         return false;
                     }
                     SetAnimation(animator, "Walk");
-                    Vector3 move = direction.normalized * Mathf.Min(distance, MoveSpeed * dt);
+                    Vector3 move = direction.normalized * Mathf.Min(distance, MoveSpeed * dt * (greeted && phase != CustomerPhase.Leaving ? 1.3f : 1f));
                     body.transform.position += move;
                     body.transform.rotation = Quaternion.Slerp(body.transform.rotation, Quaternion.LookRotation(direction), Mathf.Min(1f, dt * 8f));
                     float swing = Mathf.Sin(age * 11f) * 22f;
@@ -134,7 +135,8 @@ namespace RepairTown
                 float renovationSpeed = shop.index == 0 ? BuildingInvestment.RepairFactor(save.applianceRenovation) : 1f;
                 station.total = repairSeconds / (EconomyRules.RepairSpeedFactor(shop.state, skill) * renovationSpeed * repairTurbo);
                 station.remaining = station.total;
-                station.activePromptUntil = Time.time + 2f;
+                station.activePromptUntil = Time.time + 2.8f;
+                station.followUpTapped = false;
                 station.activePromptShown = false;
                 station.activeBoosted = false;
                 station.activeTip = false;

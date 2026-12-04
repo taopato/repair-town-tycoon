@@ -225,7 +225,8 @@ namespace RepairTown
             tutorialTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--tutorial-test") >= 0;
             shiftTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--shift-test") >= 0;
             eventTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--event-test") >= 0;
-            if (tutorialTestMode || shiftTestMode || eventTestMode) renderPortraitMode = true;
+            tempoTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--tempo-test") >= 0;
+            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode) renderPortraitMode = true;
             renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -404,6 +405,7 @@ namespace RepairTown
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
             if (eventTestMode) { StartCoroutine(RunCourierTest()); return; }
+            if (tempoTestMode) { StartCoroutine(RunTempoTest()); return; }
             if (audioTestMode && !CheckSoundscape()) { Application.Quit(1); return; }
             if (renderMode)
             {
@@ -1072,7 +1074,7 @@ namespace RepairTown
                 if (!shop.state.unlocked || ShopUnderConstruction(shop.index)) continue;
                 shop.arrivalClock += dt;
                 float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / StyleArrivalFactor(shop) / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f) / (float)CampaignRules.DemandMultiplier(save, DateTime.UtcNow);
-                if (shop.index == 0 && ShiftRushActive) arrivalInterval *= 0.5f;
+                if (shop.index == 0 && ShiftRushActive) arrivalInterval *= 0.75f;
                 if (shop.arrivalClock >= arrivalInterval)
                 {
                     shop.arrivalClock = 0f;
@@ -1097,6 +1099,7 @@ namespace RepairTown
                 }
             }
             UpdateCamera(dt);
+            TickRepairPrompt();
             SafeTick("Şehir", tickCity, dt);
             SafeTick("Yayalar", tickWalkers, dt);
             SafeTick("Trafik", tickTraffic, dt);
@@ -1255,7 +1258,9 @@ namespace RepairTown
             if (TutorialActive || ShiftReportOpen || photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
             if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
             if (TryOpenCourierPackage(screenPosition) || TryRescueUrgentFromScreen(screenPosition)) return;
-            if (cameraController.ZoomedIn && TryTapActiveRepairFromScreen(shops[selectedShop], screenPosition)) return;
+            if (cameraController.ZoomedIn && selectedResaleStore < 0
+                && (TryTapActiveRepairFromScreen(shops[selectedShop], screenPosition)
+                    || TryWelcomeCustomer(shops[selectedShop], screenPosition))) return;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             Plane ground = new Plane(Vector3.up, Vector3.zero);
             if (!ground.Raycast(ray, out float distance)) return;
@@ -1270,6 +1275,7 @@ namespace RepairTown
                 if (!cameraController.ZoomedIn)
                 {
                     cameraController.ZoomToShop(shop.center);
+                    if (!shop.state.unlocked && shop.index > 1) Notice(T(shop.titleKey) + " · " + shop.unlockCost.ToString("N0") + " " + T("coins"));
                     if (shop.state.unlocked)
                     {
                         if (save.applianceJobs < 3) Notice(save.language == "tr" ? "Tamir sırasında tezgâha dokun: hız ve bahşiş!" : "Tap the bench during a repair for speed and tips!");
@@ -1295,7 +1301,7 @@ namespace RepairTown
                 {
                     int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4;
                     if (shop.index == next) { upgradesPanel.SetActive(true); RefreshAll(); }
-                    else Notice(T("unlockEarlier"));
+                    else Notice(T(shop.titleKey) + " · " + shop.unlockCost.ToString("N0") + " " + T("coins") + " · " + T("unlockEarlier"));
                     return;
                 }
                 for (int i = 0; i < shop.state.stations; i++)
@@ -1325,6 +1331,126 @@ namespace RepairTown
         }
 
         // A short optional action on the real bench; missed timing never penalises idle play.
+        private bool tempoTestMode;
+        private RectTransform repairPromptRing;
+        private Text repairPromptLabel;
+        private AudioSource repairTouchSource;
+
+        private static float RepairSecondsForItem(ShopRuntime shop, ItemKind item)
+        {
+            if (shop.index == 0)
+                return Mathf.Clamp(shop.baseRepairSeconds + ItemBonus(item) * 0.07f, 8f, 10f);
+            return shop.baseRepairSeconds * ItemTimeMultiplier(item);
+        }
+
+        private static bool RepairPromptOpen(StationController station)
+        {
+            if (station.customer == null || station.customer.phase != CustomerPhase.Repairing) return false;
+            if (!station.activeBoosted) return Time.time <= station.activePromptUntil;
+            return !station.followUpTapped && station.remaining <= station.total * 0.45f;
+        }
+
+        private static Vector3 RepairPromptPosition(StationController station)
+        {
+            float offset = station.activeBoosted ? 0.4f : -0.35f;
+            return station.position + new Vector3(offset, 0.95f, 0f);
+        }
+
+        private CustomerAgent WelcomeCandidate(ShopRuntime shop)
+        {
+            if (Time.time - lastRepairInteraction < 6.5f) return null;
+            foreach (CustomerAgent customer in customers)
+            {
+                if (customer.shop != shop || customer.greeted || customer.vip || customer.urgentSaved) continue;
+                if (customer.phase == CustomerPhase.Arriving || customer.phase == CustomerPhase.Queued || customer.phase == CustomerPhase.ToStation)
+                    return customer;
+            }
+            return null;
+        }
+
+        private static Vector3 WelcomePosition(CustomerAgent guest)
+        {
+            return guest.body.transform.position + Vector3.up * 1.35f;
+        }
+
+        private bool TryWelcomeCustomer(ShopRuntime shop, Vector2 point)
+        {
+            CustomerAgent guest = WelcomeCandidate(shop);
+            if (guest == null) return false;
+            Vector3 screen = gameCamera.WorldToScreenPoint(WelcomePosition(guest));
+            if (screen.z <= 0f || ((Vector2)screen - point).sqrMagnitude > 48f * 48f) return false;
+
+            guest.greeted = true;
+            guest.queuedSeconds = Mathf.Max(0f, guest.queuedSeconds - 8f);
+            EmoteBubble.Show(guest.body, "emote_heart", 1.3f);
+            RewardRepairTouch(WelcomePosition(guest), 1, 0.06f);
+            return true;
+        }
+
+        private float lastRepairInteraction;
+
+        private void TickRepairPrompt()
+        {
+            StationController prompt = null;
+            CustomerAgent welcome = null;
+            if (!TutorialActive && !smokeMode && cameraController.ZoomedIn && !AnyPanelOpen() && selectedResaleStore < 0)
+            {
+                ShopRuntime shop = shops[selectedShop];
+                for (int i = 0; i < shop.state.stations; i++)
+                {
+                    StationController station = shop.stations[i];
+                    if (station == stalledStation || !RepairPromptOpen(station)) continue;
+                    if (prompt == null || station.remaining < prompt.remaining) prompt = station;
+                }
+                if (prompt == null) welcome = WelcomeCandidate(shop);
+            }
+
+            if (prompt == null && welcome == null)
+            {
+                if (repairPromptRing != null) repairPromptRing.gameObject.SetActive(false);
+                return;
+            }
+            if (repairPromptRing == null)
+            {
+                repairPromptRing = UiPart("Repair touch prompt", safeRoot, Vector2.zero, new Vector2(126f, 126f), RingSprite(), Gold);
+                repairPromptRing.GetComponent<Image>().raycastTarget = false;
+                repairPromptLabel = UiText("Repair touch step", repairPromptRing, Vector2.zero, new Vector2(96f, 52f), 33, Color.white);
+                repairPromptLabel.raycastTarget = false;
+                var edge = repairPromptLabel.gameObject.AddComponent<Outline>();
+                edge.effectColor = Navy;
+                edge.effectDistance = new Vector2(2f, -2f);
+            }
+            Vector3 world = prompt == null ? WelcomePosition(welcome) : RepairPromptPosition(prompt);
+            Vector3 screen = gameCamera.WorldToScreenPoint(world);
+            bool visible = screen.z > 0f && RectTransformUtility.RectangleContainsScreenPoint(safeRoot, screen);
+            repairPromptRing.gameObject.SetActive(visible);
+            if (!visible) return;
+
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(safeRoot, screen, null, out Vector2 local);
+            repairPromptRing.anchoredPosition = local;
+            repairPromptRing.GetComponent<Image>().color = prompt == null ? Coral : prompt.activeBoosted ? new Color(0.4f, 1f, 0.82f) : Gold;
+            repairPromptRing.localScale = Vector3.one * (1f + 0.065f * Mathf.Sin(Time.time * 8f));
+            repairPromptLabel.text = prompt == null ? (save.language == "tr" ? "Selam" : "Greet") : prompt.activeBoosted ? "2/2" : "1/2";
+        }
+
+        private void RewardRepairTouch(Vector3 point, int coins, float pitchAdd, string label = "")
+        {
+            lastRepairInteraction = Time.time;
+            PlayerProfileStats.CreditCoins(save, coins);
+            MarkSaveDirty();
+            RequestRefresh();
+            rewardPopups?.Show(point + Vector3.up * 0.86f, label + "+" + coins);
+            FlyCoins(point);
+            AudioClip clip = timingSound ?? rewardSound;
+            if (save.soundEnabled && !soundscapePaused && !smokeMode && clip != null && save.effectsVolume > 0f)
+            {
+                if (repairTouchSource == null) repairTouchSource = gameObject.AddComponent<AudioSource>();
+                repairTouchSource.pitch = 1f + pitchAdd;
+                repairTouchSource.PlayOneShot(clip, 0.25f * Mathf.Clamp01(save.effectsVolume));
+            }
+            Haptics.Success();
+        }
+
         private bool TryTapActiveRepairFromScreen(ShopRuntime shop, Vector2 point)
         {
             if (!shop.state.unlocked) return false;
@@ -1333,9 +1459,8 @@ namespace RepairTown
             for (int i = 0; i < shop.state.stations; i++)
             {
                 StationController station = shop.stations[i];
-                if (station.customer == null || station.customer.phase != CustomerPhase.Repairing ||
-                    station.activeBoosted || Time.time > station.activePromptUntil) continue;
-                Vector3 screen = gameCamera.WorldToScreenPoint(station.position + Vector3.up * 0.8f);
+                if (station.customer == null || station == stalledStation || !RepairPromptOpen(station)) continue;
+                Vector3 screen = gameCamera.WorldToScreenPoint(RepairPromptPosition(station));
                 if (screen.z <= 0f) continue;
                 float distance = ((Vector2)screen - point).sqrMagnitude;
                 if (distance > closest) continue;
@@ -1355,23 +1480,108 @@ namespace RepairTown
                 Vector3 spot = station.position;
                 float dx = point.x - spot.x, dz = point.z - spot.z;
                 if (dx * dx + dz * dz > 1.5f * 1.5f) continue;
-                if (!station.activeBoosted && (Time.time <= station.activePromptUntil || TutorialRepairReady))
+                if (station.activeBoosted && RepairPromptOpen(station))
+                {
+                    station.followUpTapped = true;
+                    station.remaining = Mathf.Max(0.05f, station.remaining - 0.75f);
+                    RewardRepairTouch(RepairPromptPosition(station), 2, 0.2f);
+                }
+                else if (!station.activeBoosted && (RepairPromptOpen(station) || TutorialRepairReady))
                 {
                     station.activeBoosted = true;
                     station.activeTip = true;
                     activeRepairStreak = Time.time - lastActiveRepairAt <= 45f ? Math.Min(4, activeRepairStreak + 1) : 1;
                     lastActiveRepairAt = Time.time;
                     station.activeTipTier = activeRepairStreak;
-                    int tipPercent = 10 + 10 * activeRepairStreak;
                     station.progressFill.GetComponent<Renderer>().sharedMaterial = MaterialFor(new Color(1f, 0.78f, 0.28f));
-                    if (rewardPopups != null) rewardPopups.Show(spot + new Vector3(0f, 2.2f, 0f),
-                        (save.language == "tr" ? "SERİ " + activeRepairStreak + "  +%" + tipPercent : "STREAK " + activeRepairStreak + "  +" + tipPercent + "%"));
-                    PlaySound(timingSound ?? rewardSound);
-                    Haptics.Success();
+                    string label = save.language == "tr" ? "Seri " + activeRepairStreak : "Streak " + activeRepairStreak;
+                    RewardRepairTouch(spot + Vector3.up, 1, 0.07f * activeRepairStreak, label + " · ");
                 }
                 return true;
             }
             return false;
+        }
+
+        private System.Collections.IEnumerator RunTempoTest()
+        {
+            ShopRuntime shop = shops[0];
+            cameraController.ZoomToShop(shop.center);
+            cameraController.Snap();
+            SeedOpeningQueue();
+            Time.timeScale = 4f;
+            float now = Time.time;
+            float deadline = Time.realtimeSinceStartup + 60f;
+            long openingCoins = save.coins;
+            float firstGold = -1f, firstRepair = -1f, firstUpgrade = -1f;
+            float lastAction = now;
+            float longestGap = 0f;
+            int touchOne = 0, touchTwo = 0, welcomes = 0;
+            bool captured = false;
+            while (Time.time - now < 90f && Time.realtimeSinceStartup < deadline)
+            {
+                yield return null;
+                if (firstGold < 0f && save.coins > openingCoins) firstGold = Time.time - now;
+                if (firstRepair < 0f && completedJobs > 0) firstRepair = Time.time - now;
+                for (int i = 0; i < shop.state.stations; i++)
+                {
+                    StationController station = shop.stations[i];
+                    if (!RepairPromptOpen(station)) continue;
+                    if (!captured && repairPromptRing != null && repairPromptRing.gameObject.activeSelf)
+                    {
+                        yield return new WaitForEndOfFrame();
+                        string path = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../../Screenshots/v36-tempo.png"));
+                        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(path));
+                        canvas.renderMode = RenderMode.ScreenSpaceCamera;
+                        canvas.worldCamera = gameCamera;
+                        canvas.planeDistance = 1f;
+                        Canvas.ForceUpdateCanvases();
+                        CaptureFrame(path);
+                        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                        captured = true;
+                    }
+                    bool wasBoosted = station.activeBoosted;
+                    Vector3 screen = gameCamera.WorldToScreenPoint(RepairPromptPosition(station));
+                    OnWorldTap(screen);
+                    if (!wasBoosted && station.activeBoosted) touchOne++;
+                    else if (wasBoosted && station.followUpTapped) touchTwo++;
+                    else continue;
+                    longestGap = Mathf.Max(longestGap, Time.time - lastAction);
+                    lastAction = Time.time;
+                }
+                CustomerAgent guest = WelcomeCandidate(shop);
+                if (guest != null)
+                {
+                    OnWorldTap(gameCamera.WorldToScreenPoint(WelcomePosition(guest)));
+                    if (guest.greeted)
+                    {
+                        welcomes++;
+                        longestGap = Mathf.Max(longestGap, Time.time - lastAction);
+                        lastAction = Time.time;
+                    }
+                }
+                if (shop.state.stations == 1 && firstRepair >= 0f && save.coins >= shop.stationCosts[0])
+                {
+                    ToggleUpgrades();
+                    buttons["station"].onClick.Invoke();
+                    if (upgradesPanel.activeSelf) ToggleUpgrades();
+                    if (shop.state.stations == 2) firstUpgrade = Time.time - now;
+                }
+                if (save.tills[0] > 0)
+                {
+                    CollectTill(0);
+                    longestGap = Mathf.Max(longestGap, Time.time - lastAction);
+                    lastAction = Time.time;
+                }
+            }
+            longestGap = Mathf.Max(longestGap, Time.time - lastAction);
+            bool pass = firstGold >= 0f && firstGold <= 15f && firstRepair >= 0f && firstRepair <= 15f
+                && firstUpgrade > 0f && firstUpgrade <= 60f && touchOne >= 5 && touchTwo >= 5
+                && longestGap <= 10f && completedJobs >= 8 && captured;
+            Debug.Log((pass ? "PASS" : "FAIL") + " Unity tempo test: gold=" + firstGold.ToString("F1")
+                + " firstRepair=" + firstRepair.ToString("F1") + " upgrade=" + firstUpgrade.ToString("F1")
+                + " firstTouches=" + touchOne + " secondTouches=" + touchTwo + " gap=" + longestGap.ToString("F1")
+                + " welcomes=" + welcomes + " jobs=" + completedJobs + " lost=" + shop.lostCustomers);
+            Application.Quit(pass ? 0 : 1);
         }
 
         private void UpdateCamera(float dt)
@@ -1723,11 +1933,13 @@ namespace RepairTown
         private void SeedOpeningQueue()
         {
             ShopRuntime first = shops[0];
-            for (int i = 0; i < 2; i++)
+            for (int i = 0; i < 3; i++)
             {
+                int count = customers.Count;
                 Spawn(first);
+                if (customers.Count == count) break;
                 CustomerAgent customer = customers[customers.Count - 1];
-                customer.PlaceAt(first.queuePoints[i]);
+                customer.PlaceAt(first.queuePoints[first.queue.Count - 1]);
                 customer.phase = CustomerPhase.Queued;
             }
         }
@@ -1889,13 +2101,17 @@ namespace RepairTown
             shopSigns[shop.index] = number;
             SoftCube("Tool shelf", c + new Vector3(2.9f, 1.55f, 3.85f), new Vector3(2.15f, 0.10f, 0.62f), Navy, shop.building.transform);
             for (int i = 0; i < 3; i++)
-                Cube("Spare parts box", c + new Vector3(2.25f + i * 0.62f, 1.82f, 3.85f), new Vector3(0.44f, 0.45f, 0.43f), i == 1 ? Teal : Cream, shop.building.transform);
+                Cube("Workshop decor box", c + new Vector3(2.25f + i * 0.62f, 1.82f, 3.85f), new Vector3(0.44f, 0.45f, 0.43f), i == 1 ? Teal : Cream, shop.building.transform);
             SoftCube("Product display shelf", c + new Vector3(0, 1.5f, 3.65f), new Vector3(4.6f, 0.13f, 0.75f), new Color(0.44f, 0.29f, 0.20f), shop.building.transform);
             if (shop.index == 0)
             {
                 DisplayModel(shop, "televisionModern", -1.5f);
                 DisplayModel(shop, "kitchenMicrowave", 0f);
                 DisplayModel(shop, "washer", 1.5f);
+                PlaceSizedModel("KenneyFurniture/bench", "Customer waiting seat", c + new Vector3(3.55f, 0.46f, 0.15f),
+                    new Vector3(1.55f, 0.5f, 0.46f), 90f, shop.building.transform);
+                PlaceSizedModel("KenneyFurniture/pottedPlant", "Workshop window plant", c + new Vector3(3.65f, 0.54f, 2.25f),
+                    new Vector3(0.60f, 0.89f, 0.58f), 0f, shop.building.transform);
             }
             else if (shop.index == 1)
             {
@@ -2270,7 +2486,7 @@ namespace RepairTown
             CustomerBody person = TakeCustomerBody(start);
             ItemKind itemKind = MaybeTelevision(shop.index, PickItem(shop.index));
             PooledItem item = TakeItem(itemKind, person.root.transform);
-            CustomerAgent customer = new CustomerAgent { baseScale=person.baseScale, body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=CityRules.ScaleReward(RewardForShop(shop) + ItemBonus(itemKind), save.cityIndex), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
+            CustomerAgent customer = new CustomerAgent { baseScale=person.baseScale, body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=CityRules.ScaleReward(RewardForShop(shop) + ItemBonus(itemKind), save.cityIndex), repairSeconds=RepairSecondsForItem(shop, itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
             customer.lucky = !smokeMode && !renderMode && save.applianceJobs >= 3 && UnityEngine.Random.value < 1f / 24f;
             if (customer.lucky) EmoteBubble.Show(person.root, "emote_heart", 3f);
             customerBodies[customer] = person;
@@ -2417,11 +2633,7 @@ namespace RepairTown
                 {
                     station.activeBoosted = true;
                     station.activePromptShown = true;
-                }
-                if (repairing && !station.activePromptShown && !smokeMode && cameraController.ZoomedIn && selectedShop == shop.index)
-                {
-                    station.activePromptShown = true;
-                    if (!TutorialActive) rewardPopups?.Show(station.position + new Vector3(0f, 2.0f, 0f), save.language == "tr" ? "DOKUN!" : "TAP!");
+                    station.followUpTapped = true;
                 }
                 if (TutorialRepairReady && shop.index == 0 && repairing && !station.activeBoosted && station.remaining <= station.total * 0.5f) continue;
                 if (!station.AdvanceRepair(dt * BenchFactor(shop, i) * (station.activeBoosted ? 2f : 1f))) continue;
@@ -2460,7 +2672,7 @@ namespace RepairTown
                     else if (shop.index == 2) save.computerJobs++;
                     else save.bicycleJobs++;
                     if (reward > 0 && rewardPopups != null) rewardPopups.Show(station.position + new Vector3(0f, 2.1f, 0f), "+" + reward);
-                    if (reward > 0 && ManagerHired(shop.index)) FlyCoins(station.position + new Vector3(0f, 1.4f, 0f));
+                    if (reward > 0 && (ManagerHired(shop.index) || shop.index == 0 && save.applianceJobs == 1)) FlyCoins(station.position + new Vector3(0f, 1.4f, 0f));
                     EmoteBubble.Show(customer.body, UnityEngine.Random.value < 0.3f ? "emote_heart" : "emote_faceHappy", 1.6f);
                     CheckMissions();
                     MarkSaveDirty();

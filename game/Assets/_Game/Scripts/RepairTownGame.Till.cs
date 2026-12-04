@@ -73,7 +73,7 @@ namespace RepairTown
             if (reward <= 0) return 0;
             int index = shop.index;
             largestPayment[index] = Math.Max(largestPayment[index], reward);
-            if (smokeMode || economyMode || tillBubbles[index] == null || stoppedSystems.Contains("Kasa") || ManagerHired(index))
+            if (smokeMode || economyMode || index == 0 && save.applianceJobs == 0 || tillBubbles[index] == null || stoppedSystems.Contains("Kasa") || ManagerHired(index))
             {
                 PlayerProfileStats.CreditCoins(save, reward);
                 return reward;

@@ -6,7 +6,7 @@ namespace RepairTown
     public sealed partial class RepairTownGame
     {
         private const float ShiftDuration = 225f;
-        private const int ShiftRepairGoal = 12;
+        private const int ShiftRepairGoal = 20;
         private GameObject shiftPanel;
         private bool shiftTestMode;
         private int lastShiftHudSecond = -1;
@@ -68,7 +68,7 @@ namespace RepairTown
             save.shiftResultStars = 0;
             nextVipAt = Mathf.Min(nextVipAt, Time.time + 60f);
             lastShiftHudSecond = -1;
-            Notice(save.language == "tr" ? "Vardiya başladı. 12 tamir, en fazla 2 kayıp ve 1 VIP." : "Shift started. Aim for 12 repairs, up to 2 lost customers and 1 VIP.");
+            Notice(save.language == "tr" ? "Vardiya başladı. 20 tamir, en fazla 2 kayıp ve 1 VIP." : "Shift started. Aim for 20 repairs, up to 2 lost customers and 1 VIP.");
             Save();
             RefreshAll();
         }

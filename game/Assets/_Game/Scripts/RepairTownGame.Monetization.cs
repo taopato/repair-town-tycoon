@@ -302,8 +302,9 @@ namespace RepairTown
                     cameraController.TargetZ - CameraController.ShopFocusOffset - shops[i].center.z);
                 bool inspectingLot = cameraController.ZoomedIn && focusDelta.sqrMagnitude < 36f;
                 bool show = !panelOpen && !shops[i].state.unlocked && i == nextLot && inspectingLot;
-                if (lotSignRoots[i] != null && lotSignRoots[i].gameObject.activeSelf != show)
-                    lotSignRoots[i].gameObject.SetActive(show);
+                bool showSign = !panelOpen && !shops[i].state.unlocked && (inspectingLot || !cameraController.ZoomedIn);
+                if (lotSignRoots[i] != null && lotSignRoots[i].gameObject.activeSelf != showSign)
+                    lotSignRoots[i].gameObject.SetActive(showSign);
                 // Anchor the callout over the empty plot, below its physical sign.
                 Vector3 screen = gameCamera.WorldToScreenPoint(shops[i].center + new Vector3(0f, 0.7f, -1.5f));
                 show &= screen.z > 0f && screen.x > -150f && screen.x < Screen.width + 150f && screen.y > Screen.height * 0.24f && screen.y < Screen.height * 0.88f;

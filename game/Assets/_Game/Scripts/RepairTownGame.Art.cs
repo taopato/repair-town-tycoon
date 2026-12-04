@@ -57,7 +57,7 @@ namespace RepairTown
             { "Warm service area inset", Art("KenneyFurniture/rugRounded", new Vector3(3.9f, 0.02f, 2.22f), 0.192f) },
             { "Entrance welcome mat", Art("KenneyFurniture/rugDoormat") },
             { "Hanging light", Art("KenneyFurniture/lampSquareCeiling", new Vector3(0.5f, 0.75f, 0.5f), float.NaN, 0f, false, new Vector3(0f, 0.12f, 0f)) },
-            { "Spare parts box", Art("KenneyFurniture/cardboardBoxClosed") },
+            { "Workshop decor box", Art("KenneyFurniture/cardboardBoxClosed") },
             { "Sorted replacement part", Art("KenneyFurniture/cardboardBoxClosed") },
             { "Service lantern", Art("KenneyFurniture/lampWall", new Vector3(0.42f, 0.57f, 0.3f)) },
             // Reception counter of the phone, computer and bicycle workshops (front faces the street, -z)

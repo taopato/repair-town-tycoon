@@ -24,6 +24,7 @@ namespace RepairTown
             public float total;
             public float activePromptUntil;
             public bool activePromptShown;
+            public bool followUpTapped;
             public bool activeBoosted;
             public bool activeTip;
             public int activeTipTier;
@@ -92,6 +93,7 @@ namespace RepairTown
                 progressFill.GetComponent<Renderer>().sharedMaterial = MaterialFor(Teal);
                 activePromptUntil = 0f;
                 activePromptShown = false;
+                followUpTapped = false;
                 activeBoosted = false;
                 activeTip = false;
                 activeTipTier = 0;

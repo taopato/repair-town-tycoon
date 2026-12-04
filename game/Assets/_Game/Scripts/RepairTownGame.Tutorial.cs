@@ -261,7 +261,7 @@ namespace RepairTown
                     }
                     break;
                 default:
-                    caption = tr ? "İlk vardiyan hazır. Hedefin 12 tamir!" : "Your first shift is ready. Aim for 12 repairs!";
+                    caption = tr ? "İlk vardiyan hazır. Hedefin 20 tamir!" : "Your first shift is ready. Aim for 20 repairs!";
                     actionLabel = tr ? "Başla" : "Start";
                     tutorialClick = () => { FinishTutorial(); StartShift(); };
                     break;
