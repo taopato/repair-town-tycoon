@@ -199,7 +199,7 @@ namespace RepairTown
         private void HalveBuildWithAd(int index)
         {
             if (!ShopUnderConstruction(index) || save.buildAdUsed[index] != 0 || !AdService.RewardedReady) return;
-            AdService.ShowRewarded(ok =>
+            ShowTrackedRewardedAd(ok =>
             {
                 if (!ok || !ShopUnderConstruction(index)) return;
                 save.buildAdUsed[index] = 1;
@@ -227,7 +227,7 @@ namespace RepairTown
             }
             if (save.buildAdUsed[index] == 0 && AdService.RewardedReady)
             {
-                AdService.ShowRewarded(ok =>
+                ShowTrackedRewardedAd(ok =>
                 {
                     if (!ok || !ShopUnderConstruction(index)) return;
                     save.buildAdUsed[index] = 1;

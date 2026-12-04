@@ -166,7 +166,7 @@ namespace RepairTown
             {
                 if (BoxRules.FreeBoxReady(save.freeChestReadyUtcTicks, now)) { save.freeChestReadyUtcTicks = BoxRules.NextFreeBox(now); RevealChest(kind); return; }
                 if (save.freeChestAdsToday >= BoxRules.FreeBoxAdsPerDay || !AdService.RewardedReady) return;
-                AdService.ShowRewarded(ok =>
+                ShowTrackedRewardedAd(ok =>
                 {
                     if (!ok) return;
                     save.freeChestAdsToday++;
@@ -215,7 +215,7 @@ namespace RepairTown
         private void SkipWithAd()
         {
             if (save.skipAdsToday >= BoxRules.SkipAdsPerDay || !AdService.RewardedReady) return;
-            AdService.ShowRewarded(ok =>
+            ShowTrackedRewardedAd(ok =>
             {
                 if (!ok) return;
                 save.skipAdsToday++;

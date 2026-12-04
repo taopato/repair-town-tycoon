@@ -345,7 +345,7 @@ namespace RepairTown
             if (slot == 0)
             {
                 if (save.quickSkipAdsToday >= QuickSkipAdsPerDay || !AdService.RewardedReady) return;
-                AdService.ShowRewarded(ok =>
+                ShowTrackedRewardedAd(ok =>
                 {
                     if (!ok) { Notice(T("adNoReward")); return; }
                     save.quickSkipAdsToday++;

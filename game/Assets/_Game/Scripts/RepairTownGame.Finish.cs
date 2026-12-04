@@ -240,15 +240,144 @@ namespace RepairTown
 
         // ---------- return reminders ----------
 
+        private UnityEngine.UI.Button queueAdButton;
+        private readonly float[] queueRushUntil = new float[4];
+
+        private void RecordReturnDay()
+        {
+            int day = (int)(DateTime.UtcNow.Date.Ticks / TimeSpan.TicksPerDay);
+            if (save.firstOpenDay <= 0) save.firstOpenDay = day;
+            int age = day - save.firstOpenDay;
+            if (age == 1 || age == 3 || age == 7) save.returnDayMask |= 1 << age;
+            MarkSaveDirty();
+        }
+
+        private void ShowTrackedRewardedAd(Action<bool> completed)
+        {
+            if (!AdService.RewardedReady) { completed(false); return; }
+            save.rewardedAdOffers++;
+            MarkSaveDirty();
+            AdService.ShowRewarded(earned =>
+            {
+                if (earned) { save.rewardedAdCompletions++; MarkSaveDirty(); }
+                completed(earned);
+            });
+        }
+
+        private void BuildReturnOffers(Transform card)
+        {
+            MakeButton("shiftReminder", "", new Vector2(-144f, -200f), new Vector2(276f, 52f),
+                EnableShiftReminders, false, Navy, false, card);
+            MakeButton("shiftAd", "", new Vector2(144f, -200f), new Vector2(276f, 52f),
+                ClaimShiftAdBoost, false, Gold, false, card);
+
+            queueAdButton = MakeButton("rushQueueAd", "", Vector2.zero, new Vector2(241f, 62f),
+                SpeedQueueWithRewardedAd, false, Teal);
+            SetUiRect((RectTransform)queueAdButton.transform, Vector2.right, Vector2.right,
+                new Vector2(-260f, bottomCardTop + 195f), new Vector2(241f, 62f));
+            queueAdButton.gameObject.SetActive(false);
+        }
+
+        private void RefreshReturnOffers()
+        {
+            bool tr = save.language == "tr";
+            buttons["shiftReminder"].gameObject.SetActive(Application.isMobilePlatform && save.shiftNumber == 1 && !save.reminderAsked);
+            labels["shiftReminder"].text = tr ? "Vardiyayı hatırlat" : "Remind me of shifts";
+            bool boosterAvailable = AdService.RewardedReady && !MonetizationRules.BoostActive(save, DateTime.UtcNow);
+            buttons["shiftAd"].gameObject.SetActive(boosterAvailable);
+            labels["shiftAd"].text = tr ? "Reklam · 4 sa 2×" : "Ad · 4 h 2×";
+        }
+
+        private void GrantReturnAdBoost()
+        {
+            long until = DateTime.UtcNow.AddHours(4).Ticks;
+            save.boostUntilUtcTicks = Math.Max(save.boostUntilUtcTicks, until);
+        }
+
+        private void ClaimShiftAdBoost()
+        {
+            if (MonetizationRules.BoostActive(save, DateTime.UtcNow)) return;
+            ShowTrackedRewardedAd(earned =>
+            {
+                if (!earned) return;
+                GrantReturnAdBoost();
+                PlaySound(rewardSound);
+                Save();
+                RefreshAll();
+                RefreshReturnOffers();
+            });
+        }
+
+        private bool QueueReadyForAd(int index)
+        {
+            ShopRuntime shop = shops[index];
+            return shop.state.unlocked && !ShopUnderConstruction(index) && !ManagerHired(index)
+                && shop.queue.Count >= Mathf.Max(3, Mathf.Min(shop.queueLimit, shop.queuePoints.Count))
+                && Time.time >= queueRushUntil[index];
+        }
+
+        private void RefreshQueueAd()
+        {
+            if (queueAdButton == null || Time.frameCount % 10 != 0) return;
+            bool visible = !TutorialActive && !AnyPanelOpen() && selectedResaleStore < 0
+                && cameraController.ZoomedIn && AdService.RewardedReady && QueueReadyForAd(selectedShop);
+            if (queueAdButton.gameObject.activeSelf != visible) queueAdButton.gameObject.SetActive(visible);
+            if (visible) labels["rushQueueAd"].text = save.language == "tr" ? "Reklamla sırayı hızlandır" : "Speed up queue with ad";
+        }
+
+        private void SpeedQueueWithRewardedAd()
+        {
+            int index = selectedShop;
+            if (!QueueReadyForAd(index)) return;
+            ShowTrackedRewardedAd(earned =>
+            {
+                if (!earned) { Notice(T("adNoReward")); return; }
+                queueRushUntil[index] = Time.time + 30f;
+                Notice(save.language == "tr" ? "Sıra 30 sn hızlı ilerleyecek" : "Queue moves faster for 30 s");
+                PlaySound(rewardSound);
+                RefreshAll();
+            });
+        }
+
+        private void EnableShiftReminders()
+        {
+            if (save.reminderAsked) return;
+#if RT_NOTIFY && (UNITY_ANDROID || UNITY_IOS)
+            save.reminderAsked = true;
+            Save();
+            StartCoroutine(RequestShiftReminderPermission());
+            RefreshReturnOffers();
+#endif
+        }
+
+#if RT_NOTIFY && (UNITY_ANDROID || UNITY_IOS)
+        private System.Collections.IEnumerator RequestShiftReminderPermission()
+        {
+#if UNITY_ANDROID
+            PermissionRequest request = new PermissionRequest();
+            while (request.Status == PermissionStatus.RequestPending) yield return null;
+            save.reminderOptIn = request.Status == PermissionStatus.Allowed;
+#else
+            using (var request = new AuthorizationRequest(AuthorizationOption.Alert | AuthorizationOption.Sound, false))
+            {
+                while (!request.IsFinished) yield return null;
+                save.reminderOptIn = request.Granted;
+            }
+#endif
+            Save();
+        }
+#endif
+
         private void ScheduleReminders(bool leaving)
         {
+            if (!save.reminderOptIn) return;
 #if RT_NOTIFY && UNITY_ANDROID
             try
             {
                 AndroidNotificationCenter.RegisterNotificationChannel(new AndroidNotificationChannel("repairtown_main", T("notifyChannel"), T("notifyChannel"), Importance.Default));
                 AndroidNotificationCenter.CancelAllNotifications();
                 if (!leaving) return;
-                AndroidNotificationCenter.SendNotification(new AndroidNotification(T("title"), T("notifyGold"), DateTime.Now.AddHours(3)), "repairtown_main");
+                AndroidNotificationCenter.SendNotification(new AndroidNotification(T("title"), save.language == "tr" ? "Yeni vardiyan hazır." : "Your next shift is ready.", DateTime.Now.AddHours(3)), "repairtown_main");
                 AndroidNotificationCenter.SendNotification(new AndroidNotification(T("title"), T("notifyDaily"), DateTime.Now.AddHours(22)), "repairtown_main");
             }
             catch (Exception error) { Debug.LogWarning("[Bildirim] " + error.Message); }
@@ -258,7 +387,7 @@ namespace RepairTown
                 iOSNotificationCenter.RemoveAllScheduledNotifications();
                 iOSNotificationCenter.RemoveAllDeliveredNotifications();
                 if (!leaving) return;
-                iOSNotificationCenter.ScheduleNotification(new iOSNotification { Identifier = "rt_gold", Title = T("title"), Body = T("notifyGold"), ShowInForeground = false, Trigger = new iOSNotificationTimeIntervalTrigger { TimeInterval = TimeSpan.FromHours(3), Repeats = false } });
+                iOSNotificationCenter.ScheduleNotification(new iOSNotification { Identifier = "rt_gold", Title = T("title"), Body = save.language == "tr" ? "Yeni vardiyan hazır." : "Your next shift is ready.", ShowInForeground = false, Trigger = new iOSNotificationTimeIntervalTrigger { TimeInterval = TimeSpan.FromHours(3), Repeats = false } });
                 iOSNotificationCenter.ScheduleNotification(new iOSNotification { Identifier = "rt_daily", Title = T("title"), Body = T("notifyDaily"), ShowInForeground = false, Trigger = new iOSNotificationTimeIntervalTrigger { TimeInterval = TimeSpan.FromHours(22), Repeats = false } });
             }
             catch (Exception error) { Debug.LogWarning("[Bildirim] " + error.Message); }

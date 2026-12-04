@@ -341,6 +341,7 @@ namespace RepairTown
         private void AdvanceTutorial()
         {
             save.tutorialStep++;
+            save.tutorialFurthestStep = Mathf.Max(save.tutorialFurthestStep, save.tutorialStep);
             tutorialClick = null;
             PlaySound(purchaseSound);
             Haptics.Tap();
@@ -353,6 +354,7 @@ namespace RepairTown
             if (goalsPanel.activeSelf) goalsPanel.SetActive(false);
             save.guideDone = true;
             save.tutorialStep = TutorialFinished;
+            if (save.tutorialFurthestStep == TutorialFinished - 1) save.tutorialFurthestStep = TutorialFinished;
             tutorialRepairCustomer = null;
             tutorialClick = null;
             tutorialRoot.gameObject.SetActive(false);
@@ -375,6 +377,7 @@ namespace RepairTown
         private IEnumerator RunTutorialTest()
         {
             float deadline = Time.realtimeSinceStartup + 165f;
+            float openingTime = Time.time;
             string dir = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Screenshots/v36-tutorial"));
             Directory.CreateDirectory(dir);
             int photographed = -1;
@@ -421,7 +424,7 @@ namespace RepairTown
                 }
                 ExecuteEvents.Execute(tutorialTarget.gameObject, pointer, ExecuteEvents.pointerClickHandler);
                 actions++;
-                Debug.Log("[Tutorial test] step=" + step + " next=" + save.tutorialStep);
+                Debug.Log("[Tutorial test] step=" + step + " next=" + save.tutorialStep + " sec=" + (Time.time - openingTime).ToString("F1"));
                 yield return new WaitForSecondsRealtime(0.35f);
                 if (step == 4 && save.tutorialStep == 5)
                 {

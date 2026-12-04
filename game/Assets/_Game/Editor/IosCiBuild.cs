@@ -49,6 +49,8 @@ namespace RepairTown.EditorTools
                 // Keep Unity's splash: it puts frames on screen while the heavy first scene starts (iOS kills apps
                 // that show nothing for too long at launch).
                 PlayerSettings.SplashScreen.show = true;
+                Unity.Notifications.NotificationSettings.iOSSettings.RequestAuthorizationOnAppLaunch = false;
+                Unity.Notifications.NotificationSettings.iOSSettings.AddRemoteNotificationCapability = false;
                 PlayerSettings.iOS.targetOSVersionString = "15.0";
                 PlayerSettings.iOS.appleDeveloperTeamID = teamId.Trim();
                 bool manual = !string.IsNullOrWhiteSpace(profileId);

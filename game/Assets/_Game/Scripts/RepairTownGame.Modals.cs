@@ -131,7 +131,7 @@ namespace RepairTown
             Outline outline = labels["offlineAmount"].gameObject.AddComponent<Outline>();
             outline.effectColor = new Color(0.45f, 0.24f, 0.04f, 0.9f);
             outline.effectDistance = new Vector2(2.5f, -2.5f);
-            ModalLabel("offlineBody", new Vector2(0f, -55f), new Vector2(600f, 50f), 24, Road, card);
+            ModalLabel("offlineBody", new Vector2(0f, -63f), new Vector2(610f, 63f), 24, Road, card);
             MakeButton("offlineDouble", "", new Vector2(0f, -145f), new Vector2(560f, 86f), DoubleOfflineReward, false, Gold, false, card);
             MakeButton("offlineCollect", "", new Vector2(0f, -245f), new Vector2(560f, 72f), () => offlinePanel.SetActive(false), false, Teal, false, card);
         }

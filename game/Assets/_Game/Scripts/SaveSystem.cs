@@ -85,6 +85,15 @@ namespace RepairTown
         public int shiftChoice;
         public bool shiftChoicePending;
         public long shiftLastMilestone;
+        public bool reminderOptIn;
+        public bool reminderAsked;
+        public int firstOpenDay;
+        public int returnDayMask;
+        public int tutorialFurthestStep;
+        public long firstBenchPlaySeconds = -1;
+        public int shiftStarsEarned;
+        public int rewardedAdOffers;
+        public int rewardedAdCompletions;
         public bool shiftBenchEventStarted;
         public bool hapticsOff; // false = haptics on, also for saves written before this field
         public int dayCycleMode;

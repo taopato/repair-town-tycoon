@@ -41,7 +41,7 @@ namespace RepairTown
         private void WatchDiamondAd()
         {
             if (MonetizationRules.DiamondAdsLeft(save, DateTime.UtcNow) <= 0) { Notice(T("adDiamondsDone")); return; }
-            AdService.ShowRewarded(earned =>
+            ShowTrackedRewardedAd(earned =>
             {
                 if (!earned) { Notice(T("adNoReward")); return; }
                 if (!MonetizationRules.GrantAdDiamonds(save, DateTime.UtcNow)) return;
@@ -55,10 +55,11 @@ namespace RepairTown
         private void DoubleOfflineReward()
         {
             if (offlineDoubled) return;
-            AdService.ShowRewarded(earned =>
+            ShowTrackedRewardedAd(earned =>
             {
                 if (!earned) { Notice(T("adNoReward")); return; }
                 offlineDoubled = true;
+                GrantReturnAdBoost();
                 PlayerProfileStats.CreditCoins(save, offlineEarned);
                 PlaySound(rewardSound);
                 offlinePanel.SetActive(false);
@@ -262,9 +263,12 @@ namespace RepairTown
             labels["storeClose"].text = T("continue");
 
             labels["welcomeBack"].text = T("welcomeBack");
-            labels["offlineBody"].text = T("offlineEarned");
+            bool tr = save.language == "tr";
+            int waiting = shops[0].queue.Count;
+            labels["offlineBody"].text = (tr ? "Sen yokken kazanılan altın" : "Gold earned while away")
+                + (waiting > 0 ? (tr ? "\nMüşteriler sırada: " : "\nCustomers waiting: ") + waiting : "");
             labels["offlineAmount"].text = "+" + offlineEarned.ToString("N0") + " " + T("coins");
-            labels["offlineDouble"].text = AdService.RewardedReady ? T("offlineDouble") : T("adLoading");
+            labels["offlineDouble"].text = AdService.RewardedReady ? (tr ? "Reklam · 2× ödül ve 4 sa kazanç" : "Ad · 2× reward and 4 h boost") : T("adLoading");
             buttons["offlineDouble"].interactable = AdService.RewardedReady && !offlineDoubled;
             labels["offlineCollect"].text = T("offlineCollect");
             RefreshLotBubbleText();
@@ -377,6 +381,19 @@ namespace RepairTown
                 bool welcome = offlinePanel.activeSelf && buttons["offlineDouble"].interactable;
                 buttons["offlineDouble"].onClick.Invoke();
                 welcome &= save.coins == coinsBefore + 500 && !offlinePanel.activeSelf;
+                bool fourHours = MonetizationRules.BoostRemaining(save, DateTime.UtcNow) > TimeSpan.FromMinutes(239);
+                bool tracked = save.rewardedAdOffers > 0 && save.rewardedAdCompletions == save.rewardedAdOffers;
+                ShopRuntime first = shops[0];
+                SeedOpeningQueue();
+                while (first.queue.Count < first.queueLimit)
+                {
+                    int before = first.queue.Count;
+                    Spawn(first);
+                    if (first.queue.Count == before) break;
+                }
+                SelectShop(0);
+                SpeedQueueWithRewardedAd();
+                bool queueBoost = Time.time < queueRushUntil[0] && !QueueReadyForAd(0);
 
                 OpenStore();
                 bool store = shopPanel != null ? shopPanel.activeSelf : storePanel.activeSelf;
@@ -406,8 +423,8 @@ namespace RepairTown
                 buttons["decor"].onClick.Invoke();
                 bool decor = shops[0].state.decorLevel == 1 && shops[0].decor[0].activeSelf && !shops[0].decor[1].activeSelf
                     && RewardForShop(shops[0]) >= rewardBefore;
-                bool passed = boostButton && boost && adDiamonds && gems && removeAds && welcome && store && bubbles && campaigns && decor;
-                Debug.Log((passed ? "PASS" : "FAIL") + " Unity monetization test: boostButton=" + boostButton + ", boost=" + boost + ", adDiamonds=" + adDiamonds + ", gems=" + gems + ", removeAds=" + removeAds + ", welcome=" + welcome + ", store=" + store + ", bubbles=" + bubbles + ", campaigns=" + campaigns + ", decor=" + decor);
+                bool passed = boostButton && boost && adDiamonds && gems && removeAds && welcome && store && bubbles && campaigns && decor && fourHours && tracked && queueBoost;
+                Debug.Log((passed ? "PASS" : "FAIL") + " Unity monetization test: boostButton=" + boostButton + ", boost=" + boost + ", adDiamonds=" + adDiamonds + ", gems=" + gems + ", removeAds=" + removeAds + ", welcome=" + welcome + ", store=" + store + ", bubbles=" + bubbles + ", campaigns=" + campaigns + ", decor=" + decor + ", fourHours=" + fourHours + ", tracked=" + tracked + ", queueAd=" + queueBoost);
                 Application.Quit(passed ? 0 : 1);
             }
             catch (Exception error) { Debug.LogError("FAIL Unity monetization test: " + error); Application.Quit(1); }

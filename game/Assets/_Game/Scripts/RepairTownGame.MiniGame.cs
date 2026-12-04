@@ -78,7 +78,7 @@ namespace RepairTown
             if (MiniGameRules.AdPlaysLeft(save, now) <= 0) { Notice(T("miniNoPlays")); return; }
             miniAdPending = true;
             RefreshMiniGameUi();
-            AdService.ShowRewarded(earned =>
+            ShowTrackedRewardedAd(earned =>
             {
                 miniAdPending = false;
                 if (!earned) Notice(T("adNoReward"));

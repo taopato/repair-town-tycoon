@@ -162,6 +162,7 @@ namespace RepairTown
             MakeButton("shiftNext", "", new Vector2(0f, -269f), new Vector2(560f, 76f), StartShift, false, Teal, false, card);
             MakeButton("shiftClose", "", new Vector2(0f, -361f), new Vector2(440f, 66f), () => shiftPanel.SetActive(false), false, Navy, false, card);
             BuildShiftChoices(card);
+            BuildReturnOffers(card);
             Transform goals = goalsPanel.transform.GetChild(0);
             RectTransform close = (RectTransform)buttons["goalsClose"].transform;
             close.anchoredPosition = new Vector2(151f, -361f);
@@ -235,6 +236,7 @@ namespace RepairTown
                 if (save.shiftRepairs >= ShiftRepairGoal) stars++;
                 if (save.shiftRepairs >= ShiftRepairGoal && save.shiftLosses <= 2 && save.shiftVipRepairs > 0) stars++;
                 save.shiftResultStars = stars;
+                save.shiftStarsEarned += stars;
                 GrantShiftReputation(stars);
                 save.shiftChoicePending = true;
                 save.shiftResultGold = CityRules.ScaleReward(30L * stars, save.cityIndex);
@@ -309,6 +311,7 @@ namespace RepairTown
             labels["shiftNext"].text = tr ? "Sonraki vardiya" : "Next shift";
             labels["shiftClose"].text = tr ? "Kasabaya dön" : "Back to town";
             RefreshShiftChoices();
+            RefreshReturnOffers();
             rewardPopups?.Clear();
             if (noticeToast != null) noticeToast.SetActive(false);
             noticeUntil = 0f;

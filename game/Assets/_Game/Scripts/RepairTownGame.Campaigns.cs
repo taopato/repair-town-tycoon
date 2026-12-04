@@ -54,7 +54,7 @@ namespace RepairTown
             if (!CampaignRules.CanStart(save, kind, now)) { Notice(T("campaignRunning")); return; }
             if (campaign.rewardedVideo)
             {
-                AdService.ShowRewarded(earned =>
+                ShowTrackedRewardedAd(earned =>
                 {
                     if (!earned) { Notice(T("adNoReward")); return; }
                     LaunchCampaign(kind);

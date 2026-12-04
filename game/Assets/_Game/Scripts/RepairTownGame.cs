@@ -384,7 +384,11 @@ namespace RepairTown
             BootMark("core:start");
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont, () => ShiftReportOpen);
             RefreshAll();
-            if (!smokeMode && !renderMode) StartCoroutine(ShowBrandSplash());
+            if (!smokeMode && !renderMode)
+            {
+                RecordReturnDay();
+                StartCoroutine(ShowBrandSplash());
+            }
             if (!smokeMode && !renderMode) StartMonetization(false);
             if (!smokeMode && !renderMode && string.IsNullOrEmpty(save.companyName)) OpenCompanyPanel();
             if (!smokeMode && !renderMode && MonetizationRules.OfflineDoubleOffered(offlineEarned)) ShowWelcomeBack();
@@ -1103,6 +1107,7 @@ namespace RepairTown
             }
             UpdateCamera(dt);
             TickRepairPrompt();
+            RefreshQueueAd();
             SafeTick("Şehir", tickCity, dt);
             SafeTick("Yayalar", tickWalkers, dt);
             SafeTick("Trafik", tickTraffic, dt);
@@ -2637,7 +2642,7 @@ namespace RepairTown
                     station.followUpTapped = true;
                 }
                 if (TutorialRepairReady && shop.index == 0 && repairing && !station.activeBoosted && station.remaining <= station.total * 0.5f) continue;
-                if (!station.AdvanceRepair(dt * BenchFactor(shop, i) * (station.activeBoosted ? 2f : 1f))) continue;
+                if (!station.AdvanceRepair(dt * BenchFactor(shop, i) * (Time.time < queueRushUntil[shop.index] ? 2.5f : 1f) * (station.activeBoosted ? 2f : 1f))) continue;
                 CustomerAgent customer = station.customer;
                 if (customer.TryMarkPaid())
                 {
@@ -2748,6 +2753,7 @@ namespace RepairTown
 
         private void CompleteStationPurchase(ShopRuntime shop)
         {
+            if (shop.index == 0 && save.firstBenchPlaySeconds < 0) save.firstBenchPlaySeconds = save.playSeconds;
             PlaySound(purchaseSound);
             shop.building.transform.Find(shop.titleKey + " station " + shop.state.stations).gameObject.SetActive(true);
             if (shop.futureStationMarkers != null) shop.futureStationMarkers[shop.state.stations - 2].SetActive(false);
