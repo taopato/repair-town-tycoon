@@ -10,8 +10,7 @@ namespace RepairTown
     {
         private GameObject loginPanel;
         private static readonly System.Globalization.CultureInfo TrCulture = new System.Globalization.CultureInfo("tr-TR");
-        private Button workshopCornerHud;
-        private static Sprite gamepadSprite, ratingStarSprite, checkSprite;
+        private static Sprite ratingStarSprite, checkSprite;
 
         private string AT(string key)
         {
@@ -53,33 +52,12 @@ namespace RepairTown
             ModalLabel(key, new Vector2(-20f, y), new Vector2(560f, 62f), 38, Color.white, card);
         }
 
-        private void BuildArcade()
-        {
-            workshopCornerHud = MakeButton("arcadeHud", "", Vector2.zero, new Vector2(96f, 96f), OpenMiniGame, false, Teal);
-            RectTransform hud = workshopCornerHud.GetComponent<RectTransform>();
-            hud.anchorMin = hud.anchorMax = Vector2.zero;
-            hud.pivot = new Vector2(0.5f, 0.5f);
-            hud.anchoredPosition = new Vector2(62f, bottomCardTop + 224f);
-            Image face = workshopCornerHud.GetComponent<Image>();
-            face.sprite = DiscSprite();
-            face.type = Image.Type.Simple;
-            UiPart("Workshop Corner rim", hud, Vector2.zero, hud.sizeDelta, RingSprite(), new Color(1f, 1f, 1f, 0.85f));
-            UiPart("Gamepad", hud, Vector2.zero, new Vector2(62f, 62f), GamepadSprite(), Color.white);
-        }
+        private void BuildArcade() => BuildArcadeCorner();
 
         private bool ArcadePanelOpen()
         {
-            return (miniGamePanel != null && miniGamePanel.activeSelf) || (loginPanel != null && loginPanel.activeSelf);
-        }
-
-        private void TickWorkshopCornerHud()
-        {
-            if (workshopCornerHud == null) return;
-            bool visible = !TutorialActive && !AnyPanelOpen();
-            if (workshopCornerHud.gameObject.activeSelf != visible) workshopCornerHud.gameObject.SetActive(visible);
-            if (!visible) return;
-            bool ready = MiniGameRules.FreePlaysLeft(save, DateTime.UtcNow) > 0;
-            workshopCornerHud.image.color = ready ? Color.Lerp(Teal, Gold, 0.2f + 0.15f * Mathf.Sin(Time.unscaledTime * 3f)) : Teal;
+            return (miniGamePanel != null && miniGamePanel.activeSelf) || (loginPanel != null && loginPanel.activeSelf)
+                || (arcadeCornerPanel != null && arcadeCornerPanel.activeSelf) || (conveyorPanel != null && conveyorPanel.activeSelf);
         }
 
         // ---------- Quick Fix as a dial ----------
@@ -319,7 +297,8 @@ namespace RepairTown
 
         private void TickArcade(float dt)
         {
-            TickWorkshopCornerHud();
+            TickArcadeCorner();
+            TickConveyor(dt);
             TickShopTabBadge();
             if (miniGamePanel != null && miniGamePanel.activeSelf) DialTick();
         }
@@ -327,25 +306,10 @@ namespace RepairTown
         private void RefreshArcadeUi()
         {
             RefreshLoginCalendar();
+            RefreshConveyorUi();
         }
 
         // ---------- icons ----------
-
-        private static Sprite GamepadSprite()
-        {
-            if (gamepadSprite != null) return gamepadSprite;
-            gamepadSprite = SmoothSprite(96, (x, y) =>
-            {
-                float lx = x - 30f, ly = y - 44f, rx = x - 66f, ry = y - 44f;
-                bool grips = lx * lx / 400f + ly * ly / 324f <= 1f || rx * rx / 400f + ry * ry / 324f <= 1f;
-                bool bridge = x >= 30f && x <= 66f && y >= 32f && y <= 60f;
-                bool dpad = (Mathf.Abs(x - 30f) < 3.5f && Mathf.Abs(y - 47f) < 10f) || (Mathf.Abs(y - 47f) < 3.5f && Mathf.Abs(x - 30f) < 10f);
-                bool buttonA = (x - 70f) * (x - 70f) + (y - 52f) * (y - 52f) < 16f;
-                bool buttonB = (x - 61f) * (x - 61f) + (y - 42f) * (y - 42f) < 16f;
-                return (grips || bridge) && !dpad && !buttonA && !buttonB;
-            });
-            return gamepadSprite;
-        }
 
         private static Sprite RatingStarSprite()
         {

@@ -230,7 +230,9 @@ namespace RepairTown
             helmetTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--helmet-test") >= 0;
             themeTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--theme-test") >= 0;
             wheelTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--wheel-test") >= 0;
-            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode) renderPortraitMode = true;
+            conveyorTestMode = !Application.isMobilePlatform &&
+                (Array.IndexOf(Environment.GetCommandLineArgs(), "--conveyor-test") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "--minigame-test") >= 0);
+            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode) renderPortraitMode = true;
             renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -413,6 +415,7 @@ namespace RepairTown
             if (helmetTestMode) { StartCoroutine(RunHelmetTest()); return; }
             if (themeTestMode) { StartCoroutine(RunThemeTest()); return; }
             if (wheelTestMode) { StartCoroutine(RunWheelTest()); return; }
+            if (conveyorTestMode) { StartCoroutine(RunConveyorTest()); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
             if (eventTestMode) { StartCoroutine(RunCourierTest()); return; }
@@ -1271,7 +1274,8 @@ namespace RepairTown
         {
             if (TutorialActive || ShiftReportOpen || photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
             if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
-            if (TryOpenCourierPackage(screenPosition) || TryRescueUrgentFromScreen(screenPosition)) return;
+            if (ArcadePanelOpen()) return;
+            if (TryOpenCourierPackage(screenPosition) || TryRescueUrgentFromScreen(screenPosition) || TryOpenArcadeCorner(screenPosition)) return;
             if (cameraController.ZoomedIn && selectedResaleStore < 0
                 && (TryTapActiveRepairFromScreen(shops[selectedShop], screenPosition)
                     || TryWelcomeCustomer(shops[selectedShop], screenPosition))) return;
@@ -3625,7 +3629,7 @@ namespace RepairTown
             AddModalHeader(card.transform, new Vector2(0f, 380f), new Vector2(700f, 92f));
             ModalLabel("rewardsTitle", new Vector2(0, 380), new Vector2(630, 65), 37, Color.white, card.transform);
             ModalLabel("rewardsHint", new Vector2(0, 305), new Vector2(630, 70), 23, Road, card.transform);
-            MakeButton("miniGameLink", "", new Vector2(0, 210), new Vector2(570, 80), OpenMiniGame, false, Coral, false, card.transform);
+            MakeButton("miniGameLink", "", new Vector2(0, 210), new Vector2(570, 80), OpenArcadeCorner, false, Coral, false, card.transform);
             StyleUpgradeRow("miniGameLink", 5, Coral);
             MakeButton("dailyDiamond", "", new Vector2(0, 110), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
             MakeButton("adDiamonds", "", new Vector2(0, 10), new Vector2(570, 80), WatchDiamondAd, false, Gold, false, card.transform);
@@ -4474,6 +4478,7 @@ namespace RepairTown
                 case "companyIconLabel": return tr ? "Logo simgesi" : "Logo emblem";
                 case "companyEmptyHint": return tr ? "Örnek: Çetintürk yaz, tabelada Çetintürk Telefon Servisi olsun" : "Example: type Smith for Smith Phone Repair";
                 case "companyDone": return tr ? "Kaydet ve devam et" : "Save and continue";
+                case "arcadeCorner": return tr ? "Atölye Köşesi" : "Workshop Corner";
                 case "miniGameRow": return tr ? "Usta Çarkı" : "Master Wheel";
                 case "miniTitle": return tr ? "USTA ÇARKI" : "MASTER WHEEL";
                 case "miniHint": return tr ? "İbre yeşildeyken dokun. Altın çizgi mükemmel vuruş, art arda isabet seriyi büyütür." : "Tap in the green. Hit the gold stripe for a perfect and chain hits for a streak.";

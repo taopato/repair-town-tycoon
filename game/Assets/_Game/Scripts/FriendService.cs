@@ -13,6 +13,9 @@ namespace RepairTown
     [Serializable] public sealed class FriendClaimResult { public int count; public int remaining; }
     [Serializable] public sealed class FriendAddResult { public string playerId = ""; public string name = ""; public string city = ""; }
     [Serializable] internal sealed class FriendRegisterResult { public string playerId = ""; public string code = ""; public string token = ""; }
+    [Serializable] public sealed class ConveyorFriendScore { public string name = ""; public int score; }
+    [Serializable] public sealed class ConveyorLeaderboard { public List<ConveyorFriendScore> scores = new List<ConveyorFriendScore>(); }
+    [Serializable] internal sealed class ConveyorScoreRequest { public string token; public int score; }
     [Serializable] public sealed class FriendErrorResult { public string error = ""; }
     [Serializable] internal sealed class FriendRegisterRequest { public string deviceId; public string name; public string city; }
     [Serializable] internal sealed class FriendProfileRequest { public string token; public string name; public string city; }
@@ -127,6 +130,11 @@ namespace RepairTown
         public void ClaimGifts(int max, Action<bool, FriendClaimResult, string> done)
         {
             Post("/v1/gifts/claim", new FriendClaimRequest { token = Token, max = max }, done);
+        }
+
+        public void LoadConveyorLeaderboard(int best, Action<bool, ConveyorLeaderboard, string> done)
+        {
+            Post("/v1/conveyor/leaderboard", new ConveyorScoreRequest { token = Token, score = best }, done);
         }
 
         private void Post<T>(string path, object body, Action<bool, T, string> done) where T : class

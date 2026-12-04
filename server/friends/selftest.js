@@ -76,6 +76,17 @@ async function main() {
     const viaHeader = await call('GET', '/v1/friends', undefined, { Authorization: 'Bearer ' + b.token });
     assert.strictEqual(viaHeader.body.friends[0].name, 'Usta Ali', 'karşılıklı arkadaşlık');
 
+    const rank = (token, score) => call('POST', '/v1/conveyor/leaderboard', { token, score });
+    assert.strictEqual((await rank('f'.repeat(64), 30)).status, 401);
+    assert.strictEqual((await rank(a.token, -1)).status, 400);
+    assert.strictEqual((await rank(a.token, 1101)).status, 400);
+    assert.strictEqual((await rank(b.token, 73)).status, 200);
+    assert.strictEqual((await rank(a.token, 41)).status, 200);
+    const ranked = (await rank(a.token, 22)).body.scores;
+    assert.deepStrictEqual(ranked.map((row) => row.score), [73, 41]);
+    assert.ok(ranked.every((row) => Object.keys(row).sort().join(',') === 'name,score'));
+    assert.deepStrictEqual((await rank(c.token, 0)).body.scores.map((row) => row.score), [41]);
+
     let s = await call('POST', '/v1/gifts/send', { token: a.token, playerId: b.playerId });
     assert.deepStrictEqual([s.body.sentToday, s.body.bonusEarned], [1, false]);
     assert.strictEqual((await call('POST', '/v1/gifts/send', { token: a.token, playerId: b.playerId })).body.error, 'already_sent');

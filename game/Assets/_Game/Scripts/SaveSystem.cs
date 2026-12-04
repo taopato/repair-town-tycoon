@@ -66,6 +66,12 @@ namespace RepairTown
         public long miniGameDayUtcTicks;
         public int miniGameFreeUsed;
         public int miniGameAdUsed;
+        public long conveyorPlayDay;
+        public int conveyorFree;
+        public int conveyorAds;
+        public long conveyorScoreWeek;
+        public int conveyorWeeklyBest;
+        public int conveyorChestParts;
         public int cityIndex;
         public long[] campaignUntilUtcTicks = new long[CampaignRules.KindCount];
         public long lowGraphicsUntilUtcTicks;

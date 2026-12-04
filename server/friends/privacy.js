@@ -3,7 +3,7 @@
 //   https://<alan-adı>/repairtown/api/privacy
 // İletişim satırı PRIVACY_CONTACT ortam değişkeninden gelir; boşsa mağaza sayfasındaki geliştirici iletişimi gösterilir.
 
-const UPDATED = '3 Aralık 2026 / December 3, 2026';
+const UPDATED = '4 Aralık 2026 / December 4, 2026';
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -23,6 +23,8 @@ function turkish(contact) {
 
 <h3>Arkadaş ve hediye özelliği</h3>
 <p>Arkadaş özelliğini kullandığınızda sunucumuza şunlar gönderilir: takma adınız, şehir adınız, cihaza özgü rastgele bir kimliğin tek yönlü özeti (SHA-256; ham kimlik saklanmaz), arkadaş kodunuz, arkadaş listeniz ve gönderilen/alınan hediyeler. Bu veriler yalnızca arkadaş ve hediye özelliğini çalıştırmak için kullanılır, satılmaz ve reklam için kullanılmaz. Gerçek adınızı, e-postanızı veya telefon numaranızı sormayız.</p>
+
+<p>Konveyör arkadaş sıralamasını açtığınızda haftanın en iyi skorunuz arkadaş profilinizle eşleşir. Sıralamada yalnızca arkadaşlarınız takma adınızı ve skorunuzu görür.</p>
 
 <h3>Hata raporları</h3>
 <p>Oyun açılışta çökerse, hatanın çözülmesi için cihaz modeli, işletim sistemi sürümü, bellek miktarı, uygulama sürümü ve son birkaç teknik günlük satırı sunucumuza gönderilir. Kişisel bilgi içermez.</p>
@@ -54,6 +56,8 @@ function english(contact) {
 
 <h3>Friends and gifts</h3>
 <p>If you use the friends feature, our server receives: your nickname, your city name, a one-way hash (SHA-256) of a random device-specific identifier (the raw identifier is not stored), your friend code, your friend list and the gifts you send or receive. This data is used only to run the friends and gifts feature; it is not sold and not used for advertising. We never ask for your real name, email address or phone number.</p>
+
+<p>When you open the Conveyor friend rankings, your best score for the week is linked to your friends profile. Only your friends can see your nickname and score in the rankings.</p>
 
 <h3>Crash reports</h3>
 <p>If the game crashes at launch, we receive the device model, operating system version, memory size, app version and the last few technical log lines so the problem can be fixed. No personal information is included.</p>

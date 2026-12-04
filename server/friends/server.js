@@ -197,6 +197,25 @@ const routes = {
     return { ok: true };
   },
 
+  'POST /v1/conveyor/leaderboard': (body, me) => {
+    if (!Number.isInteger(body.score) || body.score < 0 || body.score > 1100) fail(400, 'bad_score');
+    const day = new Date();
+    day.setUTCHours(0, 0, 0, 0);
+    day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
+    const week = day.toISOString().slice(0, 10);
+    if (body.score > 0 && (me.conveyorWeek !== week || body.score > me.conveyorBest)) {
+      me.conveyorWeek = week;
+      me.conveyorBest = body.score;
+      markDirty();
+    }
+    const scores = [me.id, ...me.friends]
+      .map((id) => db.players[id])
+      .filter((p) => p && p.conveyorWeek === week && Number.isInteger(p.conveyorBest) && p.conveyorBest > 0)
+      .map((p) => ({ name: p.name, score: p.conveyorBest }))
+      .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
+    return { scores };
+  },
+
   'GET /v1/friends': (body, me) => {
     const day = today();
     const friends = me.friends.map((id) => db.players[id]).filter(Boolean).map((p) => ({

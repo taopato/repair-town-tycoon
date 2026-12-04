@@ -206,12 +206,12 @@ namespace RepairTown
 
         private void CountShiftLoss()
         {
-            if (ShiftRunning) save.shiftLosses++;
+            if (ShiftRunning && !miniRunning && !conveyorRunning) save.shiftLosses++;
         }
 
         private void CountShiftRepair(bool vip)
         {
-            if (!ShiftRunning) return;
+            if (!ShiftRunning || miniRunning || conveyorRunning) return;
             save.shiftRepairs++;
             if (vip) save.shiftVipRepairs++;
         }
@@ -227,7 +227,7 @@ namespace RepairTown
 
         private void TickShift(float dt)
         {
-            if (!ShiftRunning || TutorialActive || miniRunning || (smokeMode || renderMode) && !shiftTestMode) return;
+            if (!ShiftRunning || TutorialActive || miniRunning || conveyorRunning || (smokeMode || renderMode) && !shiftTestMode) return;
             save.shiftSeconds = Mathf.Max(0f, save.shiftSeconds - dt);
             if (save.shiftSeconds == 0f)
             {

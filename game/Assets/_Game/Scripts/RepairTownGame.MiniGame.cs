@@ -22,6 +22,7 @@ namespace RepairTown
         private int miniDeviceSeed;
         private float miniRoundSeconds;
         private bool wheelTestMode;
+        private bool wheelTestPassed;
         private AudioClip miniMissTone;
         private readonly AudioClip[] miniHitTones = new AudioClip[MiniGameRules.Rounds];
         private float miniTime;
@@ -74,6 +75,7 @@ namespace RepairTown
         private void OpenMiniGame()
         {
             if (rewardsPanel != null) rewardsPanel.SetActive(false);
+            if (arcadeCornerPanel != null) arcadeCornerPanel.SetActive(false);
             miniRunning = false;
             miniResult = "";
             miniGamePanel.SetActive(true);
@@ -208,7 +210,7 @@ namespace RepairTown
             miniMarker.anchoredPosition = new Vector2(miniMarkerValue * MiniBarWidth, 0f);
         }
 
-        private System.Collections.IEnumerator RunWheelTest()
+        private System.Collections.IEnumerator RunWheelTest(bool quit = true)
         {
             DateTime now = DateTime.UtcNow;
             save.miniGameDayUtcTicks = 0;
@@ -246,7 +248,10 @@ namespace RepairTown
             bool pass = started && devices && paid && limits && shot;
             Debug.Log((pass ? "PASS" : "FAIL") + " wheel-test: started=" + started + " different devices=" + devices
                 + " payment=" + paid + " limits=" + limits + " frame=" + shot);
-            Application.Quit(pass ? 0 : 1);
+            wheelTestPassed = pass;
+            miniGamePanel.SetActive(false);
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            if (quit) Application.Quit(pass ? 0 : 1);
         }
 
         private void RefreshMiniGameUi()
@@ -255,7 +260,7 @@ namespace RepairTown
             DateTime now = DateTime.UtcNow;
             int free = MiniGameRules.FreePlaysLeft(save, now);
             int ads = MiniGameRules.AdPlaysLeft(save, now);
-            labels["miniGameLink"].text = T("miniGameRow") + "  (" + free + "/" + MiniGameRules.FreePlaysPerDay + ")";
+            labels["miniGameLink"].text = T("arcadeCorner");
             labels["miniTitle"].text = T("miniTitle");
             labels["miniHint"].text = T("miniHint");
             labels["miniTap"].text = T("miniTap");
