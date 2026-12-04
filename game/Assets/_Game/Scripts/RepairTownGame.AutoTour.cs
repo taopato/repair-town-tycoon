@@ -16,7 +16,7 @@ namespace RepairTown
         {
             if (!File.Exists(TourFlag)) return;
             string stage = File.ReadAllText(TourFlag).Trim();
-            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "input" ? AutoTourInput() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : stage == "urgent" ? AutoTourUrgent() : stage == "combo" ? AutoTourCombo() : stage == "crowd" ? AutoTourCrowd() : AutoTour());
+            StartCoroutine(stage == "stage2" ? AutoTourAfterLayout() : stage == "usta" ? AutoTourUsta() : stage == "input" ? AutoTourInput() : stage == "signs" ? AutoTourSigns() : stage == "guide" ? AutoTourGuide() : stage == "pads" ? AutoTourPads() : stage == "urgent" ? AutoTourUrgent() : stage == "combo" ? AutoTourCombo() : stage == "crowd" ? AutoTourCrowd() : stage == "active" ? AutoTourActiveRepair() : AutoTour());
         }
 
         private void TourClosePanels()
@@ -382,6 +382,51 @@ namespace RepairTown
             TickCombo(0.1f);
             bool ended = !FireActive && ApplyFireIncome(100) == 100;
             Debug.Log((accumulated && started && ended ? "PASS" : "FAIL") + " combo tour: meter=" + accumulated + " fire=" + started + " ended=" + ended);
+            File.Delete(TourFlag);
+        }
+
+        private IEnumerator AutoTourActiveRepair()
+        {
+            yield return new WaitForSecondsRealtime(5f);
+            TourClosePanels();
+            ShopRuntime shop = shops[0];
+            if (save.managers != null && save.managers.Length > 0) save.managers[0] = false;
+            cameraController.ZoomToShop(shop.center);
+            yield return new WaitForSecondsRealtime(1f);
+            StationController station = null;
+            float deadline = Time.time + 60f;
+            while (Time.time < deadline)
+            {
+                foreach (StationController candidate in shop.stations)
+                    if (candidate.customer != null && candidate.customer.phase == CustomerPhase.Repairing &&
+                        !candidate.activeBoosted && Time.time <= candidate.activePromptUntil && candidate.remaining > 2f)
+                    { station = candidate; break; }
+                if (station != null) break;
+                yield return null;
+            }
+            if (station == null)
+            {
+                Debug.Log("FAIL active repair tour: no repair prompt within 60 seconds");
+                File.Delete(TourFlag);
+                yield break;
+            }
+            Directory.CreateDirectory(TourDir);
+            ScreenCapture.CaptureScreenshot(Path.Combine(TourDir, "v33-active-before.png"));
+            int jobsBefore = completedJobs;
+            float remainingBefore = station.remaining;
+            float expectedRate = BenchFactor(shop, shop.stations.IndexOf(station)) * 2f;
+            bool tapped = TryTapActiveRepair(shop, station.position);
+            bool boosted = station.activeBoosted && station.activeTip;
+            ScreenCapture.CaptureScreenshot(Path.Combine(TourDir, "v33-active-after.png"));
+            yield return new WaitForSecondsRealtime(0.35f);
+            bool faster = station.remaining < remainingBefore - 0.25f * expectedRate;
+            deadline = Time.time + 35f;
+            while (Time.time < deadline && completedJobs == jobsBefore) yield return null;
+            bool completed = completedJobs > jobsBefore;
+            bool passed = tapped && boosted && faster && completed;
+            Debug.Log((passed ? "PASS" : "FAIL") + " active repair tour: tapped=" + tapped +
+                " boosted=" + boosted + " faster=" + faster + " completed=" + completed +
+                " delta=" + (remainingBefore - station.remaining).ToString("F2") + " rate=" + expectedRate.ToString("F2"));
             File.Delete(TourFlag);
         }
 

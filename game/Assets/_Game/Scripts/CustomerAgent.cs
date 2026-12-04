@@ -132,6 +132,10 @@ namespace RepairTown
                 float renovationSpeed = shop.index == 0 ? BuildingInvestment.RepairFactor(save.applianceRenovation) : 1f;
                 station.total = repairSeconds / (EconomyRules.RepairSpeedFactor(shop.state, skill) * renovationSpeed * PartsBoostFactor());
                 station.remaining = station.total;
+                station.activePromptUntil = Time.time + 2f;
+                station.activePromptShown = false;
+                station.activeBoosted = false;
+                station.activeTip = false;
                 carriedItem.SetParent(station.itemAnchor, false);
                 PlaceOnBench(carriedItem, itemKind);
                 station.progressTrack.SetActive(true);

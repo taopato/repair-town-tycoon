@@ -1227,6 +1227,7 @@ namespace RepairTown
             {
                 if (Mathf.Abs(point.x - shop.center.x) > 5f || Mathf.Abs(point.z - shop.center.z) > 5f) continue;
                 SelectShop(shop.index);
+                if (TryTapActiveRepair(shop, point)) return;
                 if (TryTapPartsRack(shop, point)) return;
                 // From the town view a tap glides into the shop and opens its upgrades straight away.
                 if (!cameraController.ZoomedIn)
@@ -1277,6 +1278,30 @@ namespace RepairTown
                 return;
             }
             if (cameraController.ZoomedIn) cameraController.ZoomOut();
+        }
+
+        // A short optional action on the real bench; missed timing never penalises idle play.
+        private bool TryTapActiveRepair(ShopRuntime shop, Vector3 point)
+        {
+            if (!cameraController.ZoomedIn || !shop.state.unlocked) return false;
+            for (int i = 0; i < shop.state.stations; i++)
+            {
+                StationController station = shop.stations[i];
+                if (station.customer == null || station.customer.phase != CustomerPhase.Repairing) continue;
+                Vector3 spot = station.position;
+                float dx = point.x - spot.x, dz = point.z - spot.z;
+                if (dx * dx + dz * dz > 1.5f * 1.5f) continue;
+                if (!station.activeBoosted && Time.time <= station.activePromptUntil)
+                {
+                    station.activeBoosted = true;
+                    station.activeTip = true;
+                    station.progressFill.GetComponent<Renderer>().sharedMaterial = MaterialFor(new Color(1f, 0.78f, 0.28f));
+                    if (rewardPopups != null) rewardPopups.Show(spot + new Vector3(0f, 2.2f, 0f), save.language == "tr" ? "MÜKEMMEL! +%20" : "PERFECT! +20%");
+                    PlaySound(rewardSound);
+                }
+                return true;
+            }
+            return false;
         }
 
         private void UpdateCamera(float dt)
@@ -2285,11 +2310,22 @@ namespace RepairTown
                 station.UpdateVisuals(dt, out bool repairing, out bool successVisible);
                 if (repairing) repairEffectFrames++;
                 else if (successVisible) successEffectFrames++;
-                if (!station.AdvanceRepair(dt * BenchFactor(shop, i))) continue;
+                if (repairing && ManagerHired(shop.index) && !station.activeBoosted)
+                {
+                    station.activeBoosted = true;
+                    station.activePromptShown = true;
+                }
+                if (repairing && !station.activePromptShown && !smokeMode && cameraController.ZoomedIn && selectedShop == shop.index)
+                {
+                    station.activePromptShown = true;
+                    if (rewardPopups != null) rewardPopups.Show(station.position + new Vector3(0f, 2.0f, 0f), save.language == "tr" ? "DOKUN!" : "TAP!");
+                }
+                if (!station.AdvanceRepair(dt * BenchFactor(shop, i) * (station.activeBoosted ? 2f : 1f))) continue;
                 CustomerAgent customer = station.customer;
                 if (customer.TryMarkPaid())
                 {
                     long reward = (long)Math.Round(customer.reward * CampaignRules.IncomeMultiplier(save, DateTime.UtcNow) * NightShiftRules.IncomeFactor(customer.shop.state.nightShift, currentDaylight));
+                    if (station.activeTip) reward += Math.Max(1L, reward / 5L);
                     // Into the shop's till (or straight to the player when a manager runs the shop).
                     reward = PayIntoShop(shop, reward, station.position);
                     if (customer.vip && UnityEngine.Random.value < 0.35f) { save.diamonds++; Notice(T("vipDiamond")); }

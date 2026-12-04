@@ -22,6 +22,10 @@ namespace RepairTown
             public CustomerAgent customer;
             public float remaining;
             public float total;
+            public float activePromptUntil;
+            public bool activePromptShown;
+            public bool activeBoosted;
+            public bool activeTip;
 
             public bool TryAssign(CustomerAgent next)
             {
@@ -84,6 +88,11 @@ namespace RepairTown
                 effectSuccess = true;
                 successUntil = Time.time + 1.15f;
                 progressTrack.SetActive(false);
+                progressFill.GetComponent<Renderer>().sharedMaterial = MaterialFor(Teal);
+                activePromptUntil = 0f;
+                activePromptShown = false;
+                activeBoosted = false;
+                activeTip = false;
                 customer = null;
             }
         }
