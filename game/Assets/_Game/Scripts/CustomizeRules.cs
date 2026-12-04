@@ -9,6 +9,10 @@ namespace RepairTown
     {
         public int[] choice = new int[CustomizeRules.CategoryCount];
         public int[] owned = new int[CustomizeRules.CategoryCount];
+        public int theme;
+        public int accent;
+        public int themesOwned;
+        public bool themesMigrated;
     }
 
     // v24 player customisation: where every business stands in the bazaar, and how each workshop looks inside.
@@ -18,6 +22,10 @@ namespace RepairTown
         public const int BusinessCount = 6; // 4 workshops, then the 2 resale stores
         public const int WorkshopCount = 4;
         public const int CategoryCount = 6;
+        public const int ThemeCount = 4;
+        public const int AccentCount = 4;
+        private static readonly int[] ThemeReputation = { 0, 5, 12, 25 };
+        private static readonly int[] ThemeMastery = { 0, 1, 2, 4 };
         public const int Wall = 0, Floor = 1, Plants = 2, WallArt = 3, Lights = 4, Roof = 5;
 
         // Plot p: column p % 3 (west, middle, east), row p / 3 (0 = main street, 1 = back lane).
@@ -65,6 +73,7 @@ namespace RepairTown
             {
                 if (save.shopStyles[i] == null) save.shopStyles[i] = new ShopStyleSave();
                 NormalizeStyle(save.shopStyles[i]);
+                NormalizeThemes(save.shopStyles[i]);
             }
         }
 
@@ -79,6 +88,44 @@ namespace RepairTown
                 style.owned[category] &= (1 << OptionCounts[category]) - 1;
             }
         }
+
+        public static bool HasTheme(ShopStyleSave style, int theme)
+        {
+            return theme >= 0 && theme < ThemeCount && (theme == 0 || (style.themesOwned & (1 << theme)) != 0);
+        }
+
+        public static void NormalizeThemes(ShopStyleSave style)
+        {
+            if (!style.themesMigrated)
+            {
+                bool hadDecor = Array.Exists(style.owned, selection => (selection & ~1) != 0);
+                if (hadDecor)
+                {
+                    style.themesOwned |= 1 << 1;
+                    style.theme = 1;
+                }
+                style.themesMigrated = true;
+            }
+            style.themesOwned &= (1 << ThemeCount) - 1;
+            if (!HasTheme(style, style.theme)) style.theme = 0;
+            if (style.accent < 0 || style.accent >= AccentCount) style.accent = 0;
+        }
+
+        public static int RequiredReputation(int theme) => ThemeReputation[theme];
+
+        public static int RequiredMastery(int theme) => ThemeMastery[theme];
+
+        public static bool ThemeUnlocked(int theme, int mastery, long reputation) =>
+            reputation >= RequiredReputation(theme) || mastery >= RequiredMastery(theme);
+
+        public static long ThemeGold(int theme, int firstBenchPrice) =>
+            theme == 0 ? 0 : Math.Max(30, firstBenchPrice * (theme + 1L) * 5L / 2L);
+
+        public static int ThemeDiamonds(int theme) => theme == 0 ? 0 : 8 * theme + 4;
+
+        public static int ThemeTier(int mastery) => mastery >= 4 ? 3 : mastery >= 1 ? 2 : 1;
+
+        public static int ThemeCharm(int theme, int mastery) => theme == 0 ? 0 : ThemeTier(mastery) * 6;
 
         private static int[] Resize(int[] values)
         {

@@ -51,13 +51,13 @@ namespace RepairTown
             {
                 OpenDesign(shop);
                 yield return new WaitForSecondsRealtime(1.2f);
-                for (int tab = 0; tab < CustomizeRules.CategoryCount; tab++)
+                for (int theme = 0; theme < CustomizeRules.ThemeCount; theme++)
                 {
-                    designTab = tab;
-                    designPreview = CustomizeRules.OptionCounts[tab] - 1 - (shop == 1 && tab > 1 ? 1 : 0);
+                    designPreview = theme;
+                    designAccent = (theme + shop) % CustomizeRules.AccentCount;
                     RefreshDesign();
                     DesignAction();
-                    if (tab == 0 || tab == 1 || tab == 3 || tab == 5) yield return Shot("0" + (2 + shop) + "-shop" + shop + "-tab" + tab);
+                    yield return Shot("0" + (2 + shop) + "-shop" + shop + "-theme" + theme);
                 }
                 CloseDesign();
             }

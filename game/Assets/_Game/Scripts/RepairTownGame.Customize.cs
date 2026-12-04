@@ -6,29 +6,51 @@ using UnityEngine.UI;
 
 namespace RepairTown
 {
-    // v24 player customisation.
-    //  • "Dükkânını Tasarla": wall paint, floor, plants, wall art, lights and a roof piece per workshop. A tap previews
-    //    the option in the shop at once; the player then buys it with gold (the showiest pieces with diamonds).
-    //    Each piece makes the shop more inviting: up to +20 % customers (CustomizeRules.ArrivalFactor).
-    //  • "Çarşı Düzeni": a bird's-eye map of the six plots; tap a business, then a plot, and they swap places.
+    // Workshop themes and the bazaar plot editor share the business upgrade page.
     public sealed partial class RepairTownGame
     {
-        private static readonly Color[] WallPaints =
+        private static readonly string[,] ThemeNamesTr =
         {
-            Color.clear,
-            new Color(0.98f, 0.80f, 0.72f), // peach
-            new Color(0.72f, 0.88f, 0.80f), // mint
-            new Color(0.74f, 0.84f, 0.96f), // sky
-            new Color(0.99f, 0.90f, 0.60f), // butter
-            new Color(0.86f, 0.78f, 0.95f), // lavender
-            new Color(0.97f, 0.66f, 0.74f), // rose
-            new Color(0.24f, 0.33f, 0.48f)  // midnight
+            { "Sıcak Atölye", "Modern Beyaz", "Retro Mint", "Gece Neon" },
+            { "Cep Stüdyosu", "Porselen", "Ada Yeşili", "Gece Sinyali" },
+            { "Teknik Garaj", "Silisyum", "Bakır Devre", "Gece Terminali" },
+            { "Mahalle Garajı", "Kır Kremi", "Parkur", "Gece Sürüşü" }
+        };
+
+        private static readonly string[,] ThemeNamesEn =
+        {
+            { "Warm Workshop", "Modern White", "Retro Mint", "Night Neon" },
+            { "Pocket Studio", "Porcelain", "Island Green", "Night Signal" },
+            { "Tech Garage", "Silicon", "Copper Circuit", "Night Terminal" },
+            { "Local Garage", "Country Cream", "Trailhead", "Night Ride" }
+        };
+
+        private static readonly Color32[,] ThemeWalls =
+        {
+            { new Color32(224, 207, 188, 255), new Color32(230, 225, 211, 255), new Color32(165, 192, 178, 255), new Color32(130, 146, 168, 255) },
+            { new Color32(189, 209, 211, 255), new Color32(225, 229, 227, 255), new Color32(166, 194, 185, 255), new Color32(141, 148, 177, 255) },
+            { new Color32(215, 202, 187, 255), new Color32(222, 225, 225, 255), new Color32(186, 177, 167, 255), new Color32(119, 137, 163, 255) },
+            { new Color32(191, 204, 186, 255), new Color32(231, 221, 197, 255), new Color32(168, 190, 172, 255), new Color32(150, 147, 172, 255) }
+        };
+
+        private static readonly Color32[] ThemeAccents =
+        {
+            new Color32(171, 133, 106, 255), new Color32(106, 151, 136, 255),
+            new Color32(114, 150, 176, 255), new Color32(166, 129, 136, 255)
+        };
+
+        private static readonly Color32[] ThemeLightTones =
+        {
+            new Color32(244, 216, 176, 255), new Color32(238, 233, 221, 255),
+            new Color32(219, 233, 214, 255), new Color32(194, 210, 241, 255)
         };
 
         private GameObject designPanel;
         private GameObject layoutPanel;
         private int designShop = -1;
-        private int designTab = CustomizeRules.Wall;
+        private int designAccent;
+        private int[] appliedThemeTier;
+        private bool themeTestMode;
         private int designPreview;
         private int[] pendingLayout;
         private int pickedPlot = -1;
@@ -50,7 +72,7 @@ namespace RepairTown
         private float StyleArrivalFactor(ShopRuntime shop)
         {
             if (save.shopStyles == null || shop.index < 0 || shop.index >= save.shopStyles.Length) return 1f;
-            return (float)CustomizeRules.ArrivalFactor(save.shopStyles[shop.index]);
+            return 1f + CustomizeRules.ThemeCharm(save.shopStyles[shop.index].theme, shop.state.masteryLevel) * 0.01f;
         }
 
         private string DT(string key)
@@ -59,7 +81,7 @@ namespace RepairTown
             switch (key)
             {
                 case "designRow": return tr ? "Dükkânını tasarla" : "Design your shop";
-                case "designRowHint": return tr ? "Boya, zemin, süs · daha çok müşteri" : "Paint, floor, decor · more customers";
+                case "designRowHint": return tr ? "Tema ve vurgu · daha çok müşteri" : "Theme and accent · more customers";
                 case "designTitle": return tr ? "DÜKKÂNINI TASARLA" : "DESIGN YOUR SHOP";
                 case "charm": return tr ? "Çekicilik: +%{0} müşteri" : "Charm: +{0}% customers";
                 case "tab0": return tr ? "Duvar" : "Walls";
@@ -140,30 +162,45 @@ namespace RepairTown
         {
             CustomizeRules.Normalize(save);
             styleRoots = new Transform[shops.Length];
-            for (int i = 0; i < shops.Length; i++) ApplyStyle(shops[i], save.shopStyles[i].choice);
+            appliedThemeTier = new int[shops.Length];
+            for (int i = 0; i < shops.Length; i++) ApplySavedTheme(shops[i]);
             BuildDesignPanel();
             BuildLayoutPanel();
             AddCustomizeRows();
         }
 
-        private void ApplyStyle(ShopRuntime shop, int[] choice)
+        private void ApplySavedTheme(ShopRuntime shop)
+        {
+            ShopStyleSave style = save.shopStyles[shop.index];
+            ApplyTheme(shop, style.theme, style.accent);
+        }
+
+        private void ApplyTheme(ShopRuntime shop, int theme, int accent)
         {
             if (shop == null || shop.building == null) return;
+            int tier = CustomizeRules.ThemeTier(shop.state.masteryLevel);
+            appliedThemeTier[shop.index] = tier;
             if (styleRoots[shop.index] != null)
             {
                 foreach (Transform child in styleRoots[shop.index].GetComponentsInChildren<Transform>(true)) { balloons.Remove(child); spinners.Remove(child); }
+                styleRoots[shop.index].gameObject.SetActive(false);
                 Destroy(styleRoots[shop.index].gameObject);
             }
             Transform root = new GameObject("Player style").transform;
             root.SetParent(shop.building.transform, false);
             styleRoots[shop.index] = root;
             Vector3 c = shop.center;
-            BuildWallPaint(shop, choice[CustomizeRules.Wall], c, root);
-            BuildFloorStyle(choice[CustomizeRules.Floor], c, root, shop.index == 0 ? 0.234f : 0.198f);
-            BuildPlants(choice[CustomizeRules.Plants], c, root);
-            BuildWallArt(choice[CustomizeRules.WallArt], c, root, shop.index == 0 ? 4.06f : 4.18f);
-            BuildLights(choice[CustomizeRules.Lights], c, root);
-            BuildRoofPiece(choice[CustomizeRules.Roof], c, root);
+            Color trim = ThemeAccents[accent];
+            BuildWallPaint(shop, ThemeWalls[shop.index, theme], trim, c, root);
+            BuildFloorStyle(theme == 0 ? 2 : theme == 1 ? 3 : theme == 2 ? 1 : 4,
+                c, root, shop.index == 0 ? 0.234f : 0.198f, trim);
+            BuildLights(theme == 0 ? 1 : 2, c, root, ThemeLightTones[theme]);
+            if (tier >= 2)
+            {
+                BuildPlants(theme == 1 ? 2 : 1, c, root);
+                BuildWallArt(theme == 2 ? 2 : 1, c, root, shop.index == 0 ? 4.06f : 4.18f);
+            }
+            if (tier == 3) BuildRoofPiece(theme == 3 ? 3 : 1, c, root);
         }
 
         private static GameObject Flat(string name, Vector3 position, Vector3 size, Color color, Transform parent)
@@ -174,24 +211,23 @@ namespace RepairTown
             return obj;
         }
 
-        private static void BuildWallPaint(ShopRuntime shop, int option, Vector3 c, Transform root)
+        private static void BuildWallPaint(ShopRuntime shop, Color paint, Color accent, Vector3 c, Transform root)
         {
-            if (option <= 0) return;
-            Color paint = WallPaints[Mathf.Clamp(option, 1, WallPaints.Length - 1)];
             if (shop.index == 3)
             {
                 // The bicycle workshop is open at the back: a painted fence board instead of a wall.
                 Flat("Style fence board", c + new Vector3(0f, 0.62f, 4.32f), new Vector3(8.9f, 0.85f, 0.05f), paint, root);
+                Flat("Style fence trim", c + new Vector3(0f, 1.05f, 4.28f), new Vector3(8.9f, 0.08f, 0.05f), accent, root);
                 return;
             }
             float z = shop.index == 0 ? 4.09f : 4.215f;
             Flat("Style wall paint", c + new Vector3(0f, 1.72f, z), new Vector3(8.6f, 2.95f, 0.025f), paint, root);
-            Flat("Style wall skirting", c + new Vector3(0f, 0.3f, z - 0.015f), new Vector3(8.6f, 0.16f, 0.04f), Color.Lerp(paint, Navy, 0.45f), root);
-            Flat("Style wall trim", c + new Vector3(0f, 3.1f, z - 0.015f), new Vector3(8.6f, 0.1f, 0.04f), Color.Lerp(paint, Color.white, 0.5f), root);
+            Flat("Style wall skirting", c + new Vector3(0f, 0.3f, z - 0.015f), new Vector3(8.6f, 0.16f, 0.04f), Color.Lerp(accent, Navy, 0.25f), root);
+            Flat("Style wall trim", c + new Vector3(0f, 3.1f, z - 0.015f), new Vector3(8.6f, 0.1f, 0.04f), accent, root);
         }
 
         // The appliance workshop's restored porcelain floor sits higher (0.23), so its overlay is raised too.
-        private static void BuildFloorStyle(int option, Vector3 c, Transform root, float y)
+        private static void BuildFloorStyle(int option, Vector3 c, Transform root, float y, Color accent)
         {
             if (option <= 0) return;
             const float h = 0.006f;
@@ -203,17 +239,17 @@ namespace RepairTown
                     for (int x = 0; x < 8; x++)
                     for (int z = 0; z < 6; z++)
                         if ((x + z) % 2 == 0)
-                            Flat("Style floor tile", c + new Vector3(-3.76f + x * 1.075f, y + 0.002f, -2.07f + z * 1.083f), new Vector3(1.05f, h, 1.06f), new Color(0.20f, 0.27f, 0.36f), root);
+                            Flat("Style floor tile", c + new Vector3(-3.76f + x * 1.075f, y + 0.002f, -2.07f + z * 1.083f), new Vector3(1.05f, h, 1.06f), Color.Lerp(new Color(0.55f, 0.56f, 0.57f), accent, 0.65f), root);
                     break;
                 case 2: // honey wood planks
                     for (int row = 0; row < 12; row++)
-                        Flat("Style floor plank", c + new Vector3(0f, y, -2.13f + row * 0.545f), new Vector3(8.6f, h, 0.53f), row % 3 == 0 ? new Color(0.86f, 0.62f, 0.36f) : row % 3 == 1 ? new Color(0.80f, 0.56f, 0.31f) : new Color(0.90f, 0.68f, 0.42f), root);
+                        Flat("Style floor plank", c + new Vector3(0f, y, -2.13f + row * 0.545f), new Vector3(8.6f, h, 0.53f), Color.Lerp(row % 3 == 0 ? new Color(0.79f, 0.65f, 0.52f) : row % 3 == 1 ? new Color(0.72f, 0.58f, 0.47f) : new Color(0.84f, 0.71f, 0.57f), accent, 0.32f), root);
                     break;
                 case 3: // terrazzo with coloured chips
                     Flat("Style floor base", mid, new Vector3(8.6f, h, 6.5f), new Color(0.93f, 0.91f, 0.87f), root);
                     UnityEngine.Random.State saved = UnityEngine.Random.state;
                     UnityEngine.Random.InitState(2417);
-                    Color[] chips = { Coral, Teal, new Color(0.98f, 0.78f, 0.35f), new Color(0.55f, 0.62f, 0.70f) };
+                    Color[] chips = { accent, Color.Lerp(accent, Cream, 0.4f), new Color(0.76f, 0.70f, 0.64f), new Color(0.63f, 0.68f, 0.68f) };
                     for (int i = 0; i < 46; i++)
                     {
                         Vector3 p = c + new Vector3(UnityEngine.Random.Range(-4.1f, 4.1f), y + 0.002f, UnityEngine.Random.Range(-2.2f, 3.9f));
@@ -226,8 +262,8 @@ namespace RepairTown
                     Flat("Style floor base", mid, new Vector3(8.6f, h, 6.5f), new Color(0.96f, 0.95f, 0.93f), root);
                     for (int i = 0; i < 4; i++)
                         Flat("Style marble vein", c + new Vector3(-3f + i * 2f, y + 0.002f, 0.85f), new Vector3(0.05f, h, 6.3f), new Color(0.84f, 0.84f, 0.86f), root);
-                    Flat("Style gold inlay", c + new Vector3(0f, y + 0.003f, -2.05f), new Vector3(8.5f, h, 0.07f), Brass, root);
-                    Flat("Style gold inlay", c + new Vector3(0f, y + 0.003f, 3.75f), new Vector3(8.5f, h, 0.07f), Brass, root);
+                    Flat("Style gold inlay", c + new Vector3(0f, y + 0.003f, -2.05f), new Vector3(8.5f, h, 0.07f), Color.Lerp(Brass, accent, 0.60f), root);
+                    Flat("Style gold inlay", c + new Vector3(0f, y + 0.003f, 3.75f), new Vector3(8.5f, h, 0.07f), Color.Lerp(Brass, accent, 0.60f), root);
                     Flat("Style medallion", c + new Vector3(0f, y + 0.004f, -0.9f), new Vector3(1.3f, h, 1.3f), Brass, root).transform.rotation = Quaternion.Euler(0f, 45f, 0f);
                     break;
             }
@@ -309,12 +345,12 @@ namespace RepairTown
             }
         }
 
-        private static void BuildLights(int option, Vector3 c, Transform root)
+        private static void BuildLights(int option, Vector3 c, Transform root, Color lightTone)
         {
             if (option <= 0) return;
             if (option == 1)
             {
-                Color[] bulbs = { new Color(1f, 0.86f, 0.45f), new Color(1f, 0.62f, 0.50f), new Color(0.62f, 0.90f, 0.82f) };
+                Color[] bulbs = { lightTone, Color.Lerp(lightTone, Cream, 0.4f), Color.Lerp(lightTone, Color.white, 0.2f) };
                 for (int i = 0; i < 13; i++)
                 {
                     float x = -4.2f + i * 0.7f;
@@ -330,7 +366,7 @@ namespace RepairTown
                     float x = i == 0 ? -2.6f : 2.6f;
                     Cylinder("Style pendant cord", c + new Vector3(x, 2.95f, 0.4f), new Vector3(0.02f, 0.3f, 0.02f), Navy, root);
                     Cylinder("Style pendant shade", c + new Vector3(x, 2.52f, 0.4f), new Vector3(0.62f, 0.14f, 0.62f), new Color(0.20f, 0.55f, 0.52f), root);
-                    Sphere("Style pendant bulb", c + new Vector3(x, 2.36f, 0.4f), new Vector3(0.2f, 0.2f, 0.2f), new Color(1f, 0.92f, 0.62f), root);
+                    Sphere("Style pendant bulb", c + new Vector3(x, 2.36f, 0.4f), new Vector3(0.2f, 0.2f, 0.2f), lightTone, root);
                 }
             }
             else
@@ -400,6 +436,15 @@ namespace RepairTown
 
         private void TickCustomize(float dt)
         {
+            if (appliedThemeTier != null)
+            {
+                foreach (ShopRuntime shop in shops)
+                {
+                    if (appliedThemeTier[shop.index] == CustomizeRules.ThemeTier(shop.state.masteryLevel)) continue;
+                    if (designShop == shop.index) RefreshDesign();
+                    else ApplySavedTheme(shop);
+                }
+            }
             if (balloons.Count == 0 && spinners.Count == 0) return;
             float t = Time.time;
             for (int i = balloons.Count - 1; i >= 0; i--)
@@ -418,39 +463,64 @@ namespace RepairTown
 
         // ================= UI: design drawer =================
 
+        private string ThemeName(int shop, int theme) =>
+            (save.language == "tr" ? ThemeNamesTr : ThemeNamesEn)[shop, theme];
+
+        private string ThemeTierName(int tier)
+        {
+            bool tr = save.language == "tr";
+            return tier == 3 ? (tr ? "Prestij" : "Prestige") :
+                tier == 2 ? (tr ? "Dolu" : "Furnished") : (tr ? "Temel" : "Basic");
+        }
+
         private void BuildDesignPanel()
         {
-            designPanel = ModalCard("Design shop", new Vector2(840f, 640f), out Transform card);
+            designPanel = ModalCard("Workshop themes", new Vector2(820f, 650f), out Transform card);
             RectTransform cardRect = card.GetComponent<RectTransform>();
             cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 0f);
             cardRect.pivot = new Vector2(0.5f, 0f);
-            cardRect.anchoredPosition = new Vector2(0f, 30f);
-            designPanel.GetComponent<Image>().color = new Color(0.04f, 0.09f, 0.13f, 0.18f);
-            AddModalHeader(card, new Vector2(0f, 270f), new Vector2(800f, 86f));
-            StyleRibbonHeader(card, new Color(0.62f, 0.42f, 0.78f));
-            ModalLabel("designTitle", new Vector2(-30f, 270f), new Vector2(640f, 56f), 34, Color.white, card);
-            MakeButton("designX", "×", new Vector2(345f, 270f), new Vector2(64f, 56f), CloseDesign, false, Coral, false, card);
-            ModalLabel("designCharm", new Vector2(0f, 205f), new Vector2(760f, 40f), 26, Navy, card);
-            for (int tab = 0; tab < CustomizeRules.CategoryCount; tab++)
+            cardRect.anchoredPosition = new Vector2(0f, 18f);
+            designPanel.GetComponent<Image>().color = new Color(0.04f, 0.09f, 0.13f, 0.12f);
+            AddModalHeader(card, new Vector2(0f, 274f), new Vector2(780f, 84f));
+            StyleRibbonHeader(card, Teal);
+            ModalLabel("designTitle", new Vector2(-26f, 274f), new Vector2(650f, 56f), 36, Color.white, card);
+            MakeButton("designX", "×", new Vector2(340f, 274f), new Vector2(66f, 58f), CloseDesign, false, Coral, false, card);
+            ModalLabel("designCharm", new Vector2(0f, 208f), new Vector2(750f, 54f), 28, Navy, card);
+
+            for (int theme = 0; theme < CustomizeRules.ThemeCount; theme++)
             {
-                int t = tab;
-                MakeButton("designTab" + tab, "", new Vector2(-325f + tab * 130f, 140f), new Vector2(122f, 70f), () => { designTab = t; designPreview = StyleOf(designShop).choice[t]; RefreshDesign(); }, false, Navy, false, card);
+                int choice = theme;
+                string key = "designTheme" + theme;
+                Vector2 position = new Vector2(theme % 2 == 0 ? -181f : 181f, theme < 2 ? 122f : 16f);
+                MakeButton(key, "", position, new Vector2(344f, 94f), () => { designPreview = choice; RefreshDesign(); },
+                    false, Cream, false, card);
+                StyleThemeChoice(key, 30);
             }
-            for (int option = 0; option < 8; option++)
+
+            ModalLabel("designAccentLabel", new Vector2(-275f, -88f), new Vector2(190f, 72f), 30, Navy, card);
+            for (int i = 0; i < CustomizeRules.AccentCount; i++)
             {
-                int o = option;
-                MakeButton("designOpt" + option, "", Vector2.zero, new Vector2(90f, 120f), () => { designPreview = o; RefreshDesign(); }, false, Color.white, false, card);
-                Outline ring = buttons["designOpt" + option].gameObject.AddComponent<Outline>();
-                ring.effectColor = new Color(1f, 0.70f, 0.10f);
-                ring.effectDistance = new Vector2(5f, -5f);
-                ring.enabled = false;
-                labels["designOpt" + option].color = Navy;
-                labels["designOpt" + option].resizeTextMaxSize = 22;
-                labels["designOpt" + option].resizeTextMinSize = 14;
+                int choice = i;
+                string key = "designAccent" + i;
+                MakeButton(key, "", new Vector2(-112f + i * 132f, -88f), new Vector2(122f, 76f),
+                    () => { designAccent = choice; RefreshDesign(); }, false, ThemeAccents[i], false, card);
+                StyleThemeChoice(key, 24);
             }
-            MakeButton("designAction", "", new Vector2(0f, -150f), new Vector2(600f, 88f), DesignAction, false, Teal, false, card);
-            ModalLabel("designHint", new Vector2(0f, -240f), new Vector2(760f, 50f), 22, Road, card);
+            MakeButton("designAction", "", new Vector2(0f, -195f), new Vector2(690f, 92f),
+                DesignAction, false, Teal, false, card);
+            ModalLabel("designHint", new Vector2(0f, -275f), new Vector2(735f, 52f), 28, Road, card);
             designPanel.SetActive(false);
+        }
+
+        private void StyleThemeChoice(string key, int textSize)
+        {
+            Outline ring = buttons[key].gameObject.AddComponent<Outline>();
+            ring.effectColor = Teal;
+            ring.effectDistance = new Vector2(5f, -5f);
+            ring.enabled = false;
+            labels[key].color = Navy;
+            labels[key].resizeTextMaxSize = textSize;
+            labels[key].resizeTextMinSize = 22;
         }
 
         private void OpenDesign(int shop)
@@ -458,8 +528,9 @@ namespace RepairTown
             if (shop < 0 || shop >= shops.Length) return;
             if (!shops[shop].state.unlocked) { Notice(DT("lockedShop")); return; }
             designShop = shop;
-            designTab = CustomizeRules.Wall;
-            designPreview = StyleOf(shop).choice[designTab];
+            ShopStyleSave style = StyleOf(shop);
+            designPreview = style.theme;
+            designAccent = style.accent;
             if (upgradesPanel != null) upgradesPanel.SetActive(false);
             selectedShop = shop;
             cameraController.ZoomToShop(shops[shop].center);
@@ -470,17 +541,10 @@ namespace RepairTown
 
         private void CloseDesign()
         {
-            if (designShop >= 0) ApplyStyle(shops[designShop], StyleOf(designShop).choice);
+            if (designShop >= 0) ApplySavedTheme(shops[designShop]);
             designShop = -1;
             designPanel.SetActive(false);
             RefreshAll();
-        }
-
-        private int[] PreviewChoice()
-        {
-            int[] choice = (int[])StyleOf(designShop).choice.Clone();
-            choice[designTab] = designPreview;
-            return choice;
         }
 
         private void RefreshDesign()
@@ -488,61 +552,49 @@ namespace RepairTown
             if (designPanel == null || !designPanel.activeSelf || designShop < 0) return;
             ShopRuntime shop = shops[designShop];
             ShopStyleSave style = StyleOf(designShop);
-            ApplyStyle(shop, PreviewChoice());
-            labels["designTitle"].text = DT("designTitle") + " · " + T(shop.titleKey);
-            int charm = CustomizeRules.CharmPercent(style);
-            labels["designCharm"].text = string.Format(DT("charm"), charm) + "  (" + charm + "/" + Mathf.RoundToInt((float)CustomizeRules.MaxBonus * 100f) + ")";
-            for (int tab = 0; tab < CustomizeRules.CategoryCount; tab++)
+            bool tr = save.language == "tr";
+            ApplyTheme(shop, designPreview, designAccent);
+            labels["designTitle"].text = (tr ? "Dükkân teması" : "Workshop theme") + " · " + T(shop.titleKey);
+            int tier = CustomizeRules.ThemeTier(shop.state.masteryLevel);
+            int charm = CustomizeRules.ThemeCharm(designPreview, shop.state.masteryLevel);
+            labels["designCharm"].text = ThemeTierName(tier) + (tr ? " · Çekicilik +%" : " · Appeal +") + charm
+                + (tr ? " müşteri" : "% customers");
+            labels["designAccentLabel"].text = tr ? "Vurgu" : "Accent";
+            string[] accents = tr ? new[] { "Bakır", "Adaçayı", "Sahil", "Gül" }
+                : new[] { "Copper", "Sage", "Coast", "Rose" };
+            for (int i = 0; i < CustomizeRules.AccentCount; i++)
             {
-                labels["designTab" + tab].text = DT("tab" + tab);
-                buttons["designTab" + tab].GetComponent<Image>().color = tab == designTab ? new Color(0.62f, 0.42f, 0.78f) : new Color(0.32f, 0.42f, 0.54f);
+                string key = "designAccent" + i;
+                labels[key].text = accents[i];
+                buttons[key].GetComponent<Outline>().enabled = i == designAccent;
             }
-            int count = CustomizeRules.OptionCounts[designTab];
-            float gap = 12f;
-            float width = Mathf.Min(178f, (780f - gap * (count - 1)) / count);
-            float start = -((count - 1) * (width + gap)) * 0.5f;
-            for (int option = 0; option < 8; option++)
+
+            for (int theme = 0; theme < CustomizeRules.ThemeCount; theme++)
             {
-                Button button = buttons["designOpt" + option];
-                bool shown = option < count;
-                if (button.gameObject.activeSelf != shown) button.gameObject.SetActive(shown);
-                if (!shown) continue;
-                RectTransform rect = button.GetComponent<RectTransform>();
-                rect.anchoredPosition = new Vector2(start + option * (width + gap), 20f);
-                rect.sizeDelta = new Vector2(width, 130f);
-                Image image = button.GetComponent<Image>();
-                bool paint = designTab == CustomizeRules.Wall;
-                image.color = paint && option > 0 ? WallPaints[option] : new Color(0.995f, 0.99f, 0.955f);
-                bool owned = CustomizeRules.Owns(style, designTab, option);
-                string price = owned ? (style.choice[designTab] == option ? DT("inUse") : DT("owned"))
-                    : CustomizeRules.IsDiamondItem(designTab, option) ? "◆ " + CustomizeRules.DiamondPrice(designTab, option)
-                    : CustomizeRules.GoldPrice(shop.stationCosts, designTab, option).ToString("N0");
-                labels["designOpt" + option].text = DT("opt" + designTab + "_" + option) + "\n" + price;
-                labels["designOpt" + option].color = paint && option == 7 ? Color.white : Navy;
-                bool picked = option == designPreview;
-                button.GetComponent<Outline>().enabled = picked;
-                rect.localScale = picked ? Vector3.one * 1.08f : Vector3.one;
+                string key = "designTheme" + theme;
+                bool owned = CustomizeRules.HasTheme(style, theme);
+                bool unlocked = CustomizeRules.ThemeUnlocked(theme, shop.state.masteryLevel, save.shiftReputation);
+                string state = theme == style.theme ? DT("inUse") :
+                    owned ? DT("owned") : unlocked ? CustomizeRules.ThemeGold(theme, shop.stationCosts[0]).ToString("N0") + (tr ? " altın" : " gold")
+                    : (tr ? "İtibar " : "Rep ") + CustomizeRules.RequiredReputation(theme) + (tr ? " / Sv " : " / Lv ") + (CustomizeRules.RequiredMastery(theme) + 1);
+                labels[key].text = ThemeName(shop.index, theme) + "\n" + state;
+                buttons[key].GetComponent<Image>().color = Color.Lerp(ThemeWalls[shop.index, theme], Cream, 0.50f);
+                buttons[key].GetComponent<Outline>().enabled = theme == designPreview;
             }
-            bool previewOwned = CustomizeRules.Owns(style, designTab, designPreview);
-            bool inUse = style.choice[designTab] == designPreview;
+
+            bool applied = style.theme == designPreview && style.accent == designAccent;
+            bool selectedOwned = CustomizeRules.HasTheme(style, designPreview);
+            bool eligible = CustomizeRules.ThemeUnlocked(designPreview, shop.state.masteryLevel, save.shiftReputation);
+            long gold = CustomizeRules.ThemeGold(designPreview, shop.stationCosts[0]);
+            int diamonds = CustomizeRules.ThemeDiamonds(designPreview);
             Button action = buttons["designAction"];
-            if (inUse) { labels["designAction"].text = DT("inUse"); action.interactable = false; action.GetComponent<Image>().color = new Color(0.55f, 0.62f, 0.66f); }
-            else if (previewOwned) { labels["designAction"].text = DT("use"); action.interactable = true; action.GetComponent<Image>().color = Teal; }
-            else if (CustomizeRules.IsDiamondItem(designTab, designPreview))
-            {
-                int gems = CustomizeRules.DiamondPrice(designTab, designPreview);
-                labels["designAction"].text = string.Format(DT("buyFor"), DiamondCount(gems));
-                action.interactable = true;
-                action.GetComponent<Image>().color = new Color(0.36f, 0.55f, 0.92f);
-            }
-            else
-            {
-                long gold = CustomizeRules.GoldPrice(shop.stationCosts, designTab, designPreview);
-                labels["designAction"].text = string.Format(DT("buyFor"), gold.ToString("N0") + " " + T("coins"));
-                action.interactable = save.coins >= gold;
-                action.GetComponent<Image>().color = Gold;
-            }
-            labels["designHint"].text = DT("designHint");
+            action.interactable = !applied && (selectedOwned || (eligible ? save.coins >= gold : save.diamonds >= diamonds));
+            labels["designAction"].text = applied ? DT("inUse")
+                : selectedOwned ? (tr ? "Temayı uygula" : "Apply theme")
+                : string.Format(DT("buyFor"), eligible ? gold.ToString("N0") + (tr ? " altın" : " gold") : DiamondCount(diamonds));
+            labels["designHint"].text = !selectedOwned && !eligible
+                ? (tr ? "İtibar veya dükkân seviyesiyle altına açılır" : "Reach reputation or shop level to buy with gold")
+                : (tr ? "Üstteki dükkânda canlı önizleme" : "Live preview in the workshop above");
         }
 
         private void DesignAction()
@@ -550,25 +602,101 @@ namespace RepairTown
             if (designShop < 0) return;
             ShopRuntime shop = shops[designShop];
             ShopStyleSave style = StyleOf(designShop);
-            if (!CustomizeRules.Owns(style, designTab, designPreview))
+            bool buying = !CustomizeRules.HasTheme(style, designPreview);
+            if (buying)
             {
-                if (CustomizeRules.IsDiamondItem(designTab, designPreview))
+                if (CustomizeRules.ThemeUnlocked(designPreview, shop.state.masteryLevel, save.shiftReputation))
                 {
-                    int gems = CustomizeRules.DiamondPrice(designTab, designPreview);
-                    if (save.diamonds < gems) { CloseDesign(); OpenStore(); return; }
-                    save.diamonds -= gems;
+                    if (!Spend(CustomizeRules.ThemeGold(designPreview, shop.stationCosts[0]))) return;
                 }
-                else if (!Spend(CustomizeRules.GoldPrice(shop.stationCosts, designTab, designPreview))) return;
-                CustomizeRules.Grant(style, designTab, designPreview);
+                else
+                {
+                    int price = CustomizeRules.ThemeDiamonds(designPreview);
+                    if (save.diamonds < price) return;
+                    save.diamonds -= price;
+                }
+                style.themesOwned |= 1 << designPreview;
+            }
+            style.theme = designPreview;
+            style.accent = designAccent;
+            Save();
+            if (buying)
+            {
                 Celebrate();
                 PlaySound(purchaseSound);
                 Haptics.Purchase();
-                Notice(DT("designBought") + "  +" + CustomizeRules.CharmPercent(style) + "%");
             }
-            style.choice[designTab] = designPreview;
-            Save();
             RefreshAll();
             RefreshDesign();
+        }
+
+        private System.Collections.IEnumerator RunThemeTest()
+        {
+            GameSave legacy = new GameSave();
+            CustomizeRules.Normalize(legacy);
+            ShopStyleSave oldStyle = legacy.shopStyles[2];
+            oldStyle.themesMigrated = false;
+            CustomizeRules.Grant(oldStyle, CustomizeRules.Wall, 3);
+            CustomizeRules.Normalize(legacy);
+            bool migrated = CustomizeRules.HasTheme(oldStyle, 1) && oldStyle.theme == 1
+                && CustomizeRules.Owns(oldStyle, CustomizeRules.Wall, 3) && !CustomizeRules.HasTheme(legacy.shopStyles[0], 1);
+            oldStyle.theme = 0;
+            CustomizeRules.Normalize(legacy);
+            migrated &= oldStyle.theme == 0;
+
+            ShopRuntime first = shops[0];
+            save.coins = 100000;
+            save.diamonds = 99;
+            save.shiftReputation = 0;
+            long coins = save.coins;
+            int diamonds = save.diamonds;
+            OpenDesign(0);
+            buttons["designTheme3"].onClick.Invoke();
+            buttons["designAccent2"].onClick.Invoke();
+            bool preview = StyleOf(0).theme == 0 && StyleOf(0).accent == 0 && StyleArrivalFactor(first) == 1f;
+            buttons["designAction"].onClick.Invoke();
+            bool paid = save.diamonds == diamonds - CustomizeRules.ThemeDiamonds(3) && save.coins == coins
+                && StyleOf(0).theme == 3 && StyleOf(0).accent == 2 && Mathf.Approximately(StyleArrivalFactor(first), 1.06f);
+            save.shiftReputation = 5;
+            buttons["designTheme1"].onClick.Invoke();
+            buttons["designAction"].onClick.Invoke();
+            paid &= save.coins == coins - CustomizeRules.ThemeGold(1, first.stationCosts[0]) && StyleOf(0).theme == 1;
+            first.state.masteryLevel = 1;
+            TickCustomize(0f);
+            bool tier = appliedThemeTier[0] == 2 && Mathf.Approximately(StyleArrivalFactor(first), 1.12f);
+            first.state.masteryLevel = 4;
+            TickCustomize(0f);
+            tier &= appliedThemeTier[0] == 3 && Mathf.Approximately(StyleArrivalFactor(first), 1.18f);
+
+            string folder = System.IO.Path.Combine(Environment.CurrentDirectory, "Artifacts", "Screenshots", "v37-themes");
+            System.IO.Directory.CreateDirectory(folder);
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = gameCamera;
+            canvas.planeDistance = 1f;
+            int frames = 0;
+            for (int shop = 0; shop < shops.Length; shop++)
+            {
+                CloseDesign();
+                shops[shop].state.unlocked = true;
+                ApplyConstructionState(shop, false);
+                shops[shop].state.masteryLevel = 4;
+                OpenDesign(shop);
+                cameraController.Snap();
+                for (int theme = 0; theme < CustomizeRules.ThemeCount; theme++)
+                {
+                    buttons["designTheme" + theme].onClick.Invoke();
+                    for (int accent = 0; accent < CustomizeRules.AccentCount; accent++)
+                    {
+                        buttons["designAccent" + accent].onClick.Invoke();
+                        yield return new WaitForEndOfFrame();
+                        if (CaptureFrame(System.IO.Path.Combine(folder, shop + "-" + theme + "-" + accent + ".png"))) frames++;
+                    }
+                }
+            }
+            bool pass = migrated && preview && paid && tier && frames == 64 && Screen.height > Screen.width;
+            Debug.Log((pass ? "PASS" : "FAIL") + " theme-test: migration=" + migrated + " preview=" + preview
+                + " payment=" + paid + " tier=" + tier + " portrait frames=" + frames);
+            Application.Quit(pass ? 0 : 1);
         }
 
         // ================= UI: bazaar layout =================
@@ -707,7 +835,7 @@ namespace RepairTown
             {
                 bool workshop = selectedResaleStore < 0;
                 if (buttons["designRow"].gameObject.activeSelf != workshop) buttons["designRow"].gameObject.SetActive(workshop);
-                labels["designRow"].text = DT("designRow") + "  +" + CustomizeRules.CharmPercent(StyleOf(selectedShop)) + "%\n" + DT("designRowHint");
+                labels["designRow"].text = DT("designRow") + "  +" + CustomizeRules.ThemeCharm(StyleOf(selectedShop).theme, shops[selectedShop].state.masteryLevel) + "%\n" + DT("designRowHint");
                 buttons["designRow"].interactable = shops[selectedShop].state.unlocked;
             }
             if (labels.ContainsKey("layoutRow")) labels["layoutRow"].text = DT("layoutRow");
