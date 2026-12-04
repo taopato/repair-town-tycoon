@@ -227,7 +227,8 @@ namespace RepairTown
             eventTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--event-test") >= 0;
             tempoTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--tempo-test") >= 0;
             visitorTimelineTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--visitor-timeline-test") >= 0;
-            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode) renderPortraitMode = true;
+            helmetTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--helmet-test") >= 0;
+            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode) renderPortraitMode = true;
             renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -407,6 +408,7 @@ namespace RepairTown
         private void Start()
         {
             if (renderMode && ArgAfter("--open") == "companyLogo" && !CheckCompanyLogo()) { Application.Quit(1); return; }
+            if (helmetTestMode) { StartCoroutine(RunHelmetTest()); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
             if (eventTestMode) { StartCoroutine(RunCourierTest()); return; }
@@ -1933,6 +1935,7 @@ namespace RepairTown
             {
                 GameObject builder = CreatePerson("Builder " + (i + 1), positions[i], i == 0 ? new Color(0.98f, 0.69f, 0.24f) : Teal, constructionCrew.transform, out _, out _, out _, out _);
                 builder.transform.rotation = Quaternion.Euler(0f, 150f + i * 35f, 0f);
+                AttachBuilderHelmet(builder);
                 SetAnimation(builder.GetComponentInChildren<Animator>(), "Repair");
             }
             constructionCrew.SetActive(BuildingInvestment.IsBuilding(save.applianceRenovation));

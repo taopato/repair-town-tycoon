@@ -35,6 +35,74 @@ namespace RepairTown
         private readonly int[] cratesInside = new int[4];
         private readonly bool[] evacuated = new bool[4];
         private const float BuilderSpeed = 1.6f;
+        private bool helmetTestMode;
+
+        private System.Collections.IEnumerator RunHelmetTest()
+        {
+            canvas.gameObject.SetActive(false);
+            string folder = System.IO.Path.Combine(Environment.CurrentDirectory, "Artifacts", "Screenshots", "v37-helmets");
+            System.IO.Directory.CreateDirectory(folder);
+            save.phones.unlocked = true;
+            StartConstruction(1, BuildRules.Opening, 90);
+            GameObject builder = builderBots[1][0].body.gameObject;
+            GameObject mechanic = CreatePerson("Repair worker", Vector3.zero, Teal, null, out _, out _, out _, out _, 2);
+            constructionCrew.SetActive(true);
+            BuilderHelmetFollower[] tested = buildCrews[1].GetComponentsInChildren<BuilderHelmetFollower>();
+            BuilderHelmetFollower[] refit = constructionCrew.GetComponentsInChildren<BuilderHelmetFollower>();
+            bool passed = tested.Length == 3 && refit.Length == 2 && Screen.height > Screen.width;
+            for (int frame = 0; frame < 45; frame++)
+            {
+                yield return new WaitForEndOfFrame();
+                foreach (BuilderHelmetFollower hat in tested) passed &= CheckBuilderHat(hat, frame == 0);
+                foreach (BuilderHelmetFollower hat in refit) passed &= CheckBuilderHat(hat, frame == 0);
+            }
+
+            Transform stage = new GameObject("Helmet test staging area").transform;
+            stage.position = new Vector3(0f, 72f, 0f);
+            builder.transform.SetParent(stage, false);
+            builder.transform.localPosition = new Vector3(-0.70f, 0f, 0f);
+            builder.transform.localRotation = Quaternion.identity;
+            mechanic.transform.SetParent(stage, false);
+            mechanic.transform.localPosition = new Vector3(0.70f, 0f, 0f);
+            builderBots[1].RemoveAt(0);
+
+            string[] poses = { "Idle", "Walk", "Repair" };
+            float[] yaw = { 175f, 126f, 227f };
+            for (int i = 0; i < poses.Length; i++)
+            {
+                SetAnimation(builder.GetComponentInChildren<Animator>(), poses[i]);
+                SetAnimation(mechanic.GetComponentInChildren<Animator>(), poses[i]);
+                yield return new WaitForSeconds(0.24f);
+                yield return new WaitForEndOfFrame();
+                Quaternion angle = Quaternion.Euler(15f, yaw[i], 0f);
+                Vector3 target = stage.position + Vector3.up * 1.18f;
+                Vector3 right = angle * Vector3.right;
+                builder.transform.position = stage.position - right * 0.72f;
+                mechanic.transform.position = stage.position + right * 0.72f;
+                builder.GetComponentInChildren<BuilderHelmetFollower>().SnapToHead();
+                gameCamera.orthographicSize = 1.85f;
+                gameCamera.transform.SetPositionAndRotation(target - angle * Vector3.forward * 7f, angle);
+                passed &= CaptureFrame(System.IO.Path.Combine(folder, (i + 1) + "-" + poses[i].ToLowerInvariant() + ".png"));
+            }
+
+            Debug.Log((passed ? "PASS" : "FAIL") + " helmet-test: " + tested.Length + " builders, " + refit.Length + " refit workers, 45 pose checks, three portrait frames");
+            Application.Quit(passed ? 0 : 1);
+        }
+
+        private static bool CheckBuilderHat(BuilderHelmetFollower hat, bool report)
+        {
+            float headHeight = hat.transform.position.y - hat.transform.parent.position.y;
+            var hatMesh = hat.GetComponentInChildren<MeshRenderer>();
+            if (report && hatMesh != null)
+                Debug.Log("Hard hat at " + headHeight.ToString("F2") + " m, shell " + hatMesh.bounds.size + ", surface=" + hatMesh.sharedMaterial.GetFloat("_Surface") + ", queue=" + hatMesh.sharedMaterial.renderQueue);
+            if (headHeight < 1.25f || headHeight > 2.25f) return false;
+            if (hatMesh == null || hatMesh.bounds.size.y < 0.19f || hatMesh.bounds.size.x < 0.52f) return false;
+            Material material = hatMesh.sharedMaterial;
+            return material.shader.name == "Universal Render Pipeline/Lit"
+                && material.renderQueue < 2500 && material.GetFloat("_Surface") == 0f
+                && material.GetFloat("_ZWrite") == 1f && Mathf.Approximately(material.color.a, 1f)
+                && hatMesh.shadowCastingMode == UnityEngine.Rendering.ShadowCastingMode.On;
+        }
 
         private GameObject BuildWorkingCrew(ShopRuntime shop)
         {
@@ -124,18 +192,33 @@ namespace RepairTown
             Animator animator = builder.GetComponentInChildren<Animator>();
             if (animator != null) animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             Transform head = animator != null && animator.isHuman ? animator.GetBoneTransform(HumanBodyBones.Head) : null;
-            if (head == null) head = builder.transform;
-            Bounds bounds = new Bounds(builder.transform.position, Vector3.zero);
-            foreach (Renderer part in builder.GetComponentsInChildren<Renderer>()) bounds.Encapsulate(part.bounds);
+            if (head == null)
+            {
+                foreach (Transform candidate in builder.GetComponentsInChildren<Transform>())
+                {
+                    if (string.Equals(candidate.name, "head", StringComparison.OrdinalIgnoreCase))
+                    {
+                        head = candidate;
+                        break;
+                    }
+                }
+            }
+
             GameObject asset = Resources.Load<GameObject>("BuilderArt/Hardhat");
             if (asset == null) throw new InvalidOperationException("Missing BuilderArt/Hardhat model");
             GameObject helmet = Instantiate(asset, builder.transform, false);
             helmet.name = "Builder hard hat";
             foreach (MeshRenderer renderer in helmet.GetComponentsInChildren<MeshRenderer>(true))
-                renderer.sharedMaterial = MaterialFor(new Color(1f, 0.82f, 0.10f));
-            float brimHeight = Mathf.Clamp(bounds.max.y - head.position.y + 0.02f, 0.08f, 0.55f);
-            float hatScale = Mathf.Clamp(bounds.size.x * 1.05f, 0.45f, 0.90f);
-            helmet.AddComponent<BuilderHelmetFollower>().Initialize(head, builder.transform, brimHeight, hatScale);
+                renderer.sharedMaterial = MaterialFor(new Color(1f, 0.76f, 0.04f));
+
+            // CreatePerson fits every model to 1.8 m. Skinned renderer bounds encompass
+            // more than the scalp on these rigs, so fit the brim in the normalized body
+            // frame before storing that point in the animated head's local space.
+            Vector3 brim = builder.transform.TransformPoint(new Vector3(0f, 1.79f, 0f));
+            MeshFilter shell = helmet.GetComponentInChildren<MeshFilter>(true);
+            float importedWidth = shell.sharedMesh.bounds.size.x * Mathf.Abs(shell.transform.lossyScale.x);
+            float scale = 1.03f / Mathf.Max(0.001f, importedWidth);
+            helmet.AddComponent<BuilderHelmetFollower>().Initialize(head != null ? head : builder.transform, brim, builder.transform.rotation, scale);
         }
 
         private void TickBuilders(float dt)

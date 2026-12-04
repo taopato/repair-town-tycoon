@@ -2,30 +2,28 @@ using UnityEngine;
 
 namespace RepairTown
 {
-    // Follow the animated head position without inheriting the head bone's pitch or imported model scale.
-    // The old hat was parented to the rotating bone and repeatedly clipped through the scalp.
+    // Follow the animated head pose without inheriting the imported rig's scale.
     public sealed class BuilderHelmetFollower : MonoBehaviour
     {
         private Transform head;
-        private Transform body;
-        private float height;
+        private Vector3 brimInHead;
+        private Quaternion rotationInHead;
 
-        public void Initialize(Transform headBone, Transform builderBody, float brimHeight, float worldScale)
+        public void Initialize(Transform headAnchor, Vector3 brim, Quaternion rotation, float scale)
         {
-            head = headBone;
-            body = builderBody;
-            height = brimHeight;
-            transform.localScale = Vector3.one * worldScale;
+            head = headAnchor;
+            brimInHead = head.InverseTransformPoint(brim);
+            rotationInHead = Quaternion.Inverse(head.rotation) * rotation;
+            transform.localScale = Vector3.one * scale;
             SnapToHead();
         }
 
+        private void LateUpdate() { SnapToHead(); }
+
         public void SnapToHead()
         {
-            if (head == null || body == null) return;
-            transform.SetPositionAndRotation(head.position + Vector3.up * height,
-                Quaternion.Euler(0f, body.eulerAngles.y, 0f));
+            if (head == null) return;
+            transform.SetPositionAndRotation(head.TransformPoint(brimInHead), head.rotation * rotationInHead);
         }
-
-        private void LateUpdate() { SnapToHead(); }
     }
 }
