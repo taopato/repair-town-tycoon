@@ -10,6 +10,9 @@ namespace RepairTown
         private GameObject shiftPanel;
         private bool shiftTestMode;
         private int lastShiftHudSecond = -1;
+        private StationController stalledStation;
+        private float stallExpires;
+        private float stallAlertAt;
         private readonly UnityEngine.UI.Image[] shiftStars = new UnityEngine.UI.Image[3];
 
         private bool ShiftRunning => save.shiftSeconds > 0f;
@@ -54,6 +57,7 @@ namespace RepairTown
             save.shiftNumber = Mathf.Clamp(save.shiftNumber, 0, 999999) + 1;
             save.shiftSeconds = ShiftDuration;
             save.shiftRepairs = save.shiftLosses = save.shiftVipRepairs = 0;
+            save.shiftBenchEventStarted = false;
             save.shiftResultStars = 0;
             nextVipAt = Mathf.Min(nextVipAt, Time.time + 60f);
             lastShiftHudSecond = -1;
@@ -88,6 +92,9 @@ namespace RepairTown
             if (!ShiftRunning || TutorialActive || (smokeMode || renderMode) && !shiftTestMode) return;
             bool wasRush = ShiftRushActive;
             save.shiftSeconds = Mathf.Max(0f, save.shiftSeconds - dt);
+            if (!save.shiftBenchEventStarted && save.shiftSeconds <= 165f && save.shiftSeconds > 145f)
+                BeginBenchStall();
+            TickBenchStall();
             if (!wasRush && ShiftRushActive && !shiftTestMode)
             {
                 Notice(save.language == "tr" ? "Yoğun saat! Ev aletlerine daha çok müşteri ve %30 bahşiş geliyor."
@@ -97,6 +104,7 @@ namespace RepairTown
             }
             if (save.shiftSeconds == 0f)
             {
+                stalledStation = null;
                 int stars = 1;
                 if (save.shiftRepairs >= ShiftRepairGoal) stars++;
                 if (save.shiftRepairs >= ShiftRepairGoal && save.shiftLosses <= 2 && save.shiftVipRepairs > 0) stars++;
@@ -114,6 +122,50 @@ namespace RepairTown
             lastShiftHudSecond = current;
             if (objectiveText != null) objectiveText.text = ShiftHudText();
             if (current % 5 == 0) MarkSaveDirty();
+        }
+
+        private void BeginBenchStall()
+        {
+            ShopRuntime shop = shops[0];
+            if (!cameraController.ZoomedIn || selectedShop != 0 || AnyPanelOpen()) return;
+            stalledStation = shop.stations.Find(station => station.customer != null
+                && station.customer.phase == CustomerPhase.Repairing);
+            if (stalledStation == null) return;
+            save.shiftBenchEventStarted = true;
+            stallExpires = Time.time + 8f;
+            stallAlertAt = 0f;
+            Notice(save.language == "tr" ? "Tezgâh takıldı. Dokunup yeniden çalıştır!" : "A bench stalled. Tap it to restart!");
+            PlaySound(arrivalSound);
+        }
+
+        private void TickBenchStall()
+        {
+            if (stalledStation == null) return;
+            if (Time.time >= stallExpires || stalledStation.customer == null)
+            {
+                stalledStation = null;
+                return;
+            }
+            if (Time.time < stallAlertAt || AnyPanelOpen() || selectedShop != 0 || !cameraController.ZoomedIn) return;
+            stallAlertAt = Time.time + 0.8f;
+            rewardPopups?.Show(stalledStation.position + Vector3.up * 2f, save.language == "tr" ? "YENİDEN BAŞLAT" : "RESTART");
+        }
+
+        private bool TryRestartBench(Vector3 point)
+        {
+            if (stalledStation == null || Flat(point, stalledStation.position) > 1.5f) return false;
+            StationController station = stalledStation;
+            stalledStation = null;
+            station.activeBoosted = true;
+            long tip = CityRules.ScaleReward(12L, save.cityIndex);
+            PlayerProfileStats.CreditCoins(save, tip);
+            rewardPopups?.Show(station.position + Vector3.up * 2f, "+" + tip);
+            FlyCoins(station.position + Vector3.up);
+            PlaySound(timingSound);
+            Haptics.Success();
+            Save();
+            RequestRefresh();
+            return true;
         }
 
         private void ShowShiftReport()
@@ -140,6 +192,16 @@ namespace RepairTown
             long gold = save.coins;
             StartShift();
             bool first = ShiftRunning && save.shiftNumber == 1;
+            cameraController.ZoomToShop(shops[0].center);
+            StationController bench = shops[0].stations[0];
+            CustomerAgent previousCustomer = bench.customer;
+            bench.customer = new CustomerAgent { phase = CustomerPhase.Repairing };
+            BeginBenchStall();
+            bool restarted = stalledStation == bench && TryRestartBench(bench.position)
+                && bench.activeBoosted && !TryRestartBench(bench.position);
+            bench.customer = previousCustomer;
+            bench.activeBoosted = false;
+            gold = save.coins;
             for (int i = 0; i < ShiftRepairGoal; i++) CountShiftRepair(i == 0);
             CountShiftLoss();
             TickShift(ShiftDuration);
@@ -158,8 +220,8 @@ namespace RepairTown
             canvas.renderMode = UnityEngine.RenderMode.ScreenSpaceOverlay;
             buttons["shiftNext"].onClick.Invoke();
             bool next = ShiftRunning && save.shiftNumber == 2 && save.shiftRepairs == 0 && save.shiftReputation == 3;
-            bool pass = first && finished && once && next;
-            Debug.Log((pass ? "PASS" : "FAIL") + " Unity shift test: start=" + first + " finish=" + finished + " once=" + once + " next=" + next);
+            bool pass = first && finished && once && next && restarted;
+            Debug.Log((pass ? "PASS" : "FAIL") + " Unity shift test: start=" + first + " finish=" + finished + " once=" + once + " next=" + next + " restarted=" + restarted);
             Application.Quit(pass ? 0 : 1);
         }
     }

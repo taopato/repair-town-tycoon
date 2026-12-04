@@ -98,6 +98,8 @@ namespace RepairTown
         private Font symbolFont;
         private float noticeUntil;
         private int completedJobs;
+        private bool queueSoakMode;
+        private float queueSoakElapsed, queueSoakLongestGap, queueSoakLastRepair;
         private int activeRepairStreak;
         private float lastActiveRepairAt;
         private int repairEffectFrames;
@@ -199,6 +201,7 @@ namespace RepairTown
             CacheTicks();
             if (Debug.isDebugBuild && Application.isMobilePlatform) gameObject.AddComponent<DebugFpsOverlay>();
             economyMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--economy-test") >= 0;
+            queueSoakMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--queue-soak-test") >= 0;
             phoneSmokeMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--phone-smoke-test") >= 0;
             computerSmokeMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--computer-smoke-test") >= 0;
             saveWriteMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--save-write-test") >= 0;
@@ -232,7 +235,8 @@ namespace RepairTown
             monetizationTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--monetization-test") >= 0;
             routeTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--route-test") >= 0;
             smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || dailyTestMode || offlineTestMode || cityTestMode || investmentTestMode || monetizationTestMode || routeTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
-            if (smokeMode) { Time.timeScale = 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
+            smokeMode |= queueSoakMode;
+            if (smokeMode) { Time.timeScale = queueSoakMode ? 12f : 5f; smokeStartedAt = Time.realtimeSinceStartup; UnityEngine.Random.InitState(12345); }
             symbolFont = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             font = Resources.Load<Font>("Fonts/RepairTownUI-Regular") ?? symbolFont;
             buttonFont = Resources.Load<Font>("Fonts/RepairTownUI-Bold") ?? font;
@@ -1110,7 +1114,21 @@ namespace RepairTown
             SafeTick("Süsler", tickSeasons, dt);
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
             if (noticeToast != null && noticeToast.activeSelf && Time.time > noticeUntil) noticeToast.SetActive(false);
-            if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 45f)
+            if (queueSoakMode)
+            {
+                queueSoakElapsed += dt;
+                if (queueSoakElapsed >= 1800f)
+                {
+                    float longestGap = Mathf.Max(queueSoakLongestGap, queueSoakElapsed - queueSoakLastRepair);
+                    bool passed = completedJobs >= 60 && longestGap <= 85f
+                        && shops[0].queue.Count <= shops[0].queueLimit;
+                    Debug.Log((passed ? "PASS" : "FAIL") + " Unity queue soak: seconds=" + queueSoakElapsed.ToString("F0")
+                        + " repairs=" + completedJobs + " longestGap=" + longestGap.ToString("F1")
+                        + " lost=" + shops[0].lostCustomers);
+                    Application.Quit(passed ? 0 : 1);
+                }
+            }
+            if (smokeMode && !queueSoakMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 45f)
             {
                 smokeChecked = true;
                 int appliances = save.applianceJobs;
@@ -1254,6 +1272,7 @@ namespace RepairTown
             {
                 if (Mathf.Abs(point.x - shop.center.x) > 5f || Mathf.Abs(point.z - shop.center.z) > 5f) continue;
                 SelectShop(shop.index);
+                if (shop.index == 0 && TryRestartBench(point)) return;
                 if (TryTapActiveRepair(shop, point)) return;
                 // The first tap enters a working shop. Manage remains available in the bottom navigation.
                 if (!cameraController.ZoomedIn)
@@ -2380,6 +2399,7 @@ namespace RepairTown
                 station.UpdateVisuals(dt, out bool repairing, out bool successVisible);
                 if (repairing) repairEffectFrames++;
                 else if (successVisible) successEffectFrames++;
+                if (station == stalledStation && Time.time < stallExpires) continue;
                 if (repairing && ManagerHired(shop.index) && !station.activeBoosted && !(TutorialRepairReady && shop.index == 0))
                 {
                     station.activeBoosted = true;
@@ -2415,6 +2435,11 @@ namespace RepairTown
                     completedJobIncome += reward;
                     PlaySound(rewardSound);
                     completedJobs++;
+                    if (queueSoakMode)
+                    {
+                        queueSoakLongestGap = Mathf.Max(queueSoakLongestGap, queueSoakElapsed - queueSoakLastRepair);
+                        queueSoakLastRepair = queueSoakElapsed;
+                    }
                     CountShiftRepair(customer.vip);
                     completedByKind[(int)customer.itemKind]++;
                     if (shop.index == 0) save.applianceJobs++;
