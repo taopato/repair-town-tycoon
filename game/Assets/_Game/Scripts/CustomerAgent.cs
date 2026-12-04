@@ -136,6 +136,7 @@ namespace RepairTown
                 station.activePromptShown = false;
                 station.activeBoosted = false;
                 station.activeTip = false;
+                station.activeTipTier = 0;
                 carriedItem.SetParent(station.itemAnchor, false);
                 PlaceOnBench(carriedItem, itemKind);
                 station.progressTrack.SetActive(true);

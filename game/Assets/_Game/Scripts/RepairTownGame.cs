@@ -98,6 +98,8 @@ namespace RepairTown
         private Font symbolFont;
         private float noticeUntil;
         private int completedJobs;
+        private int activeRepairStreak;
+        private float lastActiveRepairAt;
         private int repairEffectFrames;
         private int successEffectFrames;
         private readonly int[] completedByKind = new int[Enum.GetValues(typeof(ItemKind)).Length];
@@ -1295,8 +1297,13 @@ namespace RepairTown
                 {
                     station.activeBoosted = true;
                     station.activeTip = true;
+                    activeRepairStreak = Time.time - lastActiveRepairAt <= 45f ? Math.Min(4, activeRepairStreak + 1) : 1;
+                    lastActiveRepairAt = Time.time;
+                    station.activeTipTier = activeRepairStreak;
+                    int tipPercent = 10 + 10 * activeRepairStreak;
                     station.progressFill.GetComponent<Renderer>().sharedMaterial = MaterialFor(new Color(1f, 0.78f, 0.28f));
-                    if (rewardPopups != null) rewardPopups.Show(spot + new Vector3(0f, 2.2f, 0f), save.language == "tr" ? "MÜKEMMEL! +%20" : "PERFECT! +20%");
+                    if (rewardPopups != null) rewardPopups.Show(spot + new Vector3(0f, 2.2f, 0f),
+                        (save.language == "tr" ? "SERİ " + activeRepairStreak + "  +%" + tipPercent : "STREAK " + activeRepairStreak + "  +" + tipPercent + "%"));
                     PlaySound(rewardSound);
                 }
                 return true;
@@ -2325,7 +2332,7 @@ namespace RepairTown
                 if (customer.TryMarkPaid())
                 {
                     long reward = (long)Math.Round(customer.reward * CampaignRules.IncomeMultiplier(save, DateTime.UtcNow) * NightShiftRules.IncomeFactor(customer.shop.state.nightShift, currentDaylight));
-                    if (station.activeTip) reward += Math.Max(1L, reward / 5L);
+                    if (station.activeTip) reward += Math.Max(1L, (long)Math.Round(reward * (10 + 10 * station.activeTipTier) / 100.0));
                     // Into the shop's till (or straight to the player when a manager runs the shop).
                     reward = PayIntoShop(shop, reward, station.position);
                     if (customer.vip && UnityEngine.Random.value < 0.35f) { save.diamonds++; Notice(T("vipDiamond")); }

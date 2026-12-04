@@ -419,14 +419,33 @@ namespace RepairTown
             bool boosted = station.activeBoosted && station.activeTip;
             ScreenCapture.CaptureScreenshot(Path.Combine(TourDir, "v33-active-after.png"));
             yield return new WaitForSecondsRealtime(0.35f);
-            bool faster = station.remaining < remainingBefore - 0.25f * expectedRate;
+            float measuredDelta = remainingBefore - station.remaining;
+            bool faster = measuredDelta > 0.25f * expectedRate;
             deadline = Time.time + 35f;
             while (Time.time < deadline && completedJobs == jobsBefore) yield return null;
             bool completed = completedJobs > jobsBefore;
-            bool passed = tapped && boosted && faster && completed;
+            bool secondTier = false;
+            if (completed)
+            {
+                save.benchParts[UstaRules.Slot(0, 0)] = UstaRules.MaxParts;
+                StationController second = null;
+                deadline = Time.time + 45f;
+                while (Time.time < deadline)
+                {
+                    foreach (StationController candidate in shop.stations)
+                        if (candidate.customer != null && candidate.customer.phase == CustomerPhase.Repairing &&
+                            !candidate.activeBoosted && Time.time <= candidate.activePromptUntil)
+                        { second = candidate; break; }
+                    if (second != null) break;
+                    yield return null;
+                }
+                if (second != null && TryTapActiveRepair(shop, second.position))
+                    secondTier = second.activeTipTier == 2;
+            }
+            bool passed = tapped && boosted && faster && completed && secondTier;
             Debug.Log((passed ? "PASS" : "FAIL") + " active repair tour: tapped=" + tapped +
-                " boosted=" + boosted + " faster=" + faster + " completed=" + completed +
-                " delta=" + (remainingBefore - station.remaining).ToString("F2") + " rate=" + expectedRate.ToString("F2"));
+                " boosted=" + boosted + " faster=" + faster + " completed=" + completed + " secondTier=" + secondTier +
+                " delta=" + measuredDelta.ToString("F2") + " rate=" + expectedRate.ToString("F2"));
             File.Delete(TourFlag);
         }
 

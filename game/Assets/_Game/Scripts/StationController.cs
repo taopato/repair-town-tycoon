@@ -26,6 +26,7 @@ namespace RepairTown
             public bool activePromptShown;
             public bool activeBoosted;
             public bool activeTip;
+            public int activeTipTier;
 
             public bool TryAssign(CustomerAgent next)
             {
@@ -93,6 +94,7 @@ namespace RepairTown
                 activePromptShown = false;
                 activeBoosted = false;
                 activeTip = false;
+                activeTipTier = 0;
                 customer = null;
             }
         }
