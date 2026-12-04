@@ -49,6 +49,7 @@ namespace RepairTown
                 case "companyLogo":
                     OpenCompanyPanel();
                     if (!companyWasSet) CloseCompanyPanel();
+                    companyAdvanced = true;
                     companyTab = 2;
                     ChooseCompanyTemplate(4);
                     break;

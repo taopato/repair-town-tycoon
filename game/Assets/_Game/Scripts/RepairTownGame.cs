@@ -232,7 +232,8 @@ namespace RepairTown
             wheelTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--wheel-test") >= 0;
             conveyorTestMode = !Application.isMobilePlatform &&
                 (Array.IndexOf(Environment.GetCommandLineArgs(), "--conveyor-test") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "--minigame-test") >= 0);
-            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode) renderPortraitMode = true;
+            menuTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--menu-test") >= 0;
+            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode || menuTestMode) renderPortraitMode = true;
             renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -416,6 +417,7 @@ namespace RepairTown
             if (themeTestMode) { StartCoroutine(RunThemeTest()); return; }
             if (wheelTestMode) { StartCoroutine(RunWheelTest()); return; }
             if (conveyorTestMode) { StartCoroutine(RunConveyorTest()); return; }
+            if (menuTestMode) { StartCoroutine(RunMenuTest()); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
             if (eventTestMode) { StartCoroutine(RunCourierTest()); return; }
