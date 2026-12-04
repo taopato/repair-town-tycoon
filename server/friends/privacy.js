@@ -26,6 +26,9 @@ function turkish(contact) {
 
 <p>Konveyör arkadaş sıralamasını açtığınızda haftanın en iyi skorunuz arkadaş profilinizle eşleşir. Sıralamada yalnızca arkadaşlarınız takma adınızı ve skorunuzu görür.</p>
 
+<h3>İlk oturum ölçümü</h3>
+<p>İlk on dakikada ulaşılan dakika, öğretici adımı, ilk tezgâh ve ilk vardiya durumu, bu oturuma özel rastgele bir kodla oyun akışını ölçmek için gönderilebilir. Bu ölçüm takma adınızı, arkadaş kodunuzu, reklam kimliğinizi veya cihaz kimliğinizi içermez. Ölçüm özetleri son 14 günlük oturumları kapsar.</p>
+
 <h3>Hata raporları</h3>
 <p>Oyun açılışta çökerse, hatanın çözülmesi için cihaz modeli, işletim sistemi sürümü, bellek miktarı, uygulama sürümü ve son birkaç teknik günlük satırı sunucumuza gönderilir. Kişisel bilgi içermez.</p>
 
@@ -58,6 +61,9 @@ function english(contact) {
 <p>If you use the friends feature, our server receives: your nickname, your city name, a one-way hash (SHA-256) of a random device-specific identifier (the raw identifier is not stored), your friend code, your friend list and the gifts you send or receive. This data is used only to run the friends and gifts feature; it is not sold and not used for advertising. We never ask for your real name, email address or phone number.</p>
 
 <p>When you open the Conveyor friend rankings, your best score for the week is linked to your friends profile. Only your friends can see your nickname and score in the rankings.</p>
+
+<h3>First-session measurement</h3>
+<p>During the first ten minutes, we may receive the minute reached, tutorial step, first bench, and first shift status with a random code for that session. This measurement contains no nickname, friend code, advertising identifier, or device identifier. Rollup reports cover the latest 14 days of sessions.</p>
 
 <h3>Crash reports</h3>
 <p>If the game crashes at launch, we receive the device model, operating system version, memory size, app version and the last few technical log lines so the problem can be fixed. No personal information is included.</p>

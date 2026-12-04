@@ -234,7 +234,8 @@ namespace RepairTown
                 (Array.IndexOf(Environment.GetCommandLineArgs(), "--conveyor-test") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "--minigame-test") >= 0);
             menuTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--menu-test") >= 0;
             storeShowcaseMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--store-showcase") >= 0;
-            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode || menuTestMode || storeShowcaseMode) renderPortraitMode = true;
+            funnelTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--funnel-test") >= 0;
+            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode || menuTestMode || storeShowcaseMode || funnelTestMode) renderPortraitMode = true;
             renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -393,6 +394,7 @@ namespace RepairTown
             RefreshAll();
             if (!smokeMode && !renderMode)
             {
+                BeginFirstSessionFunnel();
                 RecordReturnDay();
                 StartCoroutine(ShowBrandSplash());
             }
@@ -420,6 +422,7 @@ namespace RepairTown
             if (conveyorTestMode) { StartCoroutine(RunConveyorTest()); return; }
             if (menuTestMode) { StartCoroutine(RunMenuTest()); return; }
             if (storeShowcaseMode) { StartCoroutine(RunStoreShowcase()); return; }
+            if (funnelTestMode) { StartCoroutine(RunFunnelTest()); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
             if (eventTestMode) { StartCoroutine(RunCourierTest()); return; }
@@ -1059,6 +1062,7 @@ namespace RepairTown
                 Debug.Log("MOBILE_HEARTBEAT frame=" + Time.frameCount + " timeScale=" + Time.timeScale + " jobs=" + completedJobs + " customers=" + customers.Count + " gfx=" + SystemInfo.graphicsDeviceType);
             }
             UpdateSafeArea();
+            TickFirstSessionFunnel(Time.unscaledDeltaTime);
             if (Time.realtimeSinceStartup >= nextConstructionCheck && BuildingInvestment.IsBuilding(save.applianceRenovation))
             {
                 nextConstructionCheck = Time.realtimeSinceStartup + 1f;
@@ -1659,6 +1663,7 @@ namespace RepairTown
 
         private void OnApplicationPause(bool paused)
         {
+            funnelPaused = paused;
             PauseSoundscape(paused);
             MarkSession(!paused);
             if (!smokeMode && !renderMode) ScheduleReminders(paused);

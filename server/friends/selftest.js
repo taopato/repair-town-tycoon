@@ -10,7 +10,8 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-friends-'));
 process.env.DATA_FILE = path.join(dir, 'friends.json');
 process.env.BASE_PATH = '/repairtown/api';
 process.env.RATE_LIMIT = '1000';
-const { createServer, load, flush } = require('./server');
+process.env.FUNNEL_ENABLED = '1';
+const { createServer, load, flush, funnelSummary } = require('./server');
 
 let port = 0;
 function call(method, route, body, headers) {
@@ -47,6 +48,17 @@ async function main() {
     assert.ok(/text\/html/.test(privacyPage.type));
     assert.ok(privacyPage.text.includes('Gizlilik Politikası') && privacyPage.text.includes('Privacy Policy'));
     assert.deepStrictEqual((await call('POST', '/v1/diag', { build: 'selftest', step: 'boot-test' })).body, { ok: true });
+
+    const sample = { run: 'a'.repeat(32), minute: 0, tutorial: 1, firstBench: false, firstShift: false };
+    const report = (payload) => call('POST', '/v1/funnel', payload);
+    assert.strictEqual((await report({ ...sample, minute: 11 })).status, 400);
+    assert.strictEqual((await report(sample)).status, 200);
+    assert.strictEqual((await report({ ...sample, minute: 8, tutorial: 10, firstBench: true })).status, 200);
+    assert.strictEqual((await report(sample)).status, 200);
+    assert.strictEqual((await report({ ...sample, run: 'b'.repeat(32), minute: 2 })).status, 200);
+    const funnel = funnelSummary();
+    assert.deepStrictEqual(funnel.atLeastMinute, [2, 2, 2, 1, 1, 1, 1, 1, 1, 0, 0]);
+    assert.deepStrictEqual([funnel.furthestTutorialStep[1], funnel.furthestTutorialStep[10], funnel.firstBench], [1, 1, 1]);
 
     const reg = async (device, name) => {
       const r = await call('POST', '/v1/register', { deviceId: device, name, city: 'İzmir' });

@@ -21,7 +21,7 @@ const GIFT_KEEP_DAYS = 30;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 0/O/1/I yok
 
 // ---- veri ----
-let db = { players: {}, byDevice: {}, byCode: {}, byToken: {}, gifts: {}, sends: {}, daily: {} };
+let db = { players: {}, byDevice: {}, byCode: {}, byToken: {}, gifts: {}, sends: {}, daily: {}, funnel: {} };
 let dirty = false;
 let flushTimer = null;
 
@@ -133,9 +133,55 @@ class ApiError extends Error {
 }
 const fail = (status, code) => { throw new ApiError(status, code); };
 
+// Keep anonymous first-session snapshots long enough to compute the weekly test funnel.
+const FUNNEL_MAX_RUNS = 20000;
+const FUNNEL_KEEP_MS = 14 * 24 * 60 * 60 * 1000;
+
+function funnelSummary() {
+  const atLeastMinute = Array(11).fill(0);
+  const furthestTutorialStep = Array(11).fill(0);
+  let firstBench = 0;
+  let firstShift = 0;
+  const cutoff = Date.now() - FUNNEL_KEEP_MS;
+  for (const row of Object.values(db.funnel)) {
+    if (row.at < cutoff) continue;
+    for (let i = 0; i <= row.minute; i++) atLeastMinute[i]++;
+    furthestTutorialStep[row.tutorial]++;
+    firstBench += Number(row.firstBench);
+    firstShift += Number(row.firstShift);
+  }
+  return { sessions: atLeastMinute[0], atLeastMinute, furthestTutorialStep, firstBench, firstShift };
+}
+
 // ---- uç noktalar ----
 const routes = {
   'GET /v1/health': () => ({ ok: true }),
+
+  'POST /v1/funnel': (body) => {
+    if (process.env.FUNNEL_ENABLED !== '1') fail(404, 'not_found');
+    const { run, minute, tutorial, firstBench, firstShift } = body;
+    if (typeof run !== 'string' || !/^[0-9a-f]{32}$/.test(run)
+      || !Number.isInteger(minute) || minute < 0 || minute > 10
+      || !Number.isInteger(tutorial) || tutorial < 0 || tutorial > 10
+      || typeof firstBench !== 'boolean' || typeof firstShift !== 'boolean') fail(400, 'bad_sample');
+    const now = Date.now();
+    const current = db.funnel[run];
+    if (!current) {
+      for (const [id, row] of Object.entries(db.funnel)) {
+        if (row.at < now - FUNNEL_KEEP_MS) delete db.funnel[id];
+      }
+      if (Object.keys(db.funnel).length >= FUNNEL_MAX_RUNS) fail(429, 'funnel_full');
+    }
+    db.funnel[run] = {
+      at: current ? current.at : now,
+      minute: current ? Math.max(current.minute, minute) : minute,
+      tutorial: current ? Math.max(current.tutorial, tutorial) : tutorial,
+      firstBench: firstBench || Boolean(current && current.firstBench),
+      firstShift: firstShift || Boolean(current && current.firstShift)
+    };
+    markDirty();
+    return { ok: true };
+  },
 
   // Oyunun açılış/çökme raporu: kişisel veri yok; satır başına bir JSON, 2 MB'ta döner.
   'POST /v1/diag': (body) => {
@@ -328,7 +374,7 @@ async function handle(req, res) {
   }
   prune();
   let me = null;
-  if (route !== '/v1/register' && route !== '/v1/health' && route !== '/v1/diag') {
+  if (route !== '/v1/register' && route !== '/v1/health' && route !== '/v1/diag' && route !== '/v1/funnel') {
     const header = req.headers.authorization || '';
     const token = body.token || url.searchParams.get('token') || (header.startsWith('Bearer ') ? header.slice(7).trim() : '');
     me = authenticate(token);
@@ -362,4 +408,4 @@ if (require.main === module) {
   process.on('SIGINT', stop);
 }
 
-module.exports = { createServer, load, flush };
+module.exports = { createServer, load, flush, funnelSummary };
