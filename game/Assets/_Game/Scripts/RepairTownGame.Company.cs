@@ -16,6 +16,8 @@ namespace RepairTown
         private int draftLogoShape;
         private int draftLogoColor;
         private int draftLogoIcon;
+        private int draftLogoAccent;
+        private bool companyAccentMode;
         private bool companyWasSet;
         private GameObject companyPanel;
         private InputField companyInput;
@@ -102,7 +104,7 @@ namespace RepairTown
         {
             RectTransform logo = LogoBox("Company logo", parent, new Vector2(0.5f, 0.5f), Vector2.zero, size);
             Image[] parts = LogoArt.Compose(logo, size);
-            LogoArt.Paint(parts, save.logoShape, save.logoColor, save.logoIcon);
+            LogoArt.Paint(parts, save.logoShape, save.logoColor, save.logoIcon, save.logoAccent);
             placedLogos.Add(parts);
             return logo;
         }
@@ -124,17 +126,40 @@ namespace RepairTown
         {
             if (companyPanel == null) return;
             Transform card = companyPanel.transform.GetChild(0);
-            MakeButton("companyLanguage", "", new Vector2(300f, 445f), new Vector2(104f, 54f), () => SetLanguage(save.language == "tr" ? "en" : "tr"), false, Teal, false, card);
+            MakeButton("companyLanguage", "", new Vector2(300f, 505f), new Vector2(104f, 54f), () => SetLanguage(save.language == "tr" ? "en" : "tr"), false, Teal, false, card);
             labels["companyLanguage"].fontSize = 22;
             labels["companyLanguage"].resizeTextMaxSize = 22;
         }
 
+        private int companyTab;
+        private int companyWizardStep;
+        private readonly Image[] companyHudPreview = new Image[4];
+        private readonly Image[] companyIconPreview = new Image[4];
+        private static readonly int[,] CompanyTemplates =
+        {
+            { 1, 0, 0 }, { 3, 4, 4 }, { 5, 2, 2 }, { 7, 8, 1 },
+            { 6, 5, 8 }, { 8, 9, 14 }, { 10, 3, 3 }, { 11, 1, 15 }
+        };
+
+        private void ChooseCompanyTemplate(int template)
+        {
+            draftLogoShape = CompanyTemplates[template, 0];
+            draftLogoColor = CompanyTemplates[template, 1];
+            draftLogoIcon = CompanyTemplates[template, 2];
+            draftLogoAccent = 0;
+            RefreshAll();
+        }
+
         private void BuildCompanyPanel()
         {
-            companyPanel = ModalCard("Company", new Vector2(760f, 1000f), out Transform card);
-            AddModalHeader(card, new Vector2(0f, 445f), new Vector2(720f, 100f));
-            ModalLabel("companyTitle", new Vector2(0f, 445f), new Vector2(640f, 65f), 37, Color.white, card);
-            companyLogoParts = LogoArt.Compose(LogoBox("Company logo preview", card, new Vector2(0.5f, 0.5f), new Vector2(0f, 314f), 160f), 160f);
+            companyPanel = ModalCard("Company", new Vector2(760f, 1120f), out Transform card);
+            AddModalHeader(card, new Vector2(0f, 505f), new Vector2(720f, 100f));
+            ModalLabel("companyTitle", new Vector2(0f, 505f), new Vector2(640f, 65f), 37, Color.white, card);
+            companyLogoParts = LogoArt.Compose(LogoBox("Company logo preview", card, new Vector2(0.5f, 0.5f), new Vector2(0f, 337f), 228f), 228f);
+            System.Array.Copy(LogoArt.Compose(LogoBox("HUD badge preview", card, new Vector2(0.5f, 0.5f), new Vector2(-245f, 332f), 80f), 80f), companyHudPreview, 4);
+            System.Array.Copy(LogoArt.Compose(LogoBox("Icon preview", card, new Vector2(0.5f, 0.5f), new Vector2(245f, 332f), 101f), 101f), companyIconPreview, 4);
+            ModalLabel("companyHudCaption", new Vector2(-245f, 262f), new Vector2(165f, 38f), 20, Road, card);
+            ModalLabel("companyIconCaption", new Vector2(245f, 262f), new Vector2(165f, 38f), 20, Road, card);
             // The name ribbon overlaps the badge's lower edge like a game crest.
             companyRibbon = LogoChoiceImage(card, "Company name ribbon", LogoArt.RibbonLabel(), new Vector2(0f, 228f), new Vector2(440f, 60f), Navy);
             companyRibbon.type = Image.Type.Sliced;
@@ -146,24 +171,28 @@ namespace RepairTown
             companyInput = MakeNameInput("Company name", new Vector2(0f, 125f), card);
             companyInput.characterLimit = 14;
             companyInput.onEndEdit.RemoveAllListeners();
-            companyInput.onEndEdit.AddListener(_ => RefreshAll());
+            companyInput.onValueChanged.AddListener(_ => RefreshCompanyUi());
             ModalLabel("companyPreview", new Vector2(0f, 68f), new Vector2(680f, 36f), 22, Navy, card);
 
-            ModalLabel("companyShapeLabel", new Vector2(0f, 30f), new Vector2(580f, 28f), 22, Road, card);
+            for (int i = 0; i < 4; i++)
+            {
+                int tab = i;
+                MakeButton("companyTab" + i, "", new Vector2(-255f + i * 170f, 14f), new Vector2(156f, 58f),
+                    () => { companyTab = tab; RefreshCompanyUi(); }, false, Navy, false, card);
+            }
             for (int i = 0; i < LogoArt.ShapeCount; i++)
             {
                 int choice = i;
-                Button shapeButton = MakeButton("logoShape" + i, "", new Vector2(-260f + i * 104f, -32f), new Vector2(76f, 76f), () => { draftLogoShape = choice; RefreshAll(); }, false, Color.white, false, card);
-                logoShapeIcons[i] = LogoChoiceImage(shapeButton.transform, "Shape", LogoArt.Base(i), Vector2.zero, new Vector2(54f, 54f), LogoColors[0]);
+                Button shapeButton = MakeButton("logoShape" + i, "", new Vector2(-275f + (i % 6) * 110f, -83f - (i / 6) * 99f), new Vector2(88f, 88f), () => { draftLogoShape = choice; RefreshAll(); }, false, Color.white, false, card);
+                logoShapeIcons[i] = LogoChoiceImage(shapeButton.transform, "Shape", null, Vector2.zero, new Vector2(54f, 54f), LogoColors[0]);
                 logoShapeRings[i] = LogoSelectRing(shapeButton.transform, 2, 90f);
             }
 
-            ModalLabel("companyColorLabel", new Vector2(0f, -96f), new Vector2(580f, 28f), 22, Road, card);
             for (int i = 0; i < LogoColors.Length; i++)
             {
                 int choice = i;
                 // Two rows of five round two-tone swatches.
-                Button swatch = MakeButton("logoColor" + i, "", new Vector2(-208f + (i % 5) * 104f, -145f - (i / 5) * 66f), new Vector2(56f, 56f), () => { draftLogoColor = choice; RefreshAll(); }, false, LogoArt.EdgeColor(i), false, card);
+                Button swatch = MakeButton("logoColor" + i, "", new Vector2(-220f + (i % 5) * 110f, -86f - (i / 5) * 100f), new Vector2(78f, 78f), () => { if (companyAccentMode) draftLogoAccent = choice + 1; else draftLogoColor = choice; RefreshAll(); }, false, LogoArt.EdgeColor(i), false, card);
                 Image swatchImage = swatch.GetComponent<Image>();
                 swatchImage.sprite = LogoArt.Base(0);
                 swatchImage.type = Image.Type.Simple;
@@ -171,28 +200,79 @@ namespace RepairTown
                 logoColorRings[i] = LogoSelectRing(swatch.transform, 0, 70f);
             }
 
-            ModalLabel("companyIconLabel", new Vector2(0f, -264f), new Vector2(580f, 28f), 22, Road, card);
             for (int i = 0; i < LogoArt.EmblemCount; i++)
             {
                 int choice = i;
-                Button iconButton = MakeButton("logoIcon" + i, "", new Vector2(-294f + i * 84f, -318f), new Vector2(66f, 66f), () => { draftLogoIcon = choice; RefreshAll(); }, false, Navy, false, card);
-                LogoChoiceImage(iconButton.transform, "Icon", LogoArt.Emblem(i), Vector2.zero, new Vector2(44f, 44f), Color.white);
+                Button iconButton = MakeButton("logoIcon" + i, "", new Vector2(-275f + (i % 6) * 110f, -72f - (i / 6) * 92f), new Vector2(88f, 84f), () => { draftLogoIcon = choice; RefreshAll(); }, false, Navy, false, card);
+                LogoChoiceImage(iconButton.transform, "Icon", null, Vector2.zero, new Vector2(44f, 44f), Color.white);
                 logoIconRings[i] = LogoSelectRing(iconButton.transform, 2, 80f);
             }
 
-            MakeButton("companyDone", "", new Vector2(0f, -430f), new Vector2(570f, 66f), CloseCompanyPanel, false, Teal, false, card);
-            MakeButton("companyCancel", "", new Vector2(-235f, -430f), new Vector2(230f, 66f), CancelCompanyPanel, false, Coral, false, card);
+            for (int i = 0; i < CompanyTemplates.GetLength(0); i++)
+            {
+                int preset = i;
+                MakeButton("companyPreset" + i, "", new Vector2(-255f + (i % 4) * 170f, -100f - (i / 4) * 100f),
+                    new Vector2(150f, 65f), () => ChooseCompanyTemplate(preset), false, Teal, false, card);
+            }
+            MakeButton("companyAccent", "", new Vector2(-156f, -305f), new Vector2(285f, 65f),
+                () => { companyAccentMode = !companyAccentMode; RefreshCompanyUi(); }, false, Navy, false, card);
+            MakeButton("companyAccentReset", "", new Vector2(156f, -305f), new Vector2(285f, 65f),
+                () => { draftLogoAccent = 0; RefreshCompanyUi(); }, false, Teal, false, card);
+            MakeButton("companyRandom", "", new Vector2(0f, -338f), new Vector2(330f, 65f), () =>
+            {
+                draftLogoShape = UnityEngine.Random.Range(0, LogoArt.ShapeCount);
+                draftLogoColor = UnityEngine.Random.Range(0, LogoColors.Length);
+                draftLogoIcon = UnityEngine.Random.Range(0, LogoArt.EmblemCount);
+                RefreshCompanyUi();
+            }, false, Navy, false, card);
+            MakeButton("companyDone", "", new Vector2(0f, -479f), new Vector2(570f, 66f), CloseCompanyPanel, false, Teal, false, card);
+            MakeButton("companyCancel", "", new Vector2(-235f, -479f), new Vector2(230f, 66f), CancelCompanyPanel, false, Coral, false, card);
+        }
+
+        private bool CheckCompanyLogo()
+        {
+            int oldShape = draftLogoShape, oldIcon = draftLogoIcon, oldAccent = draftLogoAccent;
+            draftLogoShape = LogoArt.ShapeCount - 1;
+            draftLogoIcon = LogoArt.EmblemCount - 1;
+            draftLogoAccent = 6;
+            RefreshCompanyUi();
+            Texture2D texture = LogoArt.RenderToTexture(draftLogoShape, draftLogoColor, draftLogoIcon, 96, draftLogoAccent);
+            bool painted = texture != null && companyLogoParts[3].sprite == LogoArt.Emblem(draftLogoIcon);
+            bool visible = buttons["logoIcon" + draftLogoIcon].gameObject.activeInHierarchy;
+            save.diamonds = 20;
+            int before = save.diamonds;
+            string rememberedName = "Repair Town";
+            companyInput.SetTextWithoutNotify(rememberedName);
+            companyWasSet = true;
+            save.companyName = rememberedName;
+            bool costsTen = CompanyChangeCost() == RelogoDiamonds;
+            CloseCompanyPanel();
+            bool charged = save.diamonds == before - RelogoDiamonds && save.logoIcon == LogoArt.EmblemCount - 1;
+            Destroy(texture);
+            OpenCompanyPanel();
+            draftLogoShape = oldShape;
+            draftLogoIcon = oldIcon;
+            draftLogoAccent = oldAccent;
+            companyTab = 2;
+            RefreshCompanyUi();
+            bool passed = painted && visible && costsTen && charged;
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity company logo test: preview=" + painted + " visible=" + visible + " cost=" + costsTen + " charged=" + charged);
+            return passed;
         }
 
         private void OpenCompanyPanel()
         {
             if (upgradesPanel != null) upgradesPanel.SetActive(false);
             if (workerPanel != null) workerPanel.SetActive(false);
-            companyInput.text = save.companyName;
+            companyInput.SetTextWithoutNotify(save.companyName);
             draftLogoShape = save.logoShape;
             draftLogoColor = save.logoColor;
             draftLogoIcon = save.logoIcon;
+            draftLogoAccent = save.logoAccent;
+            companyAccentMode = false;
             companyWasSet = !string.IsNullOrEmpty(save.companyName);
+            companyTab = 3;
+            companyWizardStep = companyWasSet ? 1 : 0;
             companyPanel.SetActive(true);
             RefreshAll();
         }
@@ -201,12 +281,18 @@ namespace RepairTown
         {
             if (!companyWasSet) return 0;
             bool renamed = SanitizeName(companyInput.text) != save.companyName;
-            bool relogo = draftLogoShape != save.logoShape || draftLogoColor != save.logoColor || draftLogoIcon != save.logoIcon;
+            bool relogo = draftLogoShape != save.logoShape || draftLogoColor != save.logoColor || draftLogoIcon != save.logoIcon || draftLogoAccent != save.logoAccent;
             return (renamed ? RenameDiamonds : 0) + (relogo ? RelogoDiamonds : 0);
         }
 
         private void CloseCompanyPanel()
         {
+            if (!companyWasSet && companyWizardStep < 2)
+            {
+                companyWizardStep++;
+                RefreshCompanyUi();
+                return;
+            }
             int cost = CompanyChangeCost();
             if (cost > save.diamonds)
             {
@@ -215,13 +301,17 @@ namespace RepairTown
                 return;
             }
             save.diamonds -= cost;
-            save.companyName = SanitizeName(companyInput.text);
+            string name = SanitizeName(companyInput.text);
+            if (string.IsNullOrEmpty(name)) name = save.language == "tr" ? "Mahalle Ustası" : "Town Workshop";
+            save.companyName = name;
             save.logoShape = draftLogoShape;
             save.logoColor = draftLogoColor;
             save.logoIcon = draftLogoIcon;
+            save.logoAccent = draftLogoAccent;
             ApplyCompanyIdentity();
             RefreshAdSurfaces(true);
             companyPanel.SetActive(false);
+            if (!companyWasSet) Celebrate();
         }
 
         // Leaving without saving keeps the old identity; the very first setup cannot be skipped empty.
@@ -248,42 +338,81 @@ namespace RepairTown
         private void RefreshCompanyUi()
         {
             if (companyPanel == null) return;
-            LogoArt.Paint(hudLogoParts, save.logoShape, save.logoColor, save.logoIcon);
+            LogoArt.Paint(hudLogoParts, save.logoShape, save.logoColor, save.logoIcon, save.logoAccent);
             placedLogos.RemoveAll(parts => parts[0] == null);
-            foreach (Image[] parts in placedLogos) LogoArt.Paint(parts, save.logoShape, save.logoColor, save.logoIcon);
-            LogoArt.Paint(companyLogoParts, draftLogoShape, draftLogoColor, draftLogoIcon);
+            foreach (Image[] parts in placedLogos) LogoArt.Paint(parts, save.logoShape, save.logoColor, save.logoIcon, save.logoAccent);
+            if (workerNameInput != null && !workerNameInput.isFocused && workerPanel.activeSelf)
+                workerNameInput.text = WorkerName(selectedShop, selectedWorker);
+            if (!companyPanel.activeSelf) return;
+            LogoArt.Paint(companyLogoParts, draftLogoShape, draftLogoColor, draftLogoIcon, draftLogoAccent);
+            LogoArt.Paint(companyHudPreview, draftLogoShape, draftLogoColor, draftLogoIcon, draftLogoAccent);
+            LogoArt.Paint(companyIconPreview, draftLogoShape, draftLogoColor, draftLogoIcon, draftLogoAccent);
+            bool tr = save.language == "tr";
+            bool choosing = companyWizardStep == 1;
+            bool nameStep = companyWasSet || companyWizardStep == 0;
+            companyInput.gameObject.SetActive(nameStep);
+            labels["companyNameLabel"].gameObject.SetActive(nameStep);
+            labels["companyHudCaption"].text = tr ? "Üst çubuk" : "HUD badge";
+            labels["companyIconCaption"].text = tr ? "Uygulama ikonu" : "App icon";
+            string[] tabs = tr ? new[] { "Şekil", "Renk", "Amblem", "Hazır" } : new[] { "Shape", "Color", "Emblem", "Presets" };
+            for (int i = 0; i < tabs.Length; i++)
+            {
+                labels["companyTab" + i].text = tabs[i];
+                buttons["companyTab" + i].gameObject.SetActive(choosing);
+                buttons["companyTab" + i].GetComponent<Image>().color = companyTab == i ? Teal : Navy;
+            }
+            string[] names = tr ? new[] { "Usta", "Sanayi", "Mahalle", "Fırtına", "Yıldız", "Atölye", "Cep", "Ekran" }
+                : new[] { "Craft", "Works", "Home", "Storm", "Star", "Bench", "Pocket", "Signal" };
+            for (int i = 0; i < names.Length; i++)
+            {
+                labels["companyPreset" + i].text = names[i];
+                buttons["companyPreset" + i].gameObject.SetActive(choosing && companyTab == 3);
+            }
+            labels["companyAccent"].text = companyAccentMode ? (tr ? "Amblem rengi" : "Emblem color") : (tr ? "Zemin rengi" : "Badge color");
+            labels["companyAccentReset"].text = tr ? "Beyaz amblem" : "White emblem";
+            buttons["companyAccent"].gameObject.SetActive(choosing && companyTab == 1);
+            buttons["companyAccentReset"].gameObject.SetActive(choosing && companyTab == 1);
+            labels["companyRandom"].text = tr ? "Rastgele logo" : "Random logo";
+            buttons["companyRandom"].gameObject.SetActive(choosing && companyTab == 3);
             labels["companyTitle"].text = T("companyTitle");
             if (labels.ContainsKey("companyLanguage")) labels["companyLanguage"].text = save.language == "tr" ? "TR | en" : "tr | EN";
             labels["companyNameLabel"].text = T("companyNameLabel");
-            labels["companyShapeLabel"].text = LT("companyShapeLabel");
-            labels["companyColorLabel"].text = T("companyColorLabel");
-            labels["companyIconLabel"].text = T("companyIconLabel");
-            string draftName = companyInput.isFocused ? save.companyName : SanitizeName(companyInput.text);
-            labels["companyPreview"].text = string.IsNullOrEmpty(draftName) ? T("companyEmptyHint") : draftName + " " + T(shops[1].titleKey);
+            string draftName = SanitizeName(companyInput.text);
+            labels["companyPreview"].text = string.IsNullOrEmpty(draftName) ? T("companyEmptyHint") : draftName + " · " + T(shops[0].titleKey);
             CultureInfo culture = save.language == "tr" ? TurkishCulture : CultureInfo.InvariantCulture;
             labels["companyRibbonName"].text = string.IsNullOrEmpty(draftName) ? LT("companyRibbonEmpty") : draftName.ToUpper(culture);
             companyRibbon.color = LogoArt.EdgeColor(draftLogoColor);
             int cost = companyPanel.activeSelf ? CompanyChangeCost() : 0;
-            labels["companyDone"].text = cost > 0 ? T("companySaveFor") + " " + DiamondCount(cost) : companyWasSet ? T("companySave") : T("companyDone");
+            labels["companyDone"].text = cost > 0 ? T("companySaveFor") + " " + DiamondCount(cost) : companyWasSet ? T("companySave") : companyWizardStep < 2 ? T("continue") : T("companyDone");
             labels["companyCancel"].text = T("companyCancel");
             buttons["companyCancel"].gameObject.SetActive(companyWasSet);
             // With Cancel shown, Done moves right to share the bottom row.
             RectTransform done = buttons["companyDone"].GetComponent<RectTransform>();
-            done.anchoredPosition = new Vector2(companyWasSet ? 115f : 0f, -430f);
+            done.anchoredPosition = new Vector2(companyWasSet ? 115f : 0f, -479f);
             done.sizeDelta = new Vector2(companyWasSet ? 440f : 570f, 66f);
             for (int i = 0; i < logoShapeRings.Length; i++)
             {
+                bool show = choosing && companyTab == 0;
+                buttons["logoShape" + i].gameObject.SetActive(show);
+                if (show && logoShapeIcons[i].sprite == null) logoShapeIcons[i].sprite = LogoArt.Base(i);
                 logoShapeRings[i].SetActive(draftLogoShape == i);
                 logoShapeIcons[i].color = LogoArt.MainColor(draftLogoColor);
             }
-            for (int i = 0; i < logoColorRings.Length; i++) logoColorRings[i].SetActive(draftLogoColor == i);
+            for (int i = 0; i < logoColorRings.Length; i++)
+            {
+                buttons["logoColor" + i].gameObject.SetActive(choosing && companyTab == 1);
+                logoColorRings[i].SetActive(companyAccentMode ? draftLogoAccent == i + 1 : draftLogoColor == i);
+            }
             for (int i = 0; i < logoIconRings.Length; i++)
             {
+                bool show = choosing && companyTab == 2;
+                Button option = buttons["logoIcon" + i];
+                option.gameObject.SetActive(show);
+                Image icon = option.transform.Find("Icon").GetComponent<Image>();
+                if (show && icon.sprite == null) icon.sprite = LogoArt.Emblem(i);
                 logoIconRings[i].SetActive(draftLogoIcon == i);
                 buttons["logoIcon" + i].GetComponent<Image>().color = draftLogoIcon == i ? Teal : Navy;
             }
-            if (workerNameInput != null && !workerNameInput.isFocused && workerPanel.activeSelf)
-                workerNameInput.text = WorkerName(selectedShop, selectedWorker);
         }
     }
 }

@@ -389,6 +389,7 @@ namespace RepairTown
 
         private void Start()
         {
+            if (renderMode && ArgAfter("--open") == "companyLogo" && !CheckCompanyLogo()) { Application.Quit(1); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
             if (audioTestMode && !CheckSoundscape()) { Application.Quit(1); return; }

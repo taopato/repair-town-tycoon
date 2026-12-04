@@ -61,6 +61,7 @@ namespace RepairTown
         public int logoColor;
         public int logoIcon;
         public int logoShape;
+        public int logoAccent;
         public List<string> workerNames = new List<string>();
         public long miniGameDayUtcTicks;
         public int miniGameFreeUsed;

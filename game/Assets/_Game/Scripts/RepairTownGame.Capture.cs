@@ -47,6 +47,12 @@ namespace RepairTown
                 case "chest": RevealChest(BoxRules.Gold); break;
                 case "workers": OpenWorkers(); break;
                 case "company": OpenCompanyPanel(); break;
+                case "companyLogo":
+                    OpenCompanyPanel();
+                    if (!companyWasSet) CloseCompanyPanel();
+                    companyTab = 2;
+                    ChooseCompanyTemplate(4);
+                    break;
                 case "rewards": ToggleRewards(); break;
                 case "store": OpenStore(); break;
                 case "upgrades": ToggleUpgrades(); break;

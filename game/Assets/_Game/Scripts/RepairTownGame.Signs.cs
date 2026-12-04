@@ -66,11 +66,11 @@ namespace RepairTown
         // One baked logo shared by every sign; rebuilt only when the logo changes. 1.5 m across.
         private Sprite RoofLogoSprite()
         {
-            string key = save.logoShape + "|" + save.logoColor + "|" + save.logoIcon;
+            string key = save.logoShape + "|" + save.logoColor + "|" + save.logoIcon + "|" + save.logoAccent;
             if (roofLogo != null && roofLogoKey == key) return roofLogo;
             if (roofLogo != null) { Destroy(roofLogo.texture); Destroy(roofLogo); }
             const int size = 256;
-            Texture2D texture = LogoArt.RenderToTexture(save.logoShape, save.logoColor, save.logoIcon, size);
+            Texture2D texture = LogoArt.RenderToTexture(save.logoShape, save.logoColor, save.logoIcon, size, save.logoAccent);
             roofLogo = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size / 1.5f);
             roofLogoKey = key;
             return roofLogo;
@@ -87,7 +87,7 @@ namespace RepairTown
             if (roofSignName[index] == null) return;
             string company = string.IsNullOrEmpty(save.companyName) ? T("title") : save.companyName;
             string trade = (save.language == "tr" ? TurkishShopSigns : EnglishShopSigns)[index];
-            string key = company + "|" + trade + "|" + save.logoColor + "|" + save.logoShape + "|" + save.logoIcon;
+            string key = company + "|" + trade + "|" + save.logoColor + "|" + save.logoShape + "|" + save.logoIcon + "|" + save.logoAccent;
             if (roofSignShown[index] == key) return;
             roofSignShown[index] = key;
             System.Globalization.CultureInfo culture = save.language == "tr" ? new System.Globalization.CultureInfo("tr-TR") : System.Globalization.CultureInfo.InvariantCulture;

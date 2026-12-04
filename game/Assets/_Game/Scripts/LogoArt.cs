@@ -6,8 +6,8 @@ namespace RepairTown
     // Company badge art: 6 shapes, 8 emblems and 10 colours drawn from signed distance fields.
     public static class LogoArt
     {
-        public const int ShapeCount = 6;
-        public const int EmblemCount = 8;
+        public const int ShapeCount = 12;
+        public const int EmblemCount = 24;
         // Emblem order keeps old saves close: 0 workbench->crossed tools, 1 gauge->bolt, 2 house, 3 phone, 4 coin->gear, 5 diamond->wrench.
         public const int CrossedTools = 0, Bolt = 1, House = 2, Phone = 3, Gear = 4, Wrench = 5, Television = 6, Wheel = 7;
 
@@ -20,8 +20,8 @@ namespace RepairTown
 
         private static readonly Color Gold = new Color(1f, 0.82f, 0.34f);
         private const float Outline = 0.09f, RimOuter = 0.13f, RimInner = 0.175f, ShadowDrop = 0.06f;
-        private static readonly float[] EmblemScale = { 0.56f, 0.50f, 0.58f, 0.52f, 0.52f, 0.46f };
-        private static readonly float[] EmblemOffset = { 0f, 0.05f, 0f, 0f, 0f, 0.16f };
+        private static readonly float[] EmblemScale = { 0.56f, 0.50f, 0.58f, 0.52f, 0.52f, 0.46f, 0.48f, 0.52f, 0.47f, 0.48f, 0.49f, 0.50f };
+        private static readonly float[] EmblemOffset = { 0f, 0.05f, 0f, 0f, 0f, 0.16f, 0f, 0f, 0f, 0.05f, 0f, 0f };
         private const int ShapeSize = 192, EmblemSize = 128, RingSize = 96;
 
         private static readonly Sprite[] baseSprites = new Sprite[ShapeCount], faceSprites = new Sprite[ShapeCount], rimSprites = new Sprite[ShapeCount];
@@ -32,6 +32,10 @@ namespace RepairTown
         private static readonly float[] Shield = ShieldPolygon();
         private static readonly float[] Hexagon = RegularPolygon(6, 0.90f, Mathf.PI / 2f);
         private static readonly float[] Star = StarPolygon();
+        private static readonly float[] DiamondBadge = RegularPolygon(4, 0.90f, Mathf.PI * 0.5f);
+        private static readonly float[] OctagonBadge = RegularPolygon(8, 0.90f, Mathf.PI / 8f);
+        private static readonly float[] PentagonBadge = RegularPolygon(5, 0.90f, Mathf.PI * 0.5f);
+        private static readonly float[] Crown = { -0.92f,-0.58f, -0.83f,0.55f, -0.38f,0.18f, 0f,0.77f, 0.38f,0.18f, 0.83f,0.55f, 0.92f,-0.58f };
         private static readonly float[] ScrewdriverTip = { 0.72f, 0.085f, 0.94f, 0.03f, 0.94f, -0.03f, 0.72f, -0.085f };
         private static readonly float[] BoltShape = { 0.30f, 0.96f, -0.58f, -0.06f, -0.06f, -0.06f, -0.30f, -0.96f, 0.58f, 0.10f, 0.06f, 0.10f };
         private static readonly float[] GearTooth = { 0.48f, 0.20f, 0.88f, 0.13f, 0.88f, -0.13f, 0.48f, -0.20f };
@@ -126,7 +130,7 @@ namespace RepairTown
             return parts;
         }
 
-        public static void Paint(Image[] parts, int shape, int colour, int emblem)
+        public static void Paint(Image[] parts, int shape, int colour, int emblem, int accent = 0)
         {
             if (parts == null || parts[0] == null) return;
             shape = Mathf.Clamp(shape, 0, ShapeCount - 1);
@@ -138,7 +142,7 @@ namespace RepairTown
             Color rim = RimColor(colour);
             parts[2].color = new Color(rim.r, rim.g, rim.b, 0.85f);
             parts[3].sprite = Emblem(emblem);
-            parts[3].color = Color.white;
+            parts[3].color = EmblemTint(accent);
             float half = EmblemScale[shape] * 0.5f, centre = 0.5f + EmblemOffset[shape] * 0.5f;
             RectTransform rect = parts[3].rectTransform;
             Vector2 min = new Vector2(0.5f - half, centre - half);
@@ -149,7 +153,7 @@ namespace RepairTown
         }
 
         // Bakes the whole badge into one transparent texture (for 3D signs and materials).
-        public static Texture2D RenderToTexture(int shape, int colour, int emblem, int size)
+        public static Texture2D RenderToTexture(int shape, int colour, int emblem, int size, int accent = 0)
         {
             shape = Mathf.Clamp(shape, 0, ShapeCount - 1);
             emblem = Mathf.Clamp(emblem, 0, EmblemCount - 1);
@@ -167,13 +171,15 @@ namespace RepairTown
                 c = Over(c, main * FaceShade(shape, u, v), Coverage(d + Outline, px));
                 c = Over(c, rim, 0.85f * RimBand(d, px));
                 c = Over(c, Color.black, 0.30f * Coverage(EmblemDistance(emblem, u / scale, (v + ShadowDrop - offset) / scale) * scale, px));
-                c = Over(c, Color.white, Coverage(EmblemDistance(emblem, u / scale, (v - offset) / scale) * scale, px));
+                c = Over(c, EmblemTint(accent), Coverage(EmblemDistance(emblem, u / scale, (v - offset) / scale) * scale, px));
                 pixels[y * size + x] = c;
             }
             texture.SetPixels(pixels);
             texture.Apply(true);
             return texture;
         }
+
+        private static Color EmblemTint(int accent) => accent <= 0 ? Color.white : Color.Lerp(MainColor(accent - 1), Color.white, 0.20f);
 
         private static Color Over(Color under, Color top, float alpha)
         {
@@ -245,6 +251,12 @@ namespace RepairTown
                 case 3: return PolygonDistance(x, y, Hexagon) - 0.07f;
                 case 4: return PolygonDistance(x, y, Star) - 0.04f;
                 case 5: return Mathf.Min(Circle(x, y, 0f, 0.10f, 0.84f), PolygonDistance(x, y, Ribbon) - 0.02f);
+                case 6: return PolygonDistance(x, y, DiamondBadge) - 0.05f;
+                case 7: return PolygonDistance(x, y, OctagonBadge) - 0.04f;
+                case 8: return Box(x, y, 0f, 0f, 0.92f, 0.68f, 0.30f);
+                case 9: return PolygonDistance(x, y, PentagonBadge) - 0.05f;
+                case 10: return Box(x, y, 0f, 0f, 0.68f, 0.92f, 0.30f);
+                case 11: return Mathf.Sqrt(x * x + 1.6f * y * y) - 0.93f;
                 default: return Circle(x, y, 0f, 0f, 0.94f);
             }
         }
@@ -297,6 +309,22 @@ namespace RepairTown
                     d = Mathf.Min(d, Mathf.Min(Segment(x, y, 0f, 0.50f, -0.36f, 0.92f, 0.055f), Segment(x, y, 0f, 0.50f, 0.36f, 0.92f, 0.055f)));
                     return Mathf.Min(d, Mathf.Min(Segment(x, y, -0.52f, -0.70f, -0.62f, -0.90f, 0.065f), Segment(x, y, 0.52f, -0.70f, 0.62f, -0.90f, 0.065f)));
                 }
+                case 8: return PolygonDistance(x, y, Star);
+                case 9: return PolygonDistance(x, y, Crown);
+                case 10: return PolygonDistance(x, y, Shield);
+                case 11: return Mathf.Min(Segment(x, y, 0f, -0.80f, 0f, 0.80f, 0.13f), Segment(x, y, -0.80f, 0f, 0.80f, 0f, 0.13f));
+                case 12: return Mathf.Min(Segment(x, y, -0.72f, 0.0f, 0.72f, 0f, 0.18f), Box(x, y, 0.6f, -0.27f, 0.25f, 0.3f, 0.05f));
+                case 13: return Mathf.Min(Box(x, y, 0f, -0.38f, 0.78f, 0.34f, 0.11f), Box(x, y, 0f, 0.15f, 0.46f, 0.4f, 0.10f));
+                case 14: return Mathf.Min(Box(x, y, 0f, 0.15f, 0.82f, 0.40f, 0.10f), Segment(x, y, 0f, -0.68f, 0f, -0.22f, 0.14f));
+                case 15: return Mathf.Max(Box(x, y, 0f, -0.10f, 0.86f, 0.50f, 0.15f), -Box(x, y, 0f, -0.10f, 0.64f, 0.29f, 0.08f));
+                case 16: return Mathf.Min(Circle(x, y, -0.38f, -0.35f, 0.31f), Circle(x, y, 0.38f, -0.35f, 0.31f));
+                case 17: return Mathf.Min(Segment(x, y, -0.65f, -0.52f, 0.63f, 0.55f, 0.11f), Circle(x, y, 0.58f, 0.52f, 0.29f));
+                case 18: return Mathf.Min(Box(x, y, 0f, -0.22f, 0.48f, 0.63f, 0.09f), Box(x, y, 0f, 0.54f, 0.25f, 0.16f, 0.04f));
+                case 19: return Mathf.Min(Box(x, y, 0f, 0.1f, 0.53f, 0.43f, 0.13f), Segment(x, y, 0f, -0.18f, 0f, -0.88f, 0.11f));
+                case 20: return Mathf.Max(Circle(x, y, 0f, 0f, 0.79f), -Circle(x, y, 0.37f, 0.23f, 0.70f));
+                case 21: return Mathf.Min(Box(x, y, 0f, -0.14f, 0.76f, 0.46f, 0.11f), Mathf.Abs(Circle(x, y, 0f, 0.42f, 0.39f)) - 0.11f);
+                case 22: return Mathf.Min(Segment(x, y, -0.68f, -0.08f, -0.25f, -0.51f, 0.11f), Segment(x, y, -0.25f, -0.51f, 0.69f, 0.55f, 0.11f));
+                case 23: return Mathf.Min(PolygonDistance(x, y, DiamondBadge) + 0.11f, Circle(x, y, 0f, 0f, 0.17f));
                 default:
                 {
                     float r = Mathf.Sqrt(x * x + y * y);
