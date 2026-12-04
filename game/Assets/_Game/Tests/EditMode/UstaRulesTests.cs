@@ -1,32 +1,20 @@
 using NUnit.Framework;
+using UnityEngine;
 
-namespace RepairTown.Tests
+namespace RepairTown
 {
     public sealed class UstaRulesTests
     {
         [Test]
-        public void Parts_UseAndRefillWithinLimits()
+        public void OldInventoryAndHiredApprenticeSurviveLoading()
         {
-            GameSave save = new GameSave();
+            GameSave save = JsonUtility.FromJson<GameSave>("{\"benchParts\":[0,3],\"apprentices\":[true]}");
             UstaRules.Normalize(save);
-            Assert.AreEqual(UstaRules.Workshops * UstaRules.MaxBenches, save.benchParts.Length);
-            Assert.AreEqual(UstaRules.MaxParts, save.benchParts[UstaRules.Slot(2, 1)]);
-            Assert.IsFalse(UstaRules.AddPart(save, 2, 1));
-            for (int i = 0; i < UstaRules.MaxParts; i++) Assert.IsTrue(UstaRules.UsePart(save, 2, 1));
-            Assert.IsFalse(UstaRules.UsePart(save, 2, 1));
-            Assert.IsTrue(UstaRules.AddPart(save, 2, 1));
-            Assert.AreEqual(1, save.benchParts[UstaRules.Slot(2, 1)]);
-            Assert.AreEqual(UstaRules.Workshops, save.apprentices.Length);
-        }
-
-        [Test]
-        public void Speed_EmptyBenchSlowerHelpFaster()
-        {
-            Assert.AreEqual(1f, UstaRules.RepairFactor(2, false), 1e-6);
-            Assert.AreEqual(UstaRules.NoPartsFactor, UstaRules.RepairFactor(0, false), 1e-6);
-            Assert.AreEqual(UstaRules.HelpFactor, UstaRules.RepairFactor(3, true), 1e-6);
-            Assert.Less(UstaRules.CarryCapacity(1), UstaRules.CarryCapacity(4));
-            Assert.Less(UstaRules.ApprenticePrice(0, 0), UstaRules.ApprenticePrice(3, 0));
+            CollectionAssert.AreEqual(new[] { 0, 3 }, save.benchParts);
+            Assert.IsTrue(save.apprentices[0]);
+            Assert.AreEqual(1f, UstaRules.RepairFactor(false, false));
+            Assert.AreEqual(1.25f, UstaRules.RepairFactor(false, save.apprentices[0]));
+            Assert.AreEqual(2f, UstaRules.RepairFactor(true, false));
         }
     }
 }

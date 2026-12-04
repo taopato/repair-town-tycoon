@@ -114,7 +114,6 @@ namespace RepairTown
         private float nextDailyCheck;
         private float nextConstructionCheck;
         private bool smokeMode;
-        private float nextSmokeRestock;
         private bool smokeChecked;
         private bool economyMode;
         private bool phoneSmokeMode;
@@ -1094,12 +1093,6 @@ namespace RepairTown
             SafeTick("Süsler", tickSeasons, dt);
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
             if (noticeToast != null && noticeToast.activeSelf && Time.time > noticeUntil) noticeToast.SetActive(false);
-            if (smokeMode && Time.time >= nextSmokeRestock)
-            {
-                // Stands in for the player: benches only run at full speed while someone keeps the parts topped up.
-                nextSmokeRestock = Time.time + 25f;
-                for (int bench = 0; bench < UstaRules.MaxBenches; bench++) save.benchParts[UstaRules.Slot(0, bench)] = UstaRules.MaxParts;
-            }
             if (smokeMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 45f)
             {
                 smokeChecked = true;
@@ -1242,7 +1235,6 @@ namespace RepairTown
                 if (Mathf.Abs(point.x - shop.center.x) > 5f || Mathf.Abs(point.z - shop.center.z) > 5f) continue;
                 SelectShop(shop.index);
                 if (TryTapActiveRepair(shop, point)) return;
-                if (TryTapPartsRack(shop, point)) return;
                 // The first tap enters a working shop. Manage remains available in the bottom navigation.
                 if (!cameraController.ZoomedIn)
                 {
@@ -2224,6 +2216,8 @@ namespace RepairTown
             ItemKind itemKind = MaybeTelevision(shop.index, PickItem(shop.index));
             PooledItem item = TakeItem(itemKind, person.root.transform);
             CustomerAgent customer = new CustomerAgent { baseScale=person.baseScale, body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=CityRules.ScaleReward(RewardForShop(shop) + ItemBonus(itemKind), save.cityIndex), repairSeconds=shop.baseRepairSeconds * ItemTimeMultiplier(itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
+            customer.lucky = !smokeMode && !renderMode && save.applianceJobs >= 3 && UnityEngine.Random.value < 1f / 24f;
+            if (customer.lucky) EmoteBubble.Show(person.root, "emote_heart", 3f);
             customerBodies[customer] = person;
             customers.Add(customer);
             shop.queue.Enqueue(customer);
@@ -2359,6 +2353,12 @@ namespace RepairTown
                     {
                         save.diamonds++;
                         Notice(save.language == "tr" ? "Acil tamir bahşişi: +1 elmas" : "Urgent repair tip: +1 diamond");
+                    }
+                    if (customer.lucky)
+                    {
+                        AddChest(BoxRules.Iron, quiet: true);
+                        Notice(save.language == "tr" ? "Şans müşterisi nadir parça bıraktı. Demir sandık kazandın!"
+                            : "A lucky customer left a rare part. You earned an iron chest!");
                     }
                     completedJobIncome += reward;
                     PlaySound(rewardSound);

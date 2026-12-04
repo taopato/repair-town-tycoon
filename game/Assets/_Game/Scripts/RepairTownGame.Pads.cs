@@ -5,12 +5,12 @@ namespace RepairTown
 {
     public sealed partial class RepairTownGame
     {
-        private readonly GameObject[,] stationPurchasePads = new GameObject[4, 3];
-        private readonly TextMesh[,] stationPurchasePrices = new TextMesh[4, 3];
-        private readonly Vector3[,] stationPurchasePoints = new Vector3[4, 3];
-        private readonly GameObject[,] paymentCoins = new GameObject[4, 3];
-        private readonly Vector3[,] paymentCoinStarts = new Vector3[4, 3];
-        private readonly float[,] paymentCoinTimes = new float[4, 3];
+        private readonly GameObject[,] stationPurchasePads = new GameObject[4, MaxStations - 1];
+        private readonly TextMesh[,] stationPurchasePrices = new TextMesh[4, MaxStations - 1];
+        private readonly Vector3[,] stationPurchasePoints = new Vector3[4, MaxStations - 1];
+        private readonly GameObject[,] paymentCoins = new GameObject[4, MaxStations - 1];
+        private readonly Vector3[,] paymentCoinStarts = new Vector3[4, MaxStations - 1];
+        private readonly float[,] paymentCoinTimes = new float[4, MaxStations - 1];
         private float nextPadHud;
 
         private void BuildPurchasePads()
@@ -47,30 +47,6 @@ namespace RepairTown
                     BuildPaymentCoin(shop, slot, p);
                     root.SetActive(false);
                 }
-                Vector3 rackPoint = RackPoint(shop) + new Vector3(-1.25f, 0f, -0.72f);
-                GameObject rackPad = GuideModel("GuidePadRim", shop.building.transform, rackPoint, new Color(0.23f, 0.64f, 0.85f));
-                if (rackPad == null) continue;
-                rackPad.name = "Rack capacity purchase pad";
-                GuideModel("GuidePadFace", rackPad.transform, rackPoint + new Vector3(0f, 0.01f, 0f), new Color(0.88f, 0.97f, 1f));
-                GuideModel("GuideBox", rackPad.transform, rackPoint + new Vector3(0f, 0.06f, 0f), new Color(0.17f, 0.43f, 0.65f));
-                GuideModel("PurchaseDashes", rackPad.transform, rackPoint + new Vector3(0f, 0.07f, 0f), new Color(0.10f, 0.20f, 0.28f));
-                GameObject rackPriceObject = new GameObject("Rack capacity price", typeof(TextMesh));
-                rackPriceObject.transform.SetParent(rackPad.transform, false);
-                rackPriceObject.transform.position = rackPoint + new Vector3(0f, 1.24f, 0f);
-                TextMesh rackText = rackPriceObject.GetComponent<TextMesh>();
-                rackText.font = headlineFont;
-                rackText.fontSize = 48;
-                rackText.characterSize = 0.095f;
-                rackText.anchor = TextAnchor.MiddleCenter;
-                rackText.alignment = TextAlignment.Center;
-                rackText.color = Color.white;
-                if (headlineFont != null) rackPriceObject.GetComponent<MeshRenderer>().sharedMaterial = headlineFont.material;
-                OutlinedText.Add(rackText, new Color(0.09f, 0.16f, 0.23f), 0.07f);
-                stationPurchasePads[shop.index, 2] = rackPad;
-                stationPurchasePrices[shop.index, 2] = rackText;
-                stationPurchasePoints[shop.index, 2] = rackPoint;
-                BuildPaymentCoin(shop, 2, rackPoint);
-                rackPad.SetActive(false);
             }
         }
 
@@ -90,18 +66,18 @@ namespace RepairTown
             TickPaymentCoins();
             bool canUse = ustaShop >= 0 && usta != null && usta.activeSelf && !AnyPanelOpen();
             for (int s = 0; s < shops.Length; s++)
-            for (int slot = 0; slot < 3; slot++)
+            for (int slot = 0; slot < MaxStations - 1; slot++)
             {
                 GameObject pad = stationPurchasePads[s, slot];
                 if (pad == null) continue;
                 bool show = canUse && s == ustaShop && shops[s].state.unlocked
-                    && (slot == 2 ? shops[s].state.rackLevel < 3 : shops[s].state.stations == slot + 1);
+                    && shops[s].state.stations == slot + 1;
                 if (pad.activeSelf != show) pad.SetActive(show);
                 if (!show) continue;
                 ShopRuntime shop = shops[s];
-                long price = slot == 2 ? PurchasePadRules.RackPrice(shop.stationCosts[0], shop.state.rackLevel) : shop.stationCosts[slot];
+                long price = shop.stationCosts[slot];
                 long remaining = PurchasePadRules.Remaining(price, shop.state.padPaid[slot]);
-                string priceText = slot == 2 ? "+2  " + remaining.ToString("N0") : remaining.ToString("N0");
+                string priceText = remaining.ToString("N0");
                 if (stationPurchasePrices[s, slot].text != priceText) stationPurchasePrices[s, slot].text = priceText;
                 TextMesh label = stationPurchasePrices[s, slot];
                 if (Camera.main != null) label.transform.rotation = Quaternion.LookRotation(label.transform.position - Camera.main.transform.position);
@@ -121,21 +97,10 @@ namespace RepairTown
                 }
                 if (Time.time >= nextPadHud) { nextPadHud = Time.time + 0.20f; RefreshAll(); }
                 if (shop.state.padPaid[slot] < price) continue;
-                if (slot == 2)
-                {
-                    shop.state.rackLevel++;
-                    shop.state.padPaid[2] = 0;
-                    PlaySound(purchaseSound);
-                    Save();
-                    RefreshAll();
-                }
-                else
-                {
-                    if (ShopController.AddStation(save, shop.state, shop.stationCosts, MaxStations) != ShopController.Result.Success) continue;
-                    CompleteStationPurchase(shop);
-                    Puff(shop.index, shop.stations[slot + 1].position + new Vector3(0f, 0.5f, 0f));
-                    StartCoroutine(StationBuildPop(shop, slot + 2));
-                }
+                if (ShopController.AddStation(save, shop.state, shop.stationCosts, MaxStations) != ShopController.Result.Success) continue;
+                CompleteStationPurchase(shop);
+                Puff(shop.index, shop.stations[slot + 1].position + new Vector3(0f, 0.5f, 0f));
+                StartCoroutine(StationBuildPop(shop, slot + 2));
                 Celebrate();
                 pad.SetActive(false);
             }
@@ -144,7 +109,7 @@ namespace RepairTown
         private void TickPaymentCoins()
         {
             for (int s = 0; s < 4; s++)
-            for (int slot = 0; slot < 3; slot++)
+            for (int slot = 0; slot < MaxStations - 1; slot++)
             {
                 GameObject coin = paymentCoins[s, slot];
                 if (coin == null || !coin.activeSelf) continue;

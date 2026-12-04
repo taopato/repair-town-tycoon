@@ -148,20 +148,7 @@ namespace RepairTown
             cameraController.ZoomToShop(shops[0].center);
             yield return new WaitForSecondsRealtime(2f);
             bool entered = ustaShop == 0 && usta.activeSelf;
-            for (int b = 0; b < UstaRules.MaxBenches; b++) save.benchParts[UstaRules.Slot(0, b)] = 0;
-            pipClock = 0f;
-            yield return Shot("u01-entered-empty-benches");
             ShopRuntime shop = shops[0];
-            int capacity = UstaRules.CarryCapacity(OpenWorkshops());
-            yield return WalkUstaTo(RackPoint(shop) + new Vector3(-0.6f, 0f, -0.9f), 8f, () => ustaBoxes.Count >= capacity);
-            yield return new WaitForSecondsRealtime(1.2f);
-            bool picked = ustaBoxes.Count == capacity;
-            yield return Shot("u02-carrying-parts");
-            yield return WalkUstaTo(BenchFront(shop, 0), 8f, () => save.benchParts[UstaRules.Slot(0, 0)] >= UstaRules.MaxParts || ustaBoxes.Count == 0);
-            yield return new WaitForSecondsRealtime(1.0f);
-            int delivered = save.benchParts[UstaRules.Slot(0, 0)];
-            yield return Shot("u03-bench-refilled");
-            float factor = BenchFactor(shop, 0);
             save.tills[0] = System.Math.Max(save.tills[0], 500);
             long coinsBefore = save.coins;
             yield return WalkUstaTo(CashPoint(shop), 8f, () => save.tills[0] == 0);
@@ -171,23 +158,15 @@ namespace RepairTown
             selectedShop = 0;
             save.apprentices[0] = false;
             HireApprentice();
-            for (int b = 0; b < UstaRules.MaxBenches; b++) save.benchParts[UstaRules.Slot(0, b)] = 0;
-            float waited = 0f;
-            while (waited < 25f && save.benchParts[UstaRules.Slot(0, 1)] == 0) { waited += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
-            bool apprentice = save.benchParts[UstaRules.Slot(0, 1)] > 0 || save.benchParts[UstaRules.Slot(0, 0)] > 0;
+            bool apprentice = save.apprentices[0] && BenchFactor(shop, 0) >= UstaRules.ApprenticeFactor;
             yield return Shot("u05-apprentice");
             cameraController.ZoomOut();
             yield return new WaitForSecondsRealtime(1.5f);
             bool hidden = !usta.activeSelf;
             yield return Shot("u06-town");
-            bool pass = entered && picked && delivered > 0 && cashed && apprentice && hidden;
-            Debug.Log((pass ? "PASS" : "FAIL") + " Usta tour: entered=" + entered + " picked=" + picked + "/" + capacity + " delivered=" + delivered + " helpFactor=" + factor + " cashed=" + cashed + " apprentice=" + apprentice + " hiddenWhenOut=" + hidden);
-            save.apprentices[0] = false;
-            UstaRules.Normalize(save);
-            for (int i = 0; i < save.benchParts.Length; i++) save.benchParts[i] = UstaRules.MaxParts;
-            Save();
+            bool pass = entered && cashed && apprentice && hidden;
+            Debug.Log((pass ? "PASS" : "FAIL") + " Usta tour: entered=" + entered + " cash=" + cashed + " apprentice=" + apprentice + " hidden=" + hidden);
             File.Delete(TourFlag);
-            Debug.Log("[AutoTour] done");
         }
 
         private IEnumerator AutoTourInput()
@@ -207,16 +186,9 @@ namespace RepairTown
             bool emptyAreaPans = !cameraController.StickBegin(new Vector2(-100f, -100f));
             bool avatarMoves = cameraController.StickBegin(new Vector2(avatar.x, avatar.y));
             cameraController.StickEnd();
-            ShopRuntime shop = shops[0];
-            for (int i = 0; i < shop.state.stations; i++) save.benchParts[UstaRules.Slot(0, i)] = 0;
-            bool rackTapped = TryTapPartsRack(shop, RackPoint(shop));
-            bool supplied = save.benchParts[UstaRules.Slot(0, 0)] == UstaRules.MaxParts;
-            TryTapPartsRack(shop, RackPoint(shop));
-            bool noDoubleTap = save.benchParts[UstaRules.Slot(0, 0)] == UstaRules.MaxParts;
-            bool pass = firstTapOpensWorld && entered && emptyAreaPans && avatarMoves && rackTapped && supplied && noDoubleTap;
-            Debug.Log((pass ? "PASS" : "FAIL") + " input tour: firstTapWorld=" + firstTapOpensWorld + " entered=" + entered + " emptyAreaPans=" + emptyAreaPans
-                + " avatarMoves=" + avatarMoves + " avatarDepth=" + avatar.z + " panels=" + AnyPanelOpen() + "/" + CustomizePanelOpen()
-                + " rackTapped=" + rackTapped + " supplied=" + supplied + " noDoubleTap=" + noDoubleTap);
+            bool pass = firstTapOpensWorld && entered && emptyAreaPans && avatarMoves;
+            Debug.Log((pass ? "PASS" : "FAIL") + " input tour: firstTapWorld=" + firstTapOpensWorld + " entered=" + entered
+                + " emptyAreaPans=" + emptyAreaPans + " avatarMoves=" + avatarMoves);
             File.Delete(TourFlag);
         }
 
@@ -228,34 +200,12 @@ namespace RepairTown
             cameraController.ZoomToShop(shops[0].center);
             yield return new WaitForSecondsRealtime(2f);
             TourClosePanels();
-            ClearCarried(ustaBoxes);
-            save.tills[0] = 0;
-            for (int i = 0; i < UstaRules.MaxBenches; i++) save.benchParts[UstaRules.Slot(0, i)] = 0;
-            TickUstaGuide();
-            Debug.Log("[Guide] shop=" + ustaShop + " pointer=" + (guidePointer != null) + " panels=" + AnyPanelOpen() + " target=" + currentGuide.kind
-                + " base=" + settingsPanel.activeSelf + "/" + goalsPanel.activeSelf + "/" + upgradesPanel.activeSelf + "/" + workerPanel.activeSelf
-                + "/" + rewardsPanel.activeSelf + "/" + cityPanel.activeSelf + "/" + investmentPanel.activeSelf + " money=" + MonetizationPanelOpen()
-                + " photo=" + photoMode + " resale=" + ResalePanelOpen() + " profile=" + (profilePanel != null && profilePanel.activeSelf)
-                + " celebration=" + (cityCelebrationPanel != null && cityCelebrationPanel.activeSelf) + " rate=" + (ratePanel != null && ratePanel.activeSelf)
-                + " splash=" + (splashOverlay != null && splashOverlay.activeSelf));
-            bool rack = currentGuide.kind == UstaGuideKind.Rack && guidePointer.activeSelf;
-            yield return Shot("g01-rack");
-            ustaBoxes.Add(PartBox(usta.transform.position, usta.transform));
-            TickUstaGuide();
-            bool bench = currentGuide.kind == UstaGuideKind.Bench && currentGuide.bench == 0;
-            yield return Shot("g02-bench");
             save.tills[0] = 100;
             TickUstaGuide();
             bool cash = currentGuide.kind == UstaGuideKind.Cash;
-            yield return Shot("g03-cash");
-            ClearCarried(ustaBoxes);
-            save.tills[0] = 0;
-            for (int i = 0; i < UstaRules.MaxBenches; i++) save.benchParts[UstaRules.Slot(0, i)] = UstaRules.MaxParts;
-            Save();
-            bool pass = rack && bench && cash;
-            Debug.Log((pass ? "PASS" : "FAIL") + " guide tour: rack=" + rack + " bench=" + bench + " cash=" + cash);
+            bool noRack = actionPads[0, 0] == null;
+            Debug.Log((cash && noRack ? "PASS" : "FAIL") + " guide tour: cash=" + cash + " noRack=" + noRack);
             File.Delete(TourFlag);
-            Debug.Log("[AutoTour] done");
         }
 
         private IEnumerator AutoTourPads()
@@ -288,23 +238,7 @@ namespace RepairTown
             bool walked = Flat(ustaPosition, target) < 0.85f;
             for (int i = 0; i < 5 && shop.state.stations == 1; i++) TickPurchasePads(1f);
             bool paid = walked && shop.state.stations == 2 && before - save.coins == price && shop.state.padPaid[0] == 0;
-            long beforeRack = save.coins;
-            long rackPrice = PurchasePadRules.RackPrice(shop.stationCosts[0], shop.state.rackLevel);
-            target = stationPurchasePoints[1, 2];
-            for (int i = 0; i < 60 && Flat(ustaPosition, target) >= 0.75f; i++)
-            {
-                Vector3 direction = Flatten(target - ustaPosition).normalized;
-                stickVector = new Vector2(Vector3.Dot(direction, right), Vector3.Dot(direction, forward)) * 100f;
-                MoveUsta(0.1f);
-            }
-            stickVector = Vector2.zero;
-            bool walkedRack = Flat(ustaPosition, target) < 0.85f;
-            for (int i = 0; i < 5 && shop.state.rackLevel == 0; i++) TickPurchasePads(1f);
-            bool rackPaid = walkedRack && shop.state.rackLevel == 1 && beforeRack - save.coins == rackPrice && shop.state.padPaid[2] == 0;
-            paid &= rackPaid;
-            Debug.Log((paid ? "PASS" : "FAIL") + " pads tour: stationOpened=" + (shop.state.stations == 2)
-                + " walked=" + walked + " charged=" + (before - beforeRack) + "/" + price
-                + " rack=" + rackPaid + " rackCharged=" + (beforeRack - save.coins) + "/" + rackPrice);
+            Debug.Log((paid ? "PASS" : "FAIL") + " pads tour: stationOpened=" + (shop.state.stations == 2) + " walked=" + walked);
             File.Delete(TourFlag);
         }
 
@@ -431,7 +365,6 @@ namespace RepairTown
             bool secondTier = false;
             if (completed)
             {
-                save.benchParts[UstaRules.Slot(0, 0)] = UstaRules.MaxParts;
                 StationController second = null;
                 deadline = Time.time + 45f;
                 while (Time.time < deadline)

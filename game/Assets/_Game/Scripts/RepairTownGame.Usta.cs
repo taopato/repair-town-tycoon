@@ -1,32 +1,12 @@
-using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 namespace RepairTown
 {
-    // v26 Usta modu (arcade idle): inside a workshop the player walks their own technician with a joystick.
-    //  • Parts rack (front right): walk past it to pick up boxes of spare parts.
-    //  • Benches: walk past a bench to drop boxes; every repair uses one, an empty bench repairs at 45 %.
-    //  • Standing next to a bench doubles its repair speed (usta yardımı).
-    //  • Cash pad: earnings stack up as coins; walk over it to collect them.
-    //  • Apprentice (Çırak): hired in Yönet, carries parts from the rack to the benches by himself.
     public sealed partial class RepairTownGame
     {
         private static readonly Color Cardboard = new Color(0.80f, 0.60f, 0.38f);
         private static readonly Color CardboardTape = new Color(0.93f, 0.82f, 0.55f);
-
-        private sealed class Apprentice
-        {
-            public int shop;
-            public GameObject body;
-            public Animator animator;
-            public Vector3 position;
-            public readonly List<GameObject> boxes = new List<GameObject>();
-            public readonly List<Vector3> route = new List<Vector3>();
-            public int targetBench = -1;
-            public float wait;
-        }
 
         private GameObject usta;
         private Animator ustaAnimator;
@@ -35,15 +15,11 @@ namespace RepairTown
         private int ustaHelpBench = -1;
         private Vector2 stickVector;
         private RectTransform stickBase, stickKnob;
-        private readonly List<GameObject> ustaBoxes = new List<GameObject>();
         private float ustaActionClock;
         private float pipClock;
-        private float lastNoPartsNotice = -100f;
-        private GameObject[] racks, rackRings, cashPads;
+        private GameObject[] cashPads;
+        private readonly Animator[] apprenticeAnimators = new Animator[UstaRules.Workshops];
         private Transform[] coinPiles;
-        private GameObject[,][] benchPips;
-        private GameObject[,] benchWarnings;
-        private readonly List<Apprentice> apprentices = new List<Apprentice>();
         private bool ustaBuilt;
 
         private string UT(string key)
@@ -51,16 +27,12 @@ namespace RepairTown
             bool tr = save.language == "tr";
             switch (key)
             {
-                case "rack": return tr ? "PARÇA" : "PARTS";
-                case "hint": return tr ? "Şehri sürükleyerek gez. Parça rafına dokunup tezgâhları doldur; ustayı sürüklersen ona da yardım edebilirsin."
-                                       : "Drag to explore. Tap the parts rack to stock benches; drag your technician to help directly.";
-                case "noParts": return tr ? "Parça azaldı! Rafa dokunup tezgâhları doldur ya da çırak al." : "Parts are low! Tap the rack to restock or hire an apprentice.";
-                case "full": return tr ? "Kucağın dolu" : "Hands full";
+                case "hint": return tr ? "Ustayı sürükle. Tezgâhta tamire yardım et, kasadan kazancı al." : "Drag your technician to help at a bench or collect the till.";
                 case "help": return tr ? "Usta yardımı ×2" : "Master's touch ×2";
                 case "apprenticeRow": return tr ? "Çırak al" : "Hire an apprentice";
-                case "apprenticeHint": return tr ? "Parçaları tezgâha taşır" : "Stocks the workbenches";
+                case "apprenticeHint": return tr ? "İlk tezgâhta tamir hızı +%25" : "First bench repair speed +25%";
                 case "apprenticeOn": return tr ? "Çırak çalışıyor" : "Apprentice at work";
-                case "apprenticeOnHint": return tr ? "Tezgâhlar parçasız kalmaz" : "Benches never run out of parts";
+                case "apprenticeOnHint": return tr ? "İlk tezgâhta tamir hızı +%25" : "First bench repair speed +25%";
                 case "apprenticeHired": return tr ? "Çırak işe başladı!" : "Your apprentice started work!";
                 default: return T(key);
             }
@@ -75,17 +47,12 @@ namespace RepairTown
         private void BuildUsta()
         {
             UstaRules.Normalize(save);
-            racks = new GameObject[shops.Length];
-            rackRings = new GameObject[shops.Length];
             cashPads = new GameObject[shops.Length];
             coinPiles = new Transform[shops.Length];
-            benchPips = new GameObject[shops.Length, UstaRules.MaxBenches][];
-            benchWarnings = new GameObject[shops.Length, UstaRules.MaxBenches];
             foreach (ShopRuntime shop in shops)
             {
                 BuildRack(shop);
                 BuildCashPad(shop);
-                for (int bench = 0; bench < shop.stations.Count && bench < UstaRules.MaxBenches; bench++) BuildBenchPips(shop, bench);
             }
             usta = CreatePerson("Repair worker", Vector3.zero, new Color(1f, 0.62f, 0.20f), null, out _, out _, out _, out _, 2);
             usta.name = "Player usta";
@@ -133,17 +100,6 @@ namespace RepairTown
                 for (int b = 0; b < 3; b++) PartBox(p + new Vector3(-0.38f + b * 0.38f, 0.72f + shelf * 0.55f, 0.18f), root.transform, 0.9f);
             }
             for (int b = 0; b < 2; b++) PartBox(p + new Vector3(-0.3f + b * 0.55f, 0.21f, -0.1f), root.transform);
-            GameObject signObject = new GameObject("Rack sign", typeof(TextMesh));
-            signObject.transform.SetParent(root.transform, false);
-            signObject.transform.position = p + new Vector3(0f, 1.62f, 0.3f);
-            signObject.transform.rotation = Quaternion.Euler(0f, 45f, 0f);
-            TextMesh sign = signObject.GetComponent<TextMesh>();
-            sign.text = UT("rack"); sign.anchor = TextAnchor.MiddleCenter; sign.alignment = TextAlignment.Center;
-            sign.font = headlineFont; sign.fontSize = 60; sign.characterSize = 0.05f; sign.color = new Color(1f, 0.85f, 0.35f);
-            if (headlineFont != null) signObject.GetComponent<MeshRenderer>().sharedMaterial = headlineFont.material;
-            GameObject ring = Cylinder("Rack pickup ring", p + new Vector3(0f, 0.02f, -0.75f), new Vector3(1.3f, 0.01f, 1.0f), new Color(0.35f, 0.85f, 0.60f), root.transform);
-            rackRings[shop.index] = ring;
-            racks[shop.index] = root;
         }
 
         private void BuildCashPad(ShopRuntime shop)
@@ -165,31 +121,6 @@ namespace RepairTown
             }
             coinPiles[shop.index] = pile;
             cashPads[shop.index] = root;
-        }
-
-        private void BuildBenchPips(ShopRuntime shop, int bench)
-        {
-            Vector3 p = shop.stations[bench].position;
-            GameObject[] pips = new GameObject[UstaRules.MaxParts];
-            Transform root = new GameObject("Usta bench parts").transform;
-            root.SetParent(shop.stations[bench].progressTrack != null ? shop.stations[bench].progressTrack.transform.parent : shop.building.transform, false);
-            for (int k = 0; k < pips.Length; k++)
-                pips[k] = SoftCube("Bench part pip", p + new Vector3(-0.39f + k * 0.26f, 2.02f, 0f), new Vector3(0.2f, 0.15f, 0.17f), Cardboard, root);
-            GameObject warn = new GameObject("Bench no parts");
-            warn.transform.SetParent(root, false);
-            warn.transform.position = p + new Vector3(0f, 2.55f, 0f);
-            SoftCube("No parts badge", warn.transform.position, new Vector3(0.5f, 0.5f, 0.1f), new Color(0.92f, 0.25f, 0.25f), warn.transform);
-            GameObject mark = new GameObject("No parts mark", typeof(TextMesh));
-            mark.transform.SetParent(warn.transform, false);
-            mark.transform.position = warn.transform.position + new Vector3(0f, 0f, -0.07f);
-            mark.transform.rotation = Quaternion.Euler(0f, 45f, 0f);
-            TextMesh text = mark.GetComponent<TextMesh>();
-            text.text = "!"; text.anchor = TextAnchor.MiddleCenter; text.font = headlineFont; text.fontSize = 80; text.characterSize = 0.06f; text.color = Color.white;
-            if (headlineFont != null) mark.GetComponent<MeshRenderer>().sharedMaterial = headlineFont.material;
-            warn.transform.rotation = Quaternion.Euler(0f, 45f, 0f);
-            warn.SetActive(false);
-            benchPips[shop.index, bench] = pips;
-            benchWarnings[shop.index, bench] = warn;
         }
 
         private void BuildStick()
@@ -224,41 +155,6 @@ namespace RepairTown
             stickKnob.anchoredPosition = Vector2.ClampMagnitude(local, 70f);
         }
 
-        private readonly float[] lastRackTap = { -100f, -100f, -100f, -100f };
-
-        private bool TryTapPartsRack(ShopRuntime shop, Vector3 point)
-        {
-            if (!cameraController.ZoomedIn || !shop.state.unlocked || ShopUnderConstruction(shop.index)) return false;
-            if (Flat(point, RackPoint(shop) + new Vector3(0f, 0f, -0.45f)) > 1.65f) return false;
-            if (Time.unscaledTime - lastRackTap[shop.index] < 1.5f) return true;
-            lastRackTap[shop.index] = Time.unscaledTime;
-            int delivered = 0;
-            for (int bench = 0; bench < shop.state.stations && bench < UstaRules.MaxBenches; bench++)
-            {
-                bool filled = false;
-                while (UstaRules.AddPart(save, shop.index, bench))
-                {
-                    delivered++;
-                    filled = true;
-                }
-                if (!filled) continue;
-                GameObject box = PartBox(RackPoint(shop) + Vector3.up * 1.2f, shop.building.transform);
-                StartCoroutine(FlyBox(box, shop.stations[bench].position + Vector3.up * 1.95f));
-            }
-            if (delivered > 0)
-            {
-                MarkSaveDirty();
-                pipClock = 0f;
-                PlaySound(purchaseSound);
-                Haptics.Tap();
-                Notice(save.language == "tr" ? "Parçalar tezgâhlara gönderildi" : "Parts sent to workbenches");
-            }
-            else Notice(save.language == "tr" ? "Tezgâhların parçası dolu" : "Workbenches are stocked");
-            return true;
-        }
-
-        // ================= tick =================
-
         private int UstaTargetShop()
         {
             if (cameraController == null || !cameraController.ZoomedIn || selectedResaleStore >= 0) return -1;
@@ -273,11 +169,15 @@ namespace RepairTown
             int target = UstaTargetShop();
             if (target != ustaShop) EnterUstaShop(target);
             if (ustaShop >= 0) MoveUsta(dt);
-            for (int i = apprentices.Count - 1; i >= 0; i--) TickApprentice(apprentices[i], dt);
+            for (int i = 0; i < shops.Length; i++)
+            {
+                if (apprenticeAnimators[i] == null) continue;
+                CustomerAgent customer = shops[i].stations[0].customer;
+                SetAnimation(apprenticeAnimators[i], customer != null && customer.phase == CustomerPhase.Repairing ? "Repair" : "Idle");
+            }
             pipClock -= dt;
-            if (pipClock <= 0f) { pipClock = 0.25f; RefreshBenchPips(); RefreshCoinPiles(); }
-            if (rackRings != null && ustaShop >= 0 && rackRings[ustaShop] != null)
-                rackRings[ustaShop].transform.localScale = new Vector3(1.3f, 0.01f, 1.0f) * (1f + (!save.ustaHintShown ? 0.12f * Mathf.Sin(Time.time * 6f) : 0f));
+            if (pipClock <= 0f) { pipClock = 0.25f; RefreshCoinPiles(); }
+
             TickUstaGuide();
             TickPurchasePads(dt);
             TickCombo(dt);
@@ -288,13 +188,12 @@ namespace RepairTown
             ustaShop = shop;
             ustaHelpBench = -1;
             stickVector = Vector2.zero;
-            ClearCarried(ustaBoxes);
             if (shop < 0) { usta.SetActive(false); return; }
             ustaPosition = shops[shop].center + new Vector3(1.6f, 0.15f, -2.8f);
             usta.transform.position = ustaPosition;
             usta.transform.rotation = Quaternion.LookRotation(Vector3.back);
             usta.SetActive(true);
-            if (!save.ustaHintShown) Notice(UT("hint"));
+            if (!save.ustaHintShown) { Notice(UT("hint")); save.ustaHintShown = true; MarkSaveDirty(); }
         }
 
         private Vector3 StickToWorld(Vector2 stick)
@@ -339,37 +238,8 @@ namespace RepairTown
             if (helping) usta.transform.rotation = Quaternion.Slerp(usta.transform.rotation, Quaternion.LookRotation(Flatten(shop.stations[ustaHelpBench].position - ustaPosition)), Mathf.Min(1f, dt * 8f));
             SetAnimation(ustaAnimator, moving ? "Walk" : helping ? "Repair" : "Idle");
             if (!helping && !moving) ustaHelpBench = ustaHelpBench >= 0 && shop.stations[ustaHelpBench].customer != null ? ustaHelpBench : -1;
-            for (int i = 0; i < ustaBoxes.Count; i++)
-                if (ustaBoxes[i] != null) ustaBoxes[i].transform.localRotation = Quaternion.Euler(0f, (i % 2) * 8f - 4f + Mathf.Sin(Time.time * 6f - i * 0.4f) * 6f, 0f);
-
             ustaActionClock -= dt;
             if (ustaActionClock > 0f) return;
-            int capacity = UstaRules.CarryCapacity(OpenWorkshops()) + 2 * shop.state.rackLevel;
-            if (Flat(ustaPosition, RackPoint(shop)) < 1.45f && ustaBoxes.Count < capacity)
-            {
-                ustaBoxes.Add(PartBox(usta.transform.position, usta.transform));
-                StackBoxes(usta.transform, ustaBoxes);
-                ustaActionClock = 0.14f;
-                if (soundSource != null) soundSource.pitch = 1f + 0.045f * ustaBoxes.Count;
-                PlaySound(rewardSound);
-                if (soundSource != null) soundSource.pitch = 1f;
-                Haptics.Tap();
-                if (!save.ustaHintShown) { save.ustaHintShown = true; MarkSaveDirty(); }
-                return;
-            }
-            if (ustaHelpBench >= 0 && ustaBoxes.Count > 0 && save.benchParts[UstaRules.Slot(shop.index, ustaHelpBench)] < UstaRules.MaxParts)
-            {
-                GameObject box = ustaBoxes[ustaBoxes.Count - 1];
-                ustaBoxes.RemoveAt(ustaBoxes.Count - 1);
-                StartCoroutine(FlyBox(box, shop.stations[ustaHelpBench].position + new Vector3(0f, 1.95f, 0f)));
-                UstaRules.AddPart(save, shop.index, ustaHelpBench);
-                RecordCombo(ComboAction.Box);
-                MarkSaveDirty();
-                pipClock = 0f;
-                ustaActionClock = 0.14f;
-                PlaySound(purchaseSound);
-                return;
-            }
             EnsureTillArrays();
             if (Flat(ustaPosition, CashPoint(shop)) < 1.2f && save.tills[shop.index] > 0)
             {
@@ -390,69 +260,6 @@ namespace RepairTown
 
         private static float Flat(Vector3 a, Vector3 b) { return new Vector2(a.x - b.x, a.z - b.z).magnitude; }
         private static Vector3 Flatten(Vector3 v) { v.y = 0f; return v.sqrMagnitude > 0.0001f ? v : Vector3.forward; }
-
-        private int OpenWorkshops()
-        {
-            int open = 0;
-            foreach (ShopRuntime shop in shops) if (shop.state.unlocked) open++;
-            return open;
-        }
-
-        private static void StackBoxes(Transform carrier, List<GameObject> boxes)
-        {
-            for (int i = 0; i < boxes.Count; i++)
-            {
-                boxes[i].transform.SetParent(carrier, false);
-                boxes[i].transform.localPosition = new Vector3(0f, 1.0f + i * 0.27f, 0.42f);
-                boxes[i].transform.localRotation = Quaternion.Euler(0f, (i % 2) * 8f - 4f, 0f);
-            }
-        }
-
-        private static void ClearCarried(List<GameObject> boxes)
-        {
-            foreach (GameObject box in boxes) if (box != null) Destroy(box);
-            boxes.Clear();
-        }
-
-        private IEnumerator FlyBox(GameObject box, Vector3 to)
-        {
-            if (box == null) yield break;
-            box.transform.SetParent(null, true);
-            Vector3 from = box.transform.position;
-            for (float t = 0f; t < 1f; t += Time.deltaTime / 0.28f)
-            {
-                if (box == null) yield break;
-                box.transform.position = Vector3.Lerp(from, to, t) + Vector3.up * Mathf.Sin(t * Mathf.PI) * 0.6f;
-                box.transform.localScale = Vector3.one * (1f - 0.5f * t);
-                yield return null;
-            }
-            if (box != null) Destroy(box);
-        }
-
-        private void RefreshBenchPips()
-        {
-            if (benchPips == null) return;
-            for (int s = 0; s < shops.Length; s++)
-            {
-                ShopRuntime shop = shops[s];
-                for (int b = 0; b < UstaRules.MaxBenches; b++)
-                {
-                    GameObject[] pips = benchPips[s, b];
-                    if (pips == null) continue;
-                    bool active = shop.state.unlocked && b < shop.state.stations && !ShopUnderConstruction(s);
-                    int parts = save.benchParts[UstaRules.Slot(s, b)];
-                    for (int k = 0; k < pips.Length; k++)
-                    {
-                        bool show = active && k < parts;
-                        if (pips[k].activeSelf != show) pips[k].SetActive(show);
-                    }
-                    GameObject warn = benchWarnings[s, b];
-                    bool empty = active && parts == 0;
-                    if (warn.activeSelf != empty) warn.SetActive(empty);
-                    if (empty) warn.transform.localScale = Vector3.one * (1f + 0.12f * Mathf.Sin(Time.time * 7f));
-                }
-            }
-        }
 
         private void RefreshCoinPiles()
         {
@@ -479,101 +286,25 @@ namespace RepairTown
 
         private float BenchFactor(ShopRuntime shop, int bench)
         {
-            if (save.benchParts == null || bench >= UstaRules.MaxBenches) return 1f;
             bool helping = shop.index == ustaShop && bench == ustaHelpBench && stickVector.sqrMagnitude < 100f;
-            return UstaRules.RepairFactor(save.benchParts[UstaRules.Slot(shop.index, bench)], helping);
+            return UstaRules.RepairFactor(helping, bench == 0 && save.apprentices[shop.index]);
         }
 
         private void OnBenchRepairDone(ShopRuntime shop, int bench)
         {
-            if (shop.index == ustaShop && bench == ustaHelpBench && stickVector.sqrMagnitude < 100f) RecordCombo(ComboAction.Repair);
-            if (save.benchParts == null || bench >= UstaRules.MaxBenches) return;
-            UstaRules.UsePart(save, shop.index, bench);
-            pipClock = 0f;
-            if (save.benchParts[UstaRules.Slot(shop.index, bench)] == 0 && !save.apprentices[shop.index] && Time.time - lastNoPartsNotice > 45f && shop.index == ustaShop)
-            {
-                lastNoPartsNotice = Time.time;
-                Notice(UT("noParts"));
-            }
+            if (shop.index == ustaShop && bench == ustaHelpBench && stickVector.sqrMagnitude < 100f)
+                RecordCombo(ComboAction.Repair);
         }
 
-        // ================= apprentices =================
-
-        private void SpawnApprentice(int shop)
+        private void SpawnApprentice(int shopIndex)
         {
-            foreach (Apprentice existing in apprentices) if (existing.shop == shop) return;
-            Apprentice a = new Apprentice { shop = shop };
-            a.position = RackPoint(shops[shop]) + new Vector3(-0.2f, 0.09f, -1.0f);
-            a.body = CreatePerson("Repair worker", a.position, new Color(0.35f, 0.65f, 0.95f), shops[shop].building.transform, out _, out _, out _, out _, 1);
-            a.body.name = "Apprentice";
-            a.animator = a.body.GetComponentInChildren<Animator>();
-            Sphere("Apprentice cap", a.body.transform.position + new Vector3(0f, 1.86f, 0f), new Vector3(0.42f, 0.16f, 0.42f), new Color(0.35f, 0.65f, 0.95f), a.body.transform);
-            apprentices.Add(a);
-        }
-
-        private int NeediestBench(ShopRuntime shop)
-        {
-            int best = -1, fewest = UstaRules.MaxParts - 1;
-            for (int b = 0; b < shop.state.stations && b < UstaRules.MaxBenches; b++)
-            {
-                int parts = save.benchParts[UstaRules.Slot(shop.index, b)];
-                if (parts <= fewest) { fewest = parts; best = b; }
-            }
-            return best;
-        }
-
-        private void TickApprentice(Apprentice a, float dt)
-        {
-            if (a.body == null) return;
-            ShopRuntime shop = shops[a.shop];
-            if (a.wait > 0f) { a.wait -= dt; SetAnimation(a.animator, "Idle"); return; }
-            if (a.route.Count > 0)
-            {
-                Vector3 next = a.route[0];
-                Vector3 step = next - a.position; step.y = 0f;
-                float move = UstaRules.ApprenticeSpeed * dt;
-                if (step.magnitude <= move) { a.position = new Vector3(next.x, a.position.y, next.z); a.route.RemoveAt(0); }
-                else
-                {
-                    a.position += step.normalized * move;
-                    a.body.transform.rotation = Quaternion.Slerp(a.body.transform.rotation, Quaternion.LookRotation(step), Mathf.Min(1f, dt * 10f));
-                }
-                a.body.transform.position = a.position;
-                SetAnimation(a.animator, "Walk");
-                return;
-            }
-            Vector3 aisle = shop.center + new Vector3(0f, 0f, -2.0f);
-            if (a.targetBench < 0)
-            {
-                // At the rack: load up, then head for the bench with the fewest parts.
-                int bench = NeediestBench(shop);
-                if (bench < 0) { a.wait = 1.2f; return; }
-                while (a.boxes.Count < UstaRules.ApprenticeCapacity) a.boxes.Add(PartBox(a.body.transform.position, a.body.transform));
-                StackBoxes(a.body.transform, a.boxes);
-                a.targetBench = bench;
-                Vector3 front = BenchFront(shop, bench);
-                a.route.Add(new Vector3(a.position.x, a.position.y, aisle.z));
-                a.route.Add(new Vector3(front.x, a.position.y, aisle.z));
-                a.route.Add(new Vector3(front.x, a.position.y, front.z));
-                a.wait = 0.4f;
-                return;
-            }
-            // At a bench: drop boxes until it is full, then go back to the rack.
-            while (a.boxes.Count > 0 && UstaRules.AddPart(save, shop.index, a.targetBench))
-            {
-                GameObject box = a.boxes[a.boxes.Count - 1];
-                a.boxes.RemoveAt(a.boxes.Count - 1);
-                StartCoroutine(FlyBox(box, shop.stations[a.targetBench].position + new Vector3(0f, 1.95f, 0f)));
-            }
-            ClearCarried(a.boxes);
-            MarkSaveDirty();
-            pipClock = 0f;
-            a.targetBench = -1;
-            Vector3 rack = RackPoint(shop) + new Vector3(-0.2f, 0.09f, -1.0f);
-            a.route.Add(new Vector3(a.position.x, a.position.y, aisle.z));
-            a.route.Add(new Vector3(rack.x, a.position.y, aisle.z));
-            a.route.Add(new Vector3(rack.x, a.position.y, rack.z));
-            a.wait = 0.5f;
+            ShopRuntime shop = shops[shopIndex];
+            Vector3 position = shop.stations[0].position + new Vector3(0.9f, 0.15f, 1.35f);
+            GameObject body = CreatePerson("Repair worker", position, new Color(0.35f, 0.65f, 0.95f),
+                shop.building.transform, out _, out _, out _, out _, 1);
+            body.name = "Apprentice";
+            body.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            apprenticeAnimators[shopIndex] = body.GetComponentInChildren<Animator>();
         }
 
         // ================= Yönet row =================
