@@ -194,8 +194,12 @@ namespace RepairTown
         {
             yield return new WaitForSecondsRealtime(5f);
             TourClosePanels();
+            cameraController.ZoomOut();
+            cameraController.Snap();
+            Vector3 shopTap = gameCamera.WorldToScreenPoint(shops[0].center);
+            OnWorldTap(new Vector2(shopTap.x, shopTap.y));
+            bool firstTapOpensWorld = cameraController.ZoomedIn && !upgradesPanel.activeSelf;
             SelectShop(0);
-            cameraController.ZoomToShop(shops[0].center);
             yield return new WaitForSecondsRealtime(1f);
             TourClosePanels();
             bool entered = ustaShop == 0 && usta.activeSelf;
@@ -209,8 +213,8 @@ namespace RepairTown
             bool supplied = save.benchParts[UstaRules.Slot(0, 0)] == UstaRules.MaxParts;
             TryTapPartsRack(shop, RackPoint(shop));
             bool noDoubleTap = save.benchParts[UstaRules.Slot(0, 0)] == UstaRules.MaxParts;
-            bool pass = entered && emptyAreaPans && avatarMoves && rackTapped && supplied && noDoubleTap;
-            Debug.Log((pass ? "PASS" : "FAIL") + " input tour: entered=" + entered + " emptyAreaPans=" + emptyAreaPans
+            bool pass = firstTapOpensWorld && entered && emptyAreaPans && avatarMoves && rackTapped && supplied && noDoubleTap;
+            Debug.Log((pass ? "PASS" : "FAIL") + " input tour: firstTapWorld=" + firstTapOpensWorld + " entered=" + entered + " emptyAreaPans=" + emptyAreaPans
                 + " avatarMoves=" + avatarMoves + " avatarDepth=" + avatar.z + " panels=" + AnyPanelOpen() + "/" + CustomizePanelOpen()
                 + " rackTapped=" + rackTapped + " supplied=" + supplied + " noDoubleTap=" + noDoubleTap);
             File.Delete(TourFlag);

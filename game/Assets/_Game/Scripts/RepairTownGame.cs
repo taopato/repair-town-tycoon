@@ -317,7 +317,15 @@ namespace RepairTown
                     cameraController.ZoomToShop(new Vector3(cameraController.TargetX, 0f, cameraController.TargetZ - CameraController.ShopFocusOffset));
                 cameraController.Snap();
             }
-            if (!smokeMode && !renderMode) SeedOpeningQueue();
+            if (!smokeMode && !renderMode)
+            {
+                SeedOpeningQueue();
+                if (save.playSeconds < 60 && save.applianceJobs == 0)
+                {
+                    cameraController.ZoomToShop(shops[0].center);
+                    cameraController.Snap();
+                }
+            }
             if (renderComputerMode) { selectedShop = 2; cameraController.ZoomToShop(ShopCenter(2)); cameraController.Snap(); }
             if (renderEndgameMode) { selectedShop = 1; cameraController.ZoomToShop(ShopCenter(1)); cameraController.Snap(); }
             if (renderResaleMode) { selectedResaleStore = 0; cameraController.ZoomToShop(ResaleCenter(0)); cameraController.Snap(); }
@@ -1231,12 +1239,19 @@ namespace RepairTown
                 SelectShop(shop.index);
                 if (TryTapActiveRepair(shop, point)) return;
                 if (TryTapPartsRack(shop, point)) return;
-                // From the town view a tap glides into the shop and opens its upgrades straight away.
+                // The first tap enters a working shop. Manage remains available in the bottom navigation.
                 if (!cameraController.ZoomedIn)
                 {
                     cameraController.ZoomToShop(shop.center);
-                    if (shop.state.unlocked) { upgradesPanel.SetActive(true); upgradePurchasesWhileOpen = 0; RefreshAll(); }
-                    else if (shop.index == (!save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4)) { upgradesPanel.SetActive(true); RefreshAll(); }
+                    if (shop.state.unlocked)
+                    {
+                        if (save.applianceJobs < 3) Notice(save.language == "tr" ? "Tamir sırasında tezgâha dokun: hız ve bahşiş!" : "Tap the bench during a repair for speed and tips!");
+                    }
+                    else if (shop.index == (!save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4))
+                    {
+                        upgradesPanel.SetActive(true);
+                        RefreshAll();
+                    }
                     return;
                 }
                 if (UsePortraitLayout && shop.index == 0)
