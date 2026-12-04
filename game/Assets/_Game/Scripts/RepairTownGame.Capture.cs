@@ -9,6 +9,80 @@ namespace RepairTown
     //   --focus-shop <0-3>   zoom into that workshop
     public sealed partial class RepairTownGame
     {
+        private bool storeShowcaseMode;
+
+        private System.Collections.IEnumerator RunStoreShowcase()
+        {
+            string folder = System.IO.Path.Combine(Environment.CurrentDirectory, "Artifacts", "Screenshots", "v37-store");
+            System.IO.Directory.CreateDirectory(folder);
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = gameCamera;
+            canvas.planeDistance = 1f;
+            save.coins = 12580;
+            save.diamonds = 27;
+            save.shiftReputation = 15;
+            save.hintManageShown = true;
+            save.companyName = "Repair Town";
+            foreach (ShopRuntime shop in shops)
+            {
+                shop.state.unlocked = true;
+                shop.state.masteryLevel = 4;
+                ShopStyleSave style = StyleOf(shop.index);
+                style.themesOwned = 15;
+                style.theme = 1 + shop.index % 3;
+                style.accent = shop.index;
+                ApplyConstructionState(shop.index, false);
+                ApplySavedTheme(shop);
+                for (int i = 0; i < 3; i++)
+                {
+                    int count = customers.Count;
+                    Spawn(shop);
+                    if (customers.Count == count) break;
+                    CustomerAgent customer = customers[customers.Count - 1];
+                    customer.PlaceAt(shop.queuePoints[shop.queue.Count - 1]);
+                    customer.phase = CustomerPhase.Queued;
+                }
+                AssignStations(shop);
+            }
+
+            selectedShop = 0;
+            cameraController.ZoomToShop(shops[0].center);
+            cameraController.Snap();
+            RefreshAll();
+            yield return new WaitForSecondsRealtime(0.7f);
+            yield return new WaitForEndOfFrame();
+            bool all = CaptureFrame(System.IO.Path.Combine(folder, "01-workshop.png"));
+            cameraController.ZoomOut();
+            cameraController.TargetX = Mathf.Lerp(shops[0].center.x, shops[1].center.x, 0.65f);
+            cameraController.TargetZ = 1.7f;
+            cameraController.Snap();
+            yield return new WaitForEndOfFrame();
+            all &= CaptureFrame(System.IO.Path.Combine(folder, "02-town.png"));
+            OpenDesign(1);
+            cameraController.Snap();
+            yield return new WaitForEndOfFrame();
+            all &= CaptureFrame(System.IO.Path.Combine(folder, "03-themes.png"));
+            CloseDesign();
+            OpenArcadeCorner();
+            yield return new WaitForEndOfFrame();
+            all &= CaptureFrame(System.IO.Path.Combine(folder, "04-workshop-corner.png"));
+            OpenMiniGame();
+            BeginMiniRun();
+            yield return new WaitForSecondsRealtime(0.45f);
+            yield return new WaitForEndOfFrame();
+            all &= CaptureFrame(System.IO.Path.Combine(folder, "05-master-wheel.png"));
+            miniGamePanel.SetActive(false);
+            miniRunning = false;
+            OpenConveyor();
+            BeginConveyor();
+            yield return new WaitForSecondsRealtime(0.5f);
+            yield return new WaitForEndOfFrame();
+            all &= CaptureFrame(System.IO.Path.Combine(folder, "06-conveyor.png"));
+            bool portrait = Screen.height > Screen.width;
+            Debug.Log((all && portrait ? "PASS" : "FAIL") + " store-showcase: six frames, " + Screen.width + "x" + Screen.height);
+            Application.Quit(all && portrait ? 0 : 1);
+        }
+
         private static string ArgAfter(string flag)
         {
             string[] args = Environment.GetCommandLineArgs();
