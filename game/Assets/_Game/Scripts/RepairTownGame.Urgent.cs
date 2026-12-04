@@ -10,21 +10,10 @@ namespace RepairTown
         private TextMesh urgentNumber;
         private Transform urgentNeedle;
         private float urgentUntil;
-        private float nextUrgentAt;
 
         private void TickUrgent()
         {
-            if (nextUrgentAt <= 0f) nextUrgentAt = Time.time + UrgentRules.NextDelay(Random.value);
-            if (urgentCustomer == null)
-            {
-                if (Time.time < nextUrgentAt || !cameraController.ZoomedIn || selectedResaleStore >= 0 || AnyPanelOpen() || TutorialActive) return;
-                CustomerAgent candidate = null;
-                foreach (CustomerAgent queued in shops[selectedShop].queue)
-                    if (queued.phase == CustomerPhase.Queued) candidate = queued;
-                if (candidate == null) { nextUrgentAt = Time.time + 5f; return; }
-                BeginUrgent(candidate);
-                return;
-            }
+            if (urgentCustomer == null) return;
             if (urgentCustomer.phase != CustomerPhase.Queued || urgentCustomer.body == null || !urgentCustomer.body.activeSelf)
             {
                 EndUrgent();
@@ -62,7 +51,6 @@ namespace RepairTown
         {
             urgentCustomer = customer;
             urgentUntil = Time.time + UrgentRules.RescueSeconds;
-            nextUrgentAt = urgentUntil + UrgentRules.NextDelay(Random.value);
             urgentClock = GuideModel("UrgentClockRim", customer.body.transform, customer.body.transform.position + Vector3.up * 2.8f, new Color(0.13f, 0.21f, 0.30f));
             if (urgentClock == null) return;
             GameObject face = GuideModel("UrgentClockFace", urgentClock.transform, urgentClock.transform.position, new Color(1f, 0.84f, 0.28f));
@@ -117,7 +105,6 @@ namespace RepairTown
             urgentNeedle = null;
             urgentNumber = null;
             urgentCustomer = null;
-            nextUrgentAt = Mathf.Max(nextUrgentAt, Time.time + UrgentRules.NextDelay(Random.value));
         }
     }
 }

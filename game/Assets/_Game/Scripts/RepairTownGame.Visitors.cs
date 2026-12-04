@@ -17,8 +17,6 @@ namespace RepairTown
         private Vehicle limo;
         private Vehicle van;
         private ShopRuntime vipShop;
-        private float nextVipAt;
-        private float nextDeliveryAt;
 
         private float RepairTurboFactor() { return Time.time < repairTurboUntil ? 1.2f : 1f; }
 
@@ -37,8 +35,6 @@ namespace RepairTown
                 Park(van);
                 vehicles.Add(van);
             }
-            nextVipAt = Time.time + Random.Range(90f, 150f);
-            nextDeliveryAt = Time.time + Random.Range(180f, 240f);
         }
 
         // Waits out of sight, not part of the traffic, until it is called.
@@ -77,37 +73,90 @@ namespace RepairTown
             return car;
         }
 
+        private enum CityEvent { Bench, Vip, Courier, Urgent, Rush, Lucky }
+        private static readonly CityEvent[] CityEvents =
+        {
+            CityEvent.Bench, CityEvent.Vip, CityEvent.Courier, CityEvent.Urgent,
+            CityEvent.Rush, CityEvent.Courier, CityEvent.Lucky, CityEvent.Vip, CityEvent.Courier
+        };
+        private float nextCityEventAt, eventDelayUntil, rushUntil;
+        private int cityEventIndex;
+
         private void TickVisitors(float dt)
         {
             TickCourierPackage();
-            if (limo == null) return;
-            if (Time.time >= nextVipAt && limo.parked)
+            TickBenchStall();
+            if (limo == null || smokeMode || (renderMode && !visitorTimelineTestMode) || TutorialActive || AnyPanelOpen()) return;
+            if (nextCityEventAt == 0f) nextCityEventAt = Time.time + 60f;
+            if (Time.time < nextCityEventAt || Time.time < eventDelayUntil || stalledStation != null
+                || urgentCustomer != null || vipShop != null || (van != null && !van.parked)
+                || Time.time < courierPackageReadyUntil || Time.time < rushUntil) return;
+
+            CityEvent kind = CityEvents[cityEventIndex % CityEvents.Length];
+            if (!TryStartCityEvent(kind))
             {
-                ShopRuntime target = null;
-                foreach (ShopRuntime shop in shops)
-                    if (shop.index < 2 && shop.state.unlocked && shop.queue.Count < shop.queuePoints.Count - 1 && (target == null || Random.value < 0.5f)) target = shop;
-                if (target != null && customers.Count < MaxCustomers)
-                {
-                    nextVipAt = Time.time + Random.Range(160f, 260f);
-                    vipShop = target;
-                    // In front of the workshop, clear of the signal crossing next to the first one.
-                    Dispatch(limo, target.index == 0 ? 0.4f : target.center.x, VehicleJob.VipDrop);
-                    Notice(T("vipComing"));
-                    Debug.Log("[Ziyaretçi] VIP yola çıktı: atölye " + target.index);
-                }
-                else nextVipAt = Time.time + 10f; // A full queue should postpone, not consume, this visit.
+                if (Time.time - nextCityEventAt < 20f) { eventDelayUntil = Time.time + 2f; return; }
+                kind = CityEvent.Rush;
+                if (!TryStartCityEvent(kind)) return;
             }
-            if (van != null && Time.time >= nextDeliveryAt && van.parked && !TutorialActive)
+
+            if (visitorTimelineTestMode) RecordCityEvent(kind);
+            cityEventIndex = (cityEventIndex + 1) % CityEvents.Length;
+            nextCityEventAt = Time.time + 70f;
+        }
+
+        private bool TryStartCityEvent(CityEvent kind)
+        {
+            ShopRuntime first = shops[0];
+            if (!first.state.unlocked || ShopUnderConstruction(0)) return false;
+            switch (kind)
             {
-                Walker courier = ReserveOffstageWalker();
-                if (courier != null)
-                {
-                    nextDeliveryAt = Time.time + Random.Range(180f, 240f);
+                case CityEvent.Bench:
+                    BeginBenchStall();
+                    return stalledStation != null;
+                case CityEvent.Vip:
+                    if (!limo.parked || !CustomerQueuePolicy.CanAccept(customers.Count, MaxCustomers,
+                        first.queue.Count, first.queueLimit, first.queuePoints.Count)) return false;
+                    vipShop = first;
+                    Dispatch(limo, 0.4f, VehicleJob.VipDrop);
+                    Notice(save.shiftReputation >= 25
+                        ? (save.language == "tr" ? "Şirket müşterisi yolda. Ödül 4 kat!" : "A business client is coming. Pays 4×!")
+                        : T("vipComing"));
+                    PlaySound(arrivalSound);
+                    return true;
+                case CityEvent.Courier:
+                    if (van == null || !van.parked) return false;
+                    Walker courier = ReserveOffstageWalker();
+                    if (courier == null) return false;
                     van.passenger = courier;
                     Dispatch(van, DeliveryBayX, VehicleJob.Delivery);
-                    Debug.Log("[Ziyaretçi] Kargo yola çıktı");
-                }
-                else nextDeliveryAt = Time.time + 10f; // Walkers can temporarily all be in use.
+                    return true;
+                case CityEvent.Urgent:
+                    foreach (CustomerAgent guest in first.queue)
+                    {
+                        if (guest.phase != CustomerPhase.Queued || guest.vip) continue;
+                        BeginUrgent(guest);
+                        PlaySound(arrivalSound);
+                        return true;
+                    }
+                    return false;
+                case CityEvent.Lucky:
+                    foreach (CustomerAgent guest in first.queue)
+                    {
+                        if (guest.vip || guest.lucky) continue;
+                        guest.lucky = true;
+                        EmoteBubble.Show(guest.body, "emote_heart", 3f);
+                        Notice(save.language == "tr" ? "Şans müşterisi sırada. Tamir edersen sandık kazanırsın!" : "A lucky customer is waiting. Finish the repair for a chest!");
+                        PlaySound(arrivalSound);
+                        return true;
+                    }
+                    return false;
+                case CityEvent.Rush:
+                    rushUntil = Time.time + 25f;
+                    Notice(save.language == "tr" ? "Yoğun saat! Daha fazla müşteri ve %30 bahşiş." : "Rush hour! More customers and 30% tips.");
+                    PlaySound(arrivalSound);
+                    return true;
+                default: return false;
             }
         }
 
@@ -123,7 +172,7 @@ namespace RepairTown
             CustomerBody person = TakeCustomerBody(door);
             ItemKind itemKind = PickItem(shop.index);
             PooledItem item = TakeItem(itemKind, person.root.transform);
-            CustomerAgent vip = new CustomerAgent { baseScale = person.baseScale, body = person.root, carriedItem = item.root, itemStatus = item.status, itemKind = itemKind, reward = CityRules.ScaleReward((RewardForShop(shop) + ItemBonus(itemKind)) * 3, save.cityIndex), repairSeconds = RepairSecondsForItem(shop, itemKind), leftArm = person.leftArm, rightArm = person.rightArm, leftLeg = person.leftLeg, rightLeg = person.rightLeg, animator = person.animator, shop = shop, phase = CustomerPhase.Arriving, vip = true };
+            CustomerAgent vip = new CustomerAgent { baseScale = person.baseScale, body = person.root, carriedItem = item.root, itemStatus = item.status, itemKind = itemKind, reward = CityRules.ScaleReward((RewardForShop(shop) + ItemBonus(itemKind)) * (save.shiftReputation >= 25 ? 4 : 3), save.cityIndex), repairSeconds = RepairSecondsForItem(shop, itemKind), leftArm = person.leftArm, rightArm = person.rightArm, leftLeg = person.leftLeg, rightLeg = person.rightLeg, animator = person.animator, shop = shop, phase = CustomerPhase.Arriving, vip = true };
             customerBodies[vip] = person;
             customers.Add(vip);
             SetCrown(person.root, true);
@@ -291,6 +340,52 @@ namespace RepairTown
             Save();
             RefreshAll();
             return true;
+        }
+
+        private bool visitorTimelineTestMode;
+        private readonly System.Collections.Generic.HashSet<CityEvent> testCityEvents =
+            new System.Collections.Generic.HashSet<CityEvent>();
+        private float previousCityEvent, minCityEventInterval = float.MaxValue;
+        private int numberCityEvents;
+
+        private void RecordCityEvent(CityEvent kind)
+        {
+            if (numberCityEvents > 0) minCityEventInterval = Mathf.Min(minCityEventInterval, Time.time - previousCityEvent);
+            previousCityEvent = Time.time;
+            numberCityEvents++;
+            testCityEvents.Add(kind);
+            Debug.Log("[City event] " + kind + " at " + Time.time.ToString("F1"));
+        }
+
+        private System.Collections.IEnumerator RunCityEventTimeline()
+        {
+            cameraController.ZoomToShop(shops[0].center);
+            cameraController.Snap();
+            SeedOpeningQueue();
+            Time.timeScale = 5f;
+            float end = Time.time + 300f;
+            float timeout = Time.realtimeSinceStartup + 100f;
+            while (Time.time < end && Time.realtimeSinceStartup < timeout)
+            {
+                yield return null;
+                if (save.tills[0] > 0) CollectTill(0);
+                if (courierPackage != null && Time.time < courierPackageReadyUntil)
+                    TryOpenCourierPackage(CourierPackageScreenPoint());
+            }
+
+            long original = save.shiftReputation;
+            save.shiftReputation = 11;
+            GrantShiftReputation(1);
+            bool discount = save.shiftLastMilestone == 12 && ShopUnlockPrice(shops[1]) < shops[1].unlockCost;
+            save.shiftReputation = 49;
+            bool locked = !CityRules.CanMove(save);
+            GrantShiftReputation(1);
+            bool district = locked && save.shiftLastMilestone == 50 && CityRules.CanMove(save);
+            save.shiftReputation = original;
+            bool pass = testCityEvents.Count >= 3 && minCityEventInterval >= 60f && discount && district;
+            Debug.Log((pass ? "PASS" : "FAIL") + " Unity city event timeline: unique=" + testCityEvents.Count
+                + " minInterval=" + minCityEventInterval.ToString("F1") + " discount=" + discount + " district=" + district);
+            Application.Quit(pass ? 0 : 1);
         }
 
         private System.Collections.IEnumerator RunCourierTest()

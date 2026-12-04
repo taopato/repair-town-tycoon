@@ -165,7 +165,8 @@ namespace RepairTown
             labels["moveCityHud"].text = T("moveHud");
             labels["moveTitle"].text = T("moveTitle");
             labels["moveBody"].text = string.Format(T("moveBody"), CityName(save.cityIndex), CityName(save.cityIndex + 1),
-                CityRules.RewardMultiplier(save.cityIndex + 1).ToString("0.#"), CityRules.CostMultiplier(save.cityIndex + 1).ToString("0.#"));
+                CityRules.RewardMultiplier(save.cityIndex + 1).ToString("0.#"), CityRules.CostMultiplier(save.cityIndex + 1).ToString("0.#"))
+                + "\n\n" + ReputationCityText();
             labels["moveConfirm"].text = T("moveConfirm") + " " + CityName(save.cityIndex + 1);
             buttons["moveConfirm"].interactable = canMove;
             labels["moveLater"].text = T("continue");

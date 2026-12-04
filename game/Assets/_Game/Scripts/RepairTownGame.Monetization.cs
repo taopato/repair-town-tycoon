@@ -278,9 +278,9 @@ namespace RepairTown
                 if (lotBubbles[i] == null) continue;
                 ShopRuntime shop = shops[i];
                 bool hasPrerequisite = i == next && shops[i - 1].state.stations >= 2;
-                bool ready = hasPrerequisite && save.coins >= shop.unlockCost;
+                bool ready = hasPrerequisite && save.coins >= ShopUnlockPrice(shop);
                 labels["lotBubble" + i].text = hasPrerequisite
-                    ? (save.language == "tr" ? "AÇ  ·  " : "OPEN  ·  ") + shop.unlockCost.ToString("N0")
+                    ? (save.language == "tr" ? "AÇ  ·  " : "OPEN  ·  ") + ShopUnlockPrice(shop).ToString("N0")
                     : (save.language == "tr" ? "2. TEZGÂHA GİT" : "GET 2ND BENCH");
                 lotBubbles[i].GetComponent<Image>().color = ready ? new Color(1f, 0.86f, 0.49f, 0.98f) : new Color(0.99f, 0.96f, 0.86f, 0.96f);
             }

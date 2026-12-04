@@ -226,7 +226,8 @@ namespace RepairTown
             shiftTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--shift-test") >= 0;
             eventTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--event-test") >= 0;
             tempoTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--tempo-test") >= 0;
-            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode) renderPortraitMode = true;
+            visitorTimelineTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--visitor-timeline-test") >= 0;
+            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode) renderPortraitMode = true;
             renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -406,6 +407,7 @@ namespace RepairTown
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
             if (eventTestMode) { StartCoroutine(RunCourierTest()); return; }
             if (tempoTestMode) { StartCoroutine(RunTempoTest()); return; }
+            if (visitorTimelineTestMode) { StartCoroutine(RunCityEventTimeline()); return; }
             if (audioTestMode && !CheckSoundscape()) { Application.Quit(1); return; }
             if (renderMode)
             {
@@ -1075,6 +1077,7 @@ namespace RepairTown
                 shop.arrivalClock += dt;
                 float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / StyleArrivalFactor(shop) / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f) / (float)CampaignRules.DemandMultiplier(save, DateTime.UtcNow);
                 if (shop.index == 0 && ShiftRushActive) arrivalInterval *= 0.75f;
+                if (shop.index == 0 && ShiftRunning && save.shiftChoice == 3) arrivalInterval *= 0.85f;
                 if (shop.arrivalClock >= arrivalInterval)
                 {
                     shop.arrivalClock = 0f;
@@ -1275,7 +1278,7 @@ namespace RepairTown
                 if (!cameraController.ZoomedIn)
                 {
                     cameraController.ZoomToShop(shop.center);
-                    if (!shop.state.unlocked && shop.index > 1) Notice(T(shop.titleKey) + " · " + shop.unlockCost.ToString("N0") + " " + T("coins"));
+                    if (!shop.state.unlocked && shop.index > 1) Notice(T(shop.titleKey) + " · " + ShopUnlockPrice(shop).ToString("N0") + " " + T("coins"));
                     if (shop.state.unlocked)
                     {
                         if (save.applianceJobs < 3) Notice(save.language == "tr" ? "Tamir sırasında tezgâha dokun: hız ve bahşiş!" : "Tap the bench during a repair for speed and tips!");
@@ -1301,7 +1304,7 @@ namespace RepairTown
                 {
                     int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : !save.bicycles.unlocked ? 3 : 4;
                     if (shop.index == next) { upgradesPanel.SetActive(true); RefreshAll(); }
-                    else Notice(T(shop.titleKey) + " · " + shop.unlockCost.ToString("N0") + " " + T("coins") + " · " + T("unlockEarlier"));
+                    else Notice(T(shop.titleKey) + " · " + ShopUnlockPrice(shop).ToString("N0") + " " + T("coins") + " · " + T("unlockEarlier"));
                     return;
                 }
                 for (int i = 0; i < shop.state.stations; i++)
@@ -2487,8 +2490,6 @@ namespace RepairTown
             ItemKind itemKind = MaybeTelevision(shop.index, PickItem(shop.index));
             PooledItem item = TakeItem(itemKind, person.root.transform);
             CustomerAgent customer = new CustomerAgent { baseScale=person.baseScale, body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=CityRules.ScaleReward(RewardForShop(shop) + ItemBonus(itemKind), save.cityIndex), repairSeconds=RepairSecondsForItem(shop, itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
-            customer.lucky = !smokeMode && !renderMode && save.applianceJobs >= 3 && UnityEngine.Random.value < 1f / 24f;
-            if (customer.lucky) EmoteBubble.Show(person.root, "emote_heart", 3f);
             customerBodies[customer] = person;
             if (selectedShop == shop.index && cameraController.ZoomedIn && !AnyPanelOpen()) PlaySound(arrivalSound);
             customers.Add(customer);
@@ -2642,6 +2643,7 @@ namespace RepairTown
                 {
                     long reward = (long)Math.Round(customer.reward * CampaignRules.IncomeMultiplier(save, DateTime.UtcNow) * NightShiftRules.IncomeFactor(customer.shop.state.nightShift, currentDaylight));
                     if (shop.index == 0 && ShiftRushActive) reward += Math.Max(1L, reward * 3 / 10);
+                    if (shop.index == 0 && ShiftRunning && save.shiftChoice == 1) reward += Math.Max(1L, reward / 5);
                     if (station.activeTip) reward += Math.Max(1L, (long)Math.Round(reward * (10 + 10 * station.activeTipTier) / 100.0));
                     // Into the shop's till (or straight to the player when a manager runs the shop).
                     reward = PayIntoShop(shop, reward, station.position);
@@ -2712,7 +2714,7 @@ namespace RepairTown
                 bool crowded = CustomerMustYieldAtWaypoint(customer, i);
                 customer.yieldedSeconds = crowded ? customer.yieldedSeconds + dt : 0f;
                 bool yield = crowded && customer.yieldedSeconds < MaxYieldSeconds;
-                if (!customer.Tick(dt, save, RepairTurboFactor(), yield)) continue;
+                if (!customer.Tick(dt, save, RepairTurboFactor() * (customer.shop.index == 0 && ShiftRunning && save.shiftChoice == 2 ? 1.2f : 1f), yield)) continue;
                 RecycleCustomer(customer);
                 customers.RemoveAt(i);
             }
@@ -2928,7 +2930,7 @@ namespace RepairTown
             if (save.bicycles.unlocked) { ToggleCityPanel(); return; }
             int next = !save.phones.unlocked ? 1 : !save.computers.unlocked ? 2 : 3;
             if (shops[next].state.unlocked) { SelectShop(next); return; }
-            if (!ShopPurchaseSucceeded(ShopController.Unlock(save, shops[next - 1].state, shops[next].state, shops[next].unlockCost))) return;
+            if (!ShopPurchaseSucceeded(ShopController.Unlock(save, shops[next - 1].state, shops[next].state, ShopUnlockPrice(shops[next])))) return;
             PlaySound(purchaseSound);
             Celebrate();
             SelectShop(next);

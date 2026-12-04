@@ -1,5 +1,6 @@
 using System.Collections;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace RepairTown
 {
@@ -18,19 +19,149 @@ namespace RepairTown
         private bool ShiftRunning => save.shiftSeconds > 0f;
         private bool ShiftReportOpen => shiftPanel != null && shiftPanel.activeSelf;
         private float ShiftRepairProgress => Mathf.Clamp01((float)save.shiftRepairs / ShiftRepairGoal);
-        private bool ShiftRushActive => ShiftRunning && save.shiftSeconds <= 120f && save.shiftSeconds > 95f;
+        private bool ShiftRushActive => Time.time < rushUntil;
+
+        private Button reputationHud;
+        private UnityEngine.UI.Image reputationFill;
+        private GameObject reputationDecoration;
+        private readonly Button[] shiftChoiceButtons = new Button[3];
+
+        private int ShopUnlockPrice(ShopRuntime shop)
+        {
+            return shop.index == 1 && save.shiftReputation >= 12
+                ? Mathf.Max(1, (int)(shop.unlockCost * 0.8f)) : shop.unlockCost;
+        }
+
+        private long NextReputationMilestone()
+        {
+            long reputation = save.shiftReputation;
+            if (reputation < 5) return 5;
+            if (reputation < 12) return 12;
+            if (reputation < 25) return 25;
+            long nextCity = 50L * (save.cityIndex + 1L);
+            return reputation < nextCity ? nextCity : 0;
+        }
+
+        private string ReputationReward(long milestone)
+        {
+            bool tr = save.language == "tr";
+            switch (milestone)
+            {
+                case 5: return tr ? "Sokak süsü" : "Street decoration";
+                case 12: return tr ? "Telefon dükkânı %20 indirim" : "20% off phone shop";
+                case 25: return tr ? "Şirket müşterisi" : "Business customer";
+                default: return tr ? "Yeni bölge" : "New district";
+            }
+        }
+
+        private string ReputationCityText()
+        {
+            long required = 50L * (save.cityIndex + 1L);
+            bool tr = save.language == "tr";
+            return (tr ? "Bölge itibarı " : "District reputation ") + Mathf.Min((float)required, save.shiftReputation).ToString("0")
+                + "/" + required + (tr ? " · alternatif açılış yolu" : " · alternate unlock route");
+        }
+
+        private void GrantShiftReputation(int stars)
+        {
+            long milestone = NextReputationMilestone();
+            save.shiftReputation += stars;
+            save.shiftLastMilestone = milestone > 0 && save.shiftReputation >= milestone ? milestone : 0;
+        }
+
+        private void RefreshReputationHud()
+        {
+            if (reputationHud == null) return;
+            bool tr = save.language == "tr";
+            long milestone = NextReputationMilestone();
+            labels["reputationHud"].text = milestone == 0 ? (tr ? "Yeni bölge hazır" : "New district ready")
+                : (tr ? "İtibar " : "Rep ") + save.shiftReputation + "/" + milestone + " · " + ReputationReward(milestone);
+            reputationFill.fillAmount = milestone == 0 ? 1f : Mathf.Clamp01((float)save.shiftReputation / milestone);
+            RectTransform rect = (RectTransform)reputationHud.transform;
+            float top = ShiftRunning ? -117f : -71f;
+            if (!Mathf.Approximately(rect.anchoredPosition.y, top))
+                rect.anchoredPosition = new Vector2(16f, top);
+
+            if (reputationDecoration == null && save.shiftReputation >= 5)
+            {
+                Vector3 spot = shops[0].center + new Vector3(4f, 0.55f, -2.42f);
+                reputationDecoration = PlaceSizedModel("KenneyFurniture/pottedPlant", "District reputation garden", spot,
+                    new Vector3(1.18f, 1.15f, 1.12f), 16f, shops[0].building.transform);
+            }
+        }
+
+        private void BuildShiftChoices(Transform card)
+        {
+            MakeButton("reputationHud", "", Vector2.zero, new Vector2(470f, 44f), () =>
+            {
+                if (CityRules.CanMove(save)) { moveCityPanel.SetActive(true); RefreshAll(); }
+                else ToggleCityPanel();
+            }, false, Navy);
+            reputationHud = buttons["reputationHud"];
+            SetUiRect((RectTransform)reputationHud.transform, new Vector2(0, 1), new Vector2(0, 1),
+                new Vector2(16f, -71f), new Vector2(470f, 44f));
+            reputationHud.transform.SetAsFirstSibling();
+            Text reputation = labels["reputationHud"];
+            reputation.fontSize = 21;
+            reputation.resizeTextForBestFit = true;
+            reputation.resizeTextMinSize = 15;
+            reputation.resizeTextMaxSize = 21;
+            reputationFill = UiPart("Reputation progress", reputationHud.transform, new Vector2(0f, -18f),
+                new Vector2(420f, 4f), RoundedUiSprite(), Gold).GetComponent<UnityEngine.UI.Image>();
+            reputationFill.type = UnityEngine.UI.Image.Type.Filled;
+            reputationFill.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal;
+
+            ModalLabel("shiftChoiceTitle", new Vector2(0f, 85f), new Vector2(620f, 55f), 24, Navy, card);
+            for (int i = 0; i < shiftChoiceButtons.Length; i++)
+            {
+                int choice = i + 1;
+                shiftChoiceButtons[i] = MakeButton("shiftChoice" + choice, "", new Vector2(0f, 25f - i * 78f),
+                    new Vector2(558f, 66f), () => ChooseShiftBonus(choice), false, Navy, false, card);
+            }
+        }
+
+        private void ChooseShiftBonus(int choice)
+        {
+            if (!ShiftReportOpen || !save.shiftChoicePending) return;
+            save.shiftChoice = choice;
+            save.shiftChoicePending = false;
+            PlaySound(purchaseSound);
+            Save();
+            RefreshShiftChoices();
+        }
+
+        private void RefreshShiftChoices()
+        {
+            bool tr = save.language == "tr";
+            string title = tr ? "Sonraki vardiya için bir avantaj seç" : "Pick an edge for your next shift";
+            if (save.shiftLastMilestone > 0)
+                title = (tr ? "Açıldı: " : "Unlocked: ") + ReputationReward(save.shiftLastMilestone);
+            labels["shiftChoiceTitle"].text = title;
+            labels["shiftChoice1"].text = tr ? "Bahşiş · %20 daha çok gelir" : "Tips · 20% more income";
+            labels["shiftChoice2"].text = tr ? "Hız · %20 daha hızlı tamir" : "Speed · 20% faster repairs";
+            labels["shiftChoice3"].text = tr ? "Talep · %15 daha kısa geliş aralığı" : "Demand · 15% shorter arrival interval";
+            for (int i = 0; i < shiftChoiceButtons.Length; i++)
+            {
+                Button card = shiftChoiceButtons[i];
+                bool chosen = !save.shiftChoicePending && save.shiftChoice == i + 1;
+                card.interactable = save.shiftChoicePending;
+                card.GetComponent<UnityEngine.UI.Image>().color = chosen ? Teal : Navy;
+            }
+            buttons["shiftNext"].interactable = !save.shiftChoicePending;
+        }
 
         private void BuildShiftUi()
         {
-            shiftPanel = ModalCard("Shift report", new Vector2(730f, 620f), out Transform card);
-            AddModalHeader(card, new Vector2(0f, 244f), new Vector2(690f, 96f));
-            ModalLabel("shiftReportTitle", new Vector2(0f, 244f), new Vector2(630f, 70f), 38, Color.white, card);
+            shiftPanel = ModalCard("Shift report", new Vector2(730f, 880f), out Transform card);
+            AddModalHeader(card, new Vector2(0f, 365f), new Vector2(690f, 96f));
+            ModalLabel("shiftReportTitle", new Vector2(0f, 365f), new Vector2(630f, 70f), 38, Color.white, card);
             for (int i = 0; i < shiftStars.Length; i++)
-                shiftStars[i] = UiPart("Shift star", card, new Vector2(-106f + i * 106f, 126f),
+                shiftStars[i] = UiPart("Shift star", card, new Vector2(-106f + i * 106f, 252f),
                     new Vector2(90f, 90f), StarSprite(), Gold).GetComponent<UnityEngine.UI.Image>();
-            ModalLabel("shiftReportStats", new Vector2(0f, 8f), new Vector2(620f, 145f), 28, Navy, card);
-            MakeButton("shiftNext", "", new Vector2(0f, -134f), new Vector2(560f, 76f), StartShift, false, Teal, false, card);
-            MakeButton("shiftClose", "", new Vector2(0f, -227f), new Vector2(440f, 66f), () => shiftPanel.SetActive(false), false, Navy, false, card);
+            ModalLabel("shiftReportStats", new Vector2(0f, 159f), new Vector2(620f, 106f), 28, Navy, card);
+            MakeButton("shiftNext", "", new Vector2(0f, -269f), new Vector2(560f, 76f), StartShift, false, Teal, false, card);
+            MakeButton("shiftClose", "", new Vector2(0f, -361f), new Vector2(440f, 66f), () => shiftPanel.SetActive(false), false, Navy, false, card);
+            BuildShiftChoices(card);
             Transform goals = goalsPanel.transform.GetChild(0);
             RectTransform close = (RectTransform)buttons["goalsClose"].transform;
             close.anchoredPosition = new Vector2(151f, -361f);
@@ -54,7 +185,7 @@ namespace RepairTown
 
         private void StartShift()
         {
-            if (shiftPanel == null || ShiftRunning) return;
+            if (shiftPanel == null || ShiftRunning || save.shiftChoicePending) return;
             shiftPanel.SetActive(false);
             save.shiftNumber = Mathf.Clamp(save.shiftNumber, 0, 999999) + 1;
             save.shiftSeconds = ShiftDuration;
@@ -66,7 +197,6 @@ namespace RepairTown
             save.shiftRepairs = save.shiftLosses = save.shiftVipRepairs = 0;
             save.shiftBenchEventStarted = false;
             save.shiftResultStars = 0;
-            nextVipAt = Mathf.Min(nextVipAt, Time.time + 60f);
             lastShiftHudSecond = -1;
             Notice(save.language == "tr" ? "Vardiya başladı. 20 tamir, en fazla 2 kayıp ve 1 VIP." : "Shift started. Aim for 20 repairs, up to 2 lost customers and 1 VIP.");
             Save();
@@ -97,18 +227,7 @@ namespace RepairTown
         private void TickShift(float dt)
         {
             if (!ShiftRunning || TutorialActive || (smokeMode || renderMode) && !shiftTestMode) return;
-            bool wasRush = ShiftRushActive;
             save.shiftSeconds = Mathf.Max(0f, save.shiftSeconds - dt);
-            if (!save.shiftBenchEventStarted && save.shiftSeconds <= 165f && save.shiftSeconds > 145f)
-                BeginBenchStall();
-            TickBenchStall();
-            if (!wasRush && ShiftRushActive && !shiftTestMode)
-            {
-                Notice(save.language == "tr" ? "Yoğun saat! Ev aletlerine daha çok müşteri ve %30 bahşiş geliyor."
-                    : "Rush hour! More appliance customers and 30% tips.");
-                PlaySound(arrivalSound);
-                Haptics.Tap();
-            }
             if (save.shiftSeconds == 0f)
             {
                 stalledStation = null;
@@ -116,7 +235,8 @@ namespace RepairTown
                 if (save.shiftRepairs >= ShiftRepairGoal) stars++;
                 if (save.shiftRepairs >= ShiftRepairGoal && save.shiftLosses <= 2 && save.shiftVipRepairs > 0) stars++;
                 save.shiftResultStars = stars;
-                save.shiftReputation += stars;
+                GrantShiftReputation(stars);
+                save.shiftChoicePending = true;
                 save.shiftResultGold = CityRules.ScaleReward(30L * stars, save.cityIndex);
                 PlayerProfileStats.CreditCoins(save, save.shiftResultGold);
                 Save();
@@ -188,6 +308,7 @@ namespace RepairTown
                 + (tr ? "    İtibar " : "    Reputation ") + save.shiftReputation;
             labels["shiftNext"].text = tr ? "Sonraki vardiya" : "Next shift";
             labels["shiftClose"].text = tr ? "Kasabaya dön" : "Back to town";
+            RefreshShiftChoices();
             rewardPopups?.Clear();
             if (noticeToast != null) noticeToast.SetActive(false);
             noticeUntil = 0f;
@@ -231,10 +352,14 @@ namespace RepairTown
             Canvas.ForceUpdateCanvases();
             CaptureFrame(System.IO.Path.Combine(folder, "v36-shift.png"));
             canvas.renderMode = UnityEngine.RenderMode.ScreenSpaceOverlay;
+            buttons["shiftChoice2"].onClick.Invoke();
+            bool picked = save.shiftChoice == 2 && !save.shiftChoicePending && buttons["shiftNext"].interactable;
+            buttons["shiftChoice1"].onClick.Invoke();
+            picked &= save.shiftChoice == 2;
             buttons["shiftNext"].onClick.Invoke();
             bool next = ShiftRunning && save.shiftNumber == 2 && save.shiftRepairs == 0 && save.shiftReputation == 3;
-            bool pass = first && finished && once && next && restarted;
-            Debug.Log((pass ? "PASS" : "FAIL") + " Unity shift test: start=" + first + " finish=" + finished + " once=" + once + " next=" + next + " restarted=" + restarted);
+            bool pass = first && finished && once && next && restarted && picked;
+            Debug.Log((pass ? "PASS" : "FAIL") + " Unity shift test: start=" + first + " finish=" + finished + " once=" + once + " next=" + next + " restarted=" + restarted + " choice=" + picked);
             Application.Quit(pass ? 0 : 1);
         }
     }

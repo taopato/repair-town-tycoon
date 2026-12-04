@@ -217,16 +217,17 @@ namespace RepairTown
                 : (save.language == "tr" ? "Önce " : "First unlock 2 stations in ")
                   + T(shops[next - 1].titleKey)
                   + (save.language == "tr" ? " bölümünde 2 tezgâh aç" : "");
-            labels["phone"].text = save.bicycles.unlocked ? T("allShopsOpen") : (next == 1 ? T("unlockPhone") : next == 2 ? T("unlockComputer") : T("unlockBike")) + "  " + shops[next].unlockCost + " " + T("coins") + "\n" + unlockNote;
+            labels["phone"].text = save.bicycles.unlocked ? T("allShopsOpen") : (next == 1 ? T("unlockPhone") : next == 2 ? T("unlockComputer") : T("unlockBike")) + "  " + game.ShopUnlockPrice(shops[next]) + " " + T("coins") + "\n" + unlockNote;
             buttons["station"].interactable = shop.state.unlocked && shop.state.masteryLevel < 1000000 && save.coins >= stationCost;
             buttons["speed"].interactable = shop.state.unlocked && shop.state.speedLevel < EconomyRules.MaxSpeedLevel && save.coins >= speedCost;
             buttons["queue"].interactable = shop.state.unlocked && shop.state.queueLevel < MaxQueueLevel && save.coins >= queueCost;
-            buttons["phone"].interactable = !save.bicycles.unlocked && shops[next - 1].state.stations >= 2 && save.coins >= shops[next].unlockCost;
+            buttons["phone"].interactable = !save.bicycles.unlocked && shops[next - 1].state.stations >= 2 && save.coins >= game.ShopUnlockPrice(shops[next]);
             bool showObjective = game.ShiftRunning && !game.ShiftReportOpen;
             game.objectiveCard.SetActive(showObjective);
             objectiveText.gameObject.SetActive(showObjective);
             if (showObjective) objectiveText.text = game.ShiftHudText();
             game.RefreshShiftGoal();
+            game.RefreshReputationHud();
             if (objectiveProgressFill != null) objectiveProgressFill.sizeDelta = new Vector2(471f * game.ShiftRepairProgress, 4f);
             labels["investmentTitle"].text = T("renovationTitle") + "  " + save.applianceRenovation.level + "/" + BuildingInvestment.MaxLevel;
             labels["constructionStatus"].text = BuildingInvestment.IsBuilding(save.applianceRenovation)

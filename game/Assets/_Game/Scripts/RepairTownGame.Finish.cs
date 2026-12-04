@@ -389,7 +389,7 @@ namespace RepairTown
         {
             string[] args = Environment.GetCommandLineArgs();
             forceTelevision = Array.IndexOf(args, "--force-tv") >= 0;
-            if (Array.IndexOf(args, "--visitors-now") >= 0) { nextVipAt = Time.time + 6f; nextDeliveryAt = Time.time + 12f; }
+            if (Array.IndexOf(args, "--visitors-now") >= 0) { nextCityEventAt = Time.time + 6f; cityEventIndex = 1; }
         }
 
         private static ItemKind MaybeTelevision(int shopIndex, ItemKind picked)

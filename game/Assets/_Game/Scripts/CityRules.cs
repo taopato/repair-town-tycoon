@@ -38,8 +38,9 @@ namespace RepairTown
         // may still be completed by players who choose to stay.
         public static bool CanMove(GameSave save)
         {
-            return save != null && save.city != null && save.appliances.unlocked && save.phones.unlocked
-                && save.computers.unlocked && save.bicycles.unlocked
+            if (save == null || save.city == null) return false;
+            if (save.shiftReputation >= 50L * (save.cityIndex + 1L)) return true;
+            return save.appliances.unlocked && save.phones.unlocked && save.computers.unlocked && save.bicycles.unlocked
                 && save.city.electronics != null && save.city.electronics.unlocked
                 && save.city.furnishings != null && save.city.furnishings.unlocked;
         }
