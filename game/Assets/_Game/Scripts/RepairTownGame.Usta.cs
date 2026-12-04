@@ -332,7 +332,7 @@ namespace RepairTown
             if (!workshop) return;
             bool hired = save.apprentices[selectedShop];
             long price = UstaRules.ApprenticePrice(selectedShop, save.cityIndex);
-            labels["apprenticeRow"].text = hired ? UT("apprenticeOn") + "  ✓\n" + UT("apprenticeOnHint")
+            labels["apprenticeRow"].text = hired ? UT("apprenticeOn") + "\n" + UT("apprenticeOnHint")
                 : UT("apprenticeRow") + "  " + price.ToString("N0") + " " + T("coins") + "\n" + UT("apprenticeHint");
             buttons["apprenticeRow"].interactable = !hired && shops[selectedShop].state.unlocked && save.coins >= price;
         }

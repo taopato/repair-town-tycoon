@@ -12,13 +12,12 @@ using Unity.Advertisement.IosSupport;
 
 namespace RepairTown
 {
-    // Rewarded and interstitial ads. AdMob with the Google consent form when the package is installed (RT_ADMOB);
+    // Rewarded ads. AdMob with the Google consent form when the package is installed (RT_ADMOB);
     // otherwise a simulated backend in the editor, development and desktop builds, and no ads in release phone builds.
     public sealed class AdService : MonoBehaviour
     {
         public static AdService Instance { get; private set; }
         public float LastRewardedAt { get; private set; } = -9999f;
-        public float LastInterstitialAt { get; private set; } = -9999f;
 
         private readonly Queue<Action> mainThread = new Queue<Action>();
         private bool simulated;
@@ -78,14 +77,6 @@ namespace RepairTown
             Instance.ShowRewardedAd(finish);
         }
 
-        public static bool TryShowInterstitial()
-        {
-            if (Instance == null || Instance.showing || Instance.simulated) return false;
-            if (!Instance.ShowInterstitialAd()) return false;
-            Instance.LastInterstitialAt = Time.realtimeSinceStartup;
-            return true;
-        }
-
         public static void ShowPrivacyOptions(Action done)
         {
             if (Instance == null || !Instance.NeedsPrivacyOptions()) { done(); return; }
@@ -127,12 +118,9 @@ namespace RepairTown
 
 #if RT_ADMOB
         private RewardedAd rewarded;
-        private InterstitialAd interstitial;
         private bool sdkStarted;
         private bool loadingRewarded;
-        private bool loadingInterstitial;
         private float retryRewardedAt;
-        private float retryInterstitialAt;
 
         private bool HasRewarded() { return simulated || (rewarded != null && rewarded.CanShowAd()); }
 
@@ -163,14 +151,13 @@ namespace RepairTown
             sdkStarted = true;
             MobileAds.SetiOSAppPauseOnBackground(true);
             MobileAds.SetRequestConfiguration(new RequestConfiguration { MaxAdContentRating = MaxAdContentRating.PG });
-            MobileAds.Initialize(status => Post(() => { retryRewardedAt = 0f; retryInterstitialAt = 0f; }));
+            MobileAds.Initialize(status => Post(() => retryRewardedAt = 0f));
         }
 
         private void KeepAdsLoaded()
         {
             if (!sdkStarted || showing) return;
             if (rewarded == null && !loadingRewarded && Time.realtimeSinceStartup >= retryRewardedAt) LoadRewarded();
-            if (interstitial == null && !loadingInterstitial && Time.realtimeSinceStartup >= retryInterstitialAt) LoadInterstitial();
         }
 
         private void LoadRewarded()
@@ -181,17 +168,6 @@ namespace RepairTown
                 loadingRewarded = false;
                 if (error != null || ad == null) { retryRewardedAt = Time.realtimeSinceStartup + 30f; return; }
                 rewarded = ad;
-            }));
-        }
-
-        private void LoadInterstitial()
-        {
-            loadingInterstitial = true;
-            InterstitialAd.Load(MonetizationConfig.InterstitialUnitId, new AdRequest(), (ad, error) => Post(() =>
-            {
-                loadingInterstitial = false;
-                if (error != null || ad == null) { retryInterstitialAt = Time.realtimeSinceStartup + 60f; return; }
-                interstitial = ad;
             }));
         }
 
@@ -214,18 +190,6 @@ namespace RepairTown
             once(false);
         }
 
-        private bool ShowInterstitialAd()
-        {
-            if (interstitial == null || !interstitial.CanShowAd()) return false;
-            InterstitialAd ad = interstitial;
-            interstitial = null;
-            showing = true;
-            ad.OnAdFullScreenContentClosed += () => Post(() => { showing = false; ad.Destroy(); });
-            ad.OnAdFullScreenContentFailed += error => Post(() => { showing = false; ad.Destroy(); });
-            ad.Show();
-            return true;
-        }
-
         private void OpenPrivacyOptions(Action done)
         {
             ConsentForm.ShowPrivacyOptionsForm(error => Post(() =>
@@ -240,7 +204,6 @@ namespace RepairTown
         private void StartAds() { }
         private void KeepAdsLoaded() { }
         private void ShowRewardedAd(Action<bool> finish) { finish(false); }
-        private bool ShowInterstitialAd() { return false; }
         private void OpenPrivacyOptions(Action done) { done(); }
 #endif
     }

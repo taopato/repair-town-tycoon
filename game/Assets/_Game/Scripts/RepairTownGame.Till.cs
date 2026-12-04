@@ -328,7 +328,7 @@ namespace RepairTown
             for (int i = 0; i < skipMinutes.Length; i++)
             {
                 string price = i == 0
-                    ? (save.quickSkipAdsToday < QuickSkipAdsPerDay ? "▶ " + VT("watchAd") + " " + (QuickSkipAdsPerDay - save.quickSkipAdsToday) : VT("adsUsed"))
+                    ? (save.quickSkipAdsToday < QuickSkipAdsPerDay ? VT("watchAd") + " " + (QuickSkipAdsPerDay - save.quickSkipAdsToday) : VT("adsUsed"))
                     : DiamondCount(skipDiamonds[i]);
                 string gain = "+" + Math.Max(50, TimeSkipCoins(skipMinutes[i] * 60d)).ToString("N0") + " " + T("coins") + (building ? " • " + VT("buildsShorter") : "");
                 labels["skip" + i].text = names[i] + "   " + price + "\n" + gain;

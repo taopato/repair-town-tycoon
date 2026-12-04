@@ -17,7 +17,7 @@ namespace RepairTown
         private static Sprite bottomFadeSprite;
         private RectTransform shopContent;
         private float shopDiamondsY;
-        private static Sprite gemSprite, noAdsSprite;
+        private static Sprite gemSprite;
 
         private string SV(string key)
         {
@@ -51,8 +51,6 @@ namespace RepairTown
                 case "skipAdRow": return tr ? "Reklam izle: 30 dk ileri sar" : "Watch an ad: skip 30 min";
                 case "popular": return tr ? "EN POPÜLER" : "MOST POPULAR";
                 case "bestValue": return tr ? "EN İYİ DEĞER" : "BEST VALUE";
-                case "noAds": return tr ? "Reklamsız oyun" : "No ads";
-                case "noAdsSub": return tr ? "Otomatik reklamlar bir daha çıkmaz; ödüllü reklamlar isteğe bağlı kalır" : "Automatic ads never show again; rewarded ads stay optional";
                 case "owned": return tr ? "Alındı" : "Owned";
                 case "wait": return tr ? "Bekle" : "Wait";
                 case "packGold": return tr ? "Altın paketi eklendi:" : "Gold pack added:";
@@ -129,8 +127,6 @@ namespace RepairTown
             Ribbon(buttons["shopGems1000"].transform, "shopGems1000Tag", new Color(0.20f, 0.55f, 0.40f));
             y -= 318f;
             y = SectionTitle("shopSectionMore", y);
-            Tile("shopNoAds", new Vector2(0f, y - 60f), new Vector2(800f, 120f), new Color(0.93f, 0.44f, 0.33f), NoAdsSprite(), 1, () => PurchaseService.Buy(MonetizationRules.RemoveAds), wide: true);
-            y -= 138f;
             Tile("shopFriends", new Vector2(0f, y - 54f), new Vector2(800f, 108f), new Color(0.50f, 0.48f, 0.72f), GiftSprite(), 1, () => { shopPanel.SetActive(false); OpenFriendsPanel(); }, wide: true);
             y -= 126f;
             MakeButton("shopRestore", "", new Vector2(0f, y - 36f), new Vector2(460f, 66f), PurchaseService.Restore, false, Navy, false, shopContent);
@@ -374,20 +370,6 @@ namespace RepairTown
             return gemSprite;
         }
 
-        private static Sprite NoAdsSprite()
-        {
-            if (noAdsSprite != null) return noAdsSprite;
-            noAdsSprite = SmoothSprite(96, (x, y) =>
-            {
-                float dx = x - 48f, dy = y - 48f, d = Mathf.Sqrt(dx * dx + dy * dy);
-                bool ring = d <= 42f && d >= 34f;
-                bool slash = Mathf.Abs(dx + dy) < 5f && d < 38f;
-                bool screen = x >= 26f && x <= 70f && y >= 36f && y <= 62f && !(x >= 30f && x <= 66f && y >= 40f && y <= 58f);
-                return ring || slash || screen;
-            });
-            return noAdsSprite;
-        }
-
         // ---------- refresh ----------
 
         private void RefreshShopUiV2()
@@ -415,7 +397,7 @@ namespace RepairTown
             TimeSpan wait = new TimeSpan(Math.Max(0L, save.freeChestReadyUtcTicks - now.Ticks));
             string countdown = ((int)wait.TotalHours).ToString("00") + ":" + wait.Minutes.ToString("00") + ":" + wait.Seconds.ToString("00");
             EnsureChestArray();
-            SetTile("shopFree", CHT("wood"), CHT("woodSub"), freeReady ? CHT("open") : adOpen ? "▶ " + CHT("open") : countdown, freeReady || adOpen, freeReady ? new Color(0.20f, 0.62f, 0.40f) : adOpen ? Gold : Road);
+            SetTile("shopFree", CHT("wood"), CHT("woodSub"), freeReady ? CHT("open") : adOpen ? VT("watchAd") : countdown, freeReady || adOpen, freeReady ? new Color(0.20f, 0.62f, 0.40f) : adOpen ? Gold : Road);
             ChestTile("shopIron", BoxRules.Iron, "ironSub");
             ChestTile("shopGold", BoxRules.Gold, "goldSub");
             ChestTile("shopDiamond", BoxRules.Diamond, "diamondSub");
@@ -428,14 +410,13 @@ namespace RepairTown
             labels["shopGoldBigTag"].text = SV("popular");
             SetTile("shopSkip", SV("skipHour"), "+" + TimeSkipCoins(3600).ToString("N0") + " " + T("coins"), BoxRules.SkipHourDiamonds + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
             bool skipAd = save.skipAdsToday < BoxRules.SkipAdsPerDay && AdService.RewardedReady;
-            SetTile("shopSkipAd", SV("skipAdRow"), ST("today") + " " + save.skipAdsToday + "/" + BoxRules.SkipAdsPerDay + "  •  +" + TimeSkipCoins(1800).ToString("N0") + " " + T("coins"), skipAd ? "▶ " + VT("watchAd") : SV("wait"), skipAd, Gold);
+            SetTile("shopSkipAd", SV("skipAdRow"), ST("today") + " " + save.skipAdsToday + "/" + BoxRules.SkipAdsPerDay + "  •  +" + TimeSkipCoins(1800).ToString("N0") + " " + T("coins"), skipAd ? VT("watchAd") : SV("wait"), skipAd, Gold);
 
             SetTile("shopGems50", "50", T("diamonds"), Price(MonetizationRules.Gems50), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
             SetTile("shopGems300", "300", T("diamonds"), Price(MonetizationRules.Gems300), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
             SetTile("shopGems1000", "1000", T("diamonds"), Price(MonetizationRules.Gems1000), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
             labels["shopGems300Tag"].text = SV("popular");
             labels["shopGems1000Tag"].text = SV("bestValue");
-            SetTile("shopNoAds", SV("noAds"), SV("noAdsSub"), save.removeAds ? SV("owned") : Price(MonetizationRules.RemoveAds), PurchaseService.Ready && !save.removeAds, new Color(0.20f, 0.62f, 0.40f));
             string[] friends = ST("friendsLink").Split('\n');
             SetTile("shopFriends", friends[0], friends.Length > 1 ? friends[1] : "", ">", true, Navy);
         }

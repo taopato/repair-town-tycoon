@@ -94,7 +94,7 @@ namespace RepairTown
                 case "opt5_2": return tr ? "Balonlar" : "Balloons";
                 case "opt5_3": return tr ? "Altın kupa" : "Gold trophy";
                 case "owned": return tr ? "Senin" : "Owned";
-                case "inUse": return tr ? "Kullanılıyor ✓" : "In use ✓";
+                case "inUse": return tr ? "Kullanılıyor" : "In use";
                 case "use": return tr ? "Bunu kullan" : "Use this";
                 case "buyFor": return tr ? "Satın al · {0}" : "Buy · {0}";
                 case "designHint": return tr ? "Dokun ve önizle. Her süs dükkâna yeni müşteri çeker." : "Tap to preview. Every piece draws more customers.";
@@ -491,7 +491,7 @@ namespace RepairTown
             ApplyStyle(shop, PreviewChoice());
             labels["designTitle"].text = DT("designTitle") + " · " + T(shop.titleKey);
             int charm = CustomizeRules.CharmPercent(style);
-            labels["designCharm"].text = "★ " + string.Format(DT("charm"), charm) + "  (" + charm + "/" + Mathf.RoundToInt((float)CustomizeRules.MaxBonus * 100f) + ")";
+            labels["designCharm"].text = string.Format(DT("charm"), charm) + "  (" + charm + "/" + Mathf.RoundToInt((float)CustomizeRules.MaxBonus * 100f) + ")";
             for (int tab = 0; tab < CustomizeRules.CategoryCount; tab++)
             {
                 labels["designTab" + tab].text = DT("tab" + tab);
@@ -514,7 +514,7 @@ namespace RepairTown
                 bool paint = designTab == CustomizeRules.Wall;
                 image.color = paint && option > 0 ? WallPaints[option] : new Color(0.995f, 0.99f, 0.955f);
                 bool owned = CustomizeRules.Owns(style, designTab, option);
-                string price = owned ? (style.choice[designTab] == option ? "✓" : DT("owned"))
+                string price = owned ? (style.choice[designTab] == option ? DT("inUse") : DT("owned"))
                     : CustomizeRules.IsDiamondItem(designTab, option) ? "◆ " + CustomizeRules.DiamondPrice(designTab, option)
                     : CustomizeRules.GoldPrice(shop.stationCosts, designTab, option).ToString("N0");
                 labels["designOpt" + option].text = DT("opt" + designTab + "_" + option) + "\n" + price;
@@ -563,7 +563,7 @@ namespace RepairTown
                 Celebrate();
                 PlaySound(purchaseSound);
                 Haptics.Purchase();
-                Notice(DT("designBought") + "  ★ +" + CustomizeRules.CharmPercent(style) + "%");
+                Notice(DT("designBought") + "  +" + CustomizeRules.CharmPercent(style) + "%");
             }
             style.choice[designTab] = designPreview;
             Save();
@@ -594,6 +594,9 @@ namespace RepairTown
                 float y = plot < 3 ? -55f : 140f;
                 MakeButton("plotTile" + plot, "", new Vector2(x, y), new Vector2(224f, 150f), () => TapPlot(p), false, Color.white, false, card);
                 labels["plotTile" + plot].resizeTextMaxSize = 26;
+                RectTransform closedIcon = UiPart("Closed plot indicator", buttons["plotTile" + plot].transform,
+                    new Vector2(-76f, 46f), new Vector2(38f, 38f), UiArtIcon("hardhat"), Color.white);
+                closedIcon.GetComponent<Image>().raycastTarget = false;
             }
             MakeButton("layoutApply", "", new Vector2(0f, -250f), new Vector2(620f, 84f), ApplyLayout, false, Teal, false, card);
             MakeButton("layoutReset", "", new Vector2(-160f, -350f), new Vector2(300f, 66f), () => { pendingLayout = (int[])CustomizeRules.DefaultLayout.Clone(); pickedPlot = -1; RefreshLayout(); }, false, new Color(0.45f, 0.52f, 0.60f), false, card);
@@ -642,7 +645,8 @@ namespace RepairTown
                 Color tint = BusinessColor(business);
                 image.color = plot == pickedPlot ? new Color(1f, 0.80f, 0.25f) : open ? Color.Lerp(tint, Color.white, 0.25f) : Color.Lerp(tint, new Color(0.85f, 0.85f, 0.85f), 0.7f);
                 buttons["plotTile" + plot].transform.localScale = plot == pickedPlot ? Vector3.one * 1.06f : Vector3.one;
-                labels["plotTile" + plot].text = BusinessName(business) + (open ? "" : "\n🔒 " + DT("soon"));
+                labels["plotTile" + plot].text = BusinessName(business) + (open ? "" : "\n" + DT("soon"));
+                buttons["plotTile" + plot].transform.Find("Closed plot indicator").gameObject.SetActive(!open);
                 labels["plotTile" + plot].color = plot == pickedPlot ? Navy : Color.white;
             }
             bool changed = !CustomizeRules.SameLayout(pendingLayout, save.plotOf);
@@ -703,7 +707,7 @@ namespace RepairTown
             {
                 bool workshop = selectedResaleStore < 0;
                 if (buttons["designRow"].gameObject.activeSelf != workshop) buttons["designRow"].gameObject.SetActive(workshop);
-                labels["designRow"].text = DT("designRow") + "  ★ +" + CustomizeRules.CharmPercent(StyleOf(selectedShop)) + "%\n" + DT("designRowHint");
+                labels["designRow"].text = DT("designRow") + "  +" + CustomizeRules.CharmPercent(StyleOf(selectedShop)) + "%\n" + DT("designRowHint");
                 buttons["designRow"].interactable = shops[selectedShop].state.unlocked;
             }
             if (labels.ContainsKey("layoutRow")) labels["layoutRow"].text = DT("layoutRow");

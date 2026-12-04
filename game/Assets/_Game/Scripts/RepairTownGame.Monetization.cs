@@ -12,7 +12,6 @@ namespace RepairTown
         private GameObject offlinePanel;
         private readonly Button[] lotBubbles = new Button[4];
         private int upgradePurchasesWhileOpen;
-        private int interstitialsThisSession;
         private float nextMonetizationRefresh;
         private bool offlineDoubled;
 
@@ -67,17 +66,6 @@ namespace RepairTown
                 Save();
                 RefreshAll();
             });
-        }
-
-        // Called when the upgrade panel closes: an interstitial only after the player bought something there.
-        private void MaybeShowInterstitial()
-        {
-            if (upgradePurchasesWhileOpen == 0 || AdService.Instance == null) return;
-            upgradePurchasesWhileOpen = 0;
-            if (interstitialsThisSession >= MonetizationRules.MaxInterstitialsPerSession) return;
-            float now = Time.realtimeSinceStartup;
-            if (!MonetizationRules.InterstitialAllowed(save, now, now - AdService.Instance.LastInterstitialAt, now - AdService.Instance.LastRewardedAt)) return;
-            if (AdService.TryShowInterstitial()) interstitialsThisSession++;
         }
 
         // Diamond counter, "not enough diamonds" and the old store links open the new shop at the diamond packs.
@@ -232,6 +220,9 @@ namespace RepairTown
                 MakeButton(keys[i], "", new Vector2(0f, 200f - i * 105f), new Vector2(680f, 96f), () => PurchaseService.Buy(product), false, colors[i], false, card);
                 StyleUpgradeRow(keys[i], icons[i], colors[i]);
             }
+            buttons["buyRemoveAds"].gameObject.SetActive(false);
+            ((RectTransform)buttons["buyGems50"].transform).anchoredPosition = new Vector2(0f, 95f);
+            ((RectTransform)buttons["buyGems300"].transform).anchoredPosition = new Vector2(0f, -10f);
             MakeButton("restorePurchases", "", new Vector2(0f, -225f), new Vector2(420f, 64f), PurchaseService.Restore, false, Navy, false, card);
             ModalLabel("storeLegal", new Vector2(0f, -300f), new Vector2(680f, 60f), 19, Road, card);
             MakeButton("storeClose", "", new Vector2(0f, -385f), new Vector2(570f, 64f), () => storePanel.SetActive(false), false, Coral, false, card);

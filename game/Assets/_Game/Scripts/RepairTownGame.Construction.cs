@@ -261,7 +261,7 @@ namespace RepairTown
                 Button ad = buttons["buildAd" + i], gem = buttons["buildGem" + i];
                 if (ad.gameObject.activeSelf != adOffer) ad.gameObject.SetActive(adOffer);
                 ad.interactable = AdService.RewardedReady;
-                labels["buildAd" + i].text = "▶ " + CT("halveShort");
+                labels["buildAd" + i].text = CT("halveShort");
                 labels["buildGem" + i].text = DiamondCount(BuildRules.SkipDiamonds(left));
                 RectTransform gemRect = gem.GetComponent<RectTransform>();
                 gemRect.anchoredPosition = new Vector2(adOffer ? 82f : 0f, -36f);

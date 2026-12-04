@@ -10,6 +10,7 @@ namespace RepairTown
         private GameObject shiftPanel;
         private bool shiftTestMode;
         private int lastShiftHudSecond = -1;
+        private readonly UnityEngine.UI.Image[] shiftStars = new UnityEngine.UI.Image[3];
 
         private bool ShiftRunning => save.shiftSeconds > 0f;
         private bool ShiftRushActive => ShiftRunning && save.shiftSeconds <= 120f && save.shiftSeconds > 95f;
@@ -19,7 +20,9 @@ namespace RepairTown
             shiftPanel = ModalCard("Shift report", new Vector2(730f, 620f), out Transform card);
             AddModalHeader(card, new Vector2(0f, 244f), new Vector2(690f, 96f));
             ModalLabel("shiftReportTitle", new Vector2(0f, 244f), new Vector2(630f, 70f), 38, Color.white, card);
-            ModalLabel("shiftReportStars", new Vector2(0f, 126f), new Vector2(620f, 82f), 48, Navy, card);
+            for (int i = 0; i < shiftStars.Length; i++)
+                shiftStars[i] = UiPart("Shift star", card, new Vector2(-106f + i * 106f, 126f),
+                    new Vector2(90f, 90f), StarSprite(), Gold).GetComponent<UnityEngine.UI.Image>();
             ModalLabel("shiftReportStats", new Vector2(0f, 8f), new Vector2(620f, 145f), 28, Navy, card);
             MakeButton("shiftNext", "", new Vector2(0f, -134f), new Vector2(560f, 76f), StartShift, false, Teal, false, card);
             MakeButton("shiftClose", "", new Vector2(0f, -227f), new Vector2(440f, 66f), () => shiftPanel.SetActive(false), false, Navy, false, card);
@@ -117,7 +120,8 @@ namespace RepairTown
         {
             bool tr = save.language == "tr";
             labels["shiftReportTitle"].text = tr ? "Vardiya tamamlandı" : "Shift complete";
-            labels["shiftReportStars"].text = tr ? save.shiftResultStars + " / 3 yıldız" : save.shiftResultStars + " / 3 stars";
+            for (int i = 0; i < shiftStars.Length; i++)
+                shiftStars[i].color = i < save.shiftResultStars ? Gold : new Color(0.68f, 0.70f, 0.71f);
             labels["shiftReportStats"].text = (tr ? "Tamir " : "Repairs ") + save.shiftRepairs + "/" + ShiftRepairGoal
                 + (tr ? "    Kayıp " : "    Lost ") + save.shiftLosses + "    VIP " + save.shiftVipRepairs
                 + "\n+" + save.shiftResultGold.ToString("N0") + " " + T("coins")

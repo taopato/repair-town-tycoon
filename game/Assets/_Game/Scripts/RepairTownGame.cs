@@ -2905,8 +2905,7 @@ namespace RepairTown
             if (cityPanel != null) cityPanel.SetActive(false);
             bool closing = upgradesPanel.activeSelf;
             upgradesPanel.SetActive(!closing);
-            if (closing) MaybeShowInterstitial();
-            else upgradePurchasesWhileOpen = 0;
+            if (!closing) upgradePurchasesWhileOpen = 0;
             RefreshAll();
         }
 

@@ -39,7 +39,7 @@ namespace RepairTown
                 case "login": return tr ? "Günlük Ödül" : "Daily Reward";
                 case "loginSub": return tr ? "7. gün elmas sandık" : "Diamond chest on day 7";
                 case "free": return tr ? "Ücretsiz" : "Free";
-                case "ad": return tr ? "▶ Reklamla" : "▶ With an ad";
+                case "ad": return tr ? "Reklamla" : "With an ad";
                 case "tomorrow": return tr ? "Yarın" : "Tomorrow";
                 case "ready": return tr ? "Hazır!" : "Ready!";
                 case "taken": return tr ? "Alındı" : "Taken";
@@ -207,7 +207,7 @@ namespace RepairTown
             labels[key + "Sub"].text = sub;
             labels[key + "Plays"].text = plays;
             bool open = plays != AT("tomorrow");
-            labels[key + "Plays"].transform.parent.GetComponent<Image>().color = open ? (plays.StartsWith("▶") ? Gold : Teal) : new Color(0.62f, 0.66f, 0.68f);
+            labels[key + "Plays"].transform.parent.GetComponent<Image>().color = open ? (plays == AT("ad") ? Gold : Teal) : new Color(0.62f, 0.66f, 0.68f);
         }
 
         private void TickArcadeHud()

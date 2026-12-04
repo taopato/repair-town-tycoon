@@ -262,7 +262,7 @@ namespace RepairTown
             long price = RegisterRules.ManagerPrice(selectedShop, save.cityIndex);
             bool tr = save.language == "tr";
             labels["manager"].text = hired
-                ? VT("managerOn") + "  ✓\n" + (tr ? "Kasayı otomatik toplar" : "Collects the till automatically")
+                ? VT("managerOn") + "\n" + (tr ? "Kasayı otomatik toplar" : "Collects the till automatically")
                 : VT("manager") + "  " + price.ToString("N0") + " " + (tr ? "altın" : "gold") +
                   "\n" + (tr ? "Kasayı toplar, çevrimdışıyken kazandırır" : "Collects coins, earns while away");
             buttons["manager"].interactable = !hired && shops[selectedShop].state.unlocked && save.coins >= price;

@@ -32,6 +32,7 @@ namespace RepairTown
         {
             switch (ArgAfter("--open"))
             {
+                case "feature": canvas.gameObject.SetActive(false); break;
                 case "shop": OpenShopPanel(); break;
                 case "friends": OpenFriendsPanel(); break;
                 case "lucky": OpenLuckyChests(); break;
