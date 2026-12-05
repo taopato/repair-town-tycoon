@@ -332,6 +332,7 @@ namespace RepairTown
             }
             MakeButton("resaleUpgrade", "", new Vector2(0f, -40f), new Vector2(720f, 92f), () => { if (resalePanelStore >= 0) UpgradeResaleStore(resalePanelStore); }, false, Teal, false, card);
             StyleUpgradeRow("resaleUpgrade", 7, Teal);
+            ModalLabel("resaleHint", new Vector2(0f, -109f), new Vector2(720f, 40f), 22, new Color(0.30f, 0.36f, 0.42f), card);
             MakeButton("resaleClose", "", new Vector2(0f, -170f), new Vector2(560f, 76f), CloseResalePanel, false, Navy, false, card);
             resalePanel.SetActive(false);
         }
@@ -358,8 +359,10 @@ namespace RepairTown
             ResaleStoreSave store = resalePanelStore == 0 ? save.city.electronics : save.city.furnishings;
             labels["resaleTitle"].text = T(resalePanelStore == 0 ? "electronicsStore" : "furnishingsStore").ToUpper(tr ? new System.Globalization.CultureInfo("tr-TR") : System.Globalization.CultureInfo.InvariantCulture);
             labels["resaleIncome"].text = store.unlocked
-                ? (tr ? "Gelir: " : "Income: ") + "+" + ResaleIncome(store, resalePanelStore == 0 ? 8 : 12) + " / 20 sn"
+                ? (tr ? "Gelir: +" : "Income: +") + CityRules.Compact(ResaleIncomeScaled(resalePanelStore)) + (tr ? " / 20 sn" : " / 20 s")
                 : (tr ? "Henüz açılmadı" : "Not open yet");
+            labels["resaleHint"].text = tr ? "Atölyelerde tamir edilen eşyaları satar; her yükseltme geliri artırır."
+                : "Sells the goods your workshops repair; every upgrade raises the income.";
             labels["resaleShelves"].text = (tr ? "Raflar\n" : "Shelves\n") + store.shelves + "/3";
             labels["resaleStorage"].text = (tr ? "Depo\n" : "Storage\n") + store.storage + "/3";
             labels["resaleSales"].text = (tr ? "Satış\n" : "Sales\n") + store.sales + "/3";

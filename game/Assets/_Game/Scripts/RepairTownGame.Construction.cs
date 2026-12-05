@@ -11,6 +11,10 @@ namespace RepairTown
     public sealed partial class RepairTownGame
     {
         private readonly Button[] buildBubbles = new Button[4];
+        // Only the selected shop shows the full card with its two choices; the other sites show a small clock pill
+        // that selects the shop when tapped, so several refits at once do not cover the town.
+        private readonly bool[] buildBubbleFull = { true, true, true, true };
+        private int buildBubbleSelection = -2;
         private readonly GameObject[] buildCrews = new GameObject[4];
         private readonly GameObject[] buildScaffolds = new GameObject[4];
         private readonly Dictionary<GameObject, Pose> workerRest = new Dictionary<GameObject, Pose>();
@@ -64,7 +68,7 @@ namespace RepairTown
             {
                 int index = shop.index;
                 // A countdown card with two choices: halve the wait with an ad, or finish now with diamonds.
-                Button bubble = MakeButton("buildBubble" + index, "", Vector2.zero, new Vector2(340f, 156f), () => { }, false, new Color(0.10f, 0.18f, 0.25f, 0.94f));
+                Button bubble = MakeButton("buildBubble" + index, "", Vector2.zero, new Vector2(340f, 156f), () => { if (!buildBubbleFull[index]) SelectShop(index); }, false, new Color(0.10f, 0.18f, 0.25f, 0.94f));
                 RectTransform rect = bubble.GetComponent<RectTransform>();
                 rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
                 Text clock = labels["buildBubble" + index];
@@ -248,6 +252,8 @@ namespace RepairTown
             for (int i = 0; i < shops.Length; i++)
                 if (save.buildUntilUtcTicks[i] != 0 && !ShopUnderConstruction(i)) ApplyConstructionState(i, true);
             if (buildBubbles[0] == null) return;
+            int selection = selectedResaleStore >= 0 ? -1 : selectedShop;
+            if (selection != buildBubbleSelection) { buildBubbleSelection = selection; force = true; }
             if (!force && Time.unscaledTime < nextBuildUiRefresh) { PositionBuildBubbles(); return; }
             nextBuildUiRefresh = Time.unscaledTime + 0.5f;
             for (int i = 0; i < shops.Length; i++)
@@ -257,6 +263,9 @@ namespace RepairTown
                 TimeSpan span = TimeSpan.FromSeconds(Math.Ceiling(left));
                 string clock = (span.TotalHours >= 1 ? ((int)span.TotalHours) + ":" : "") + span.Minutes.ToString("00") + ":" + span.Seconds.ToString("00");
                 labels["buildBubble" + i].text = CT(save.buildKind[i] == BuildRules.Opening ? "building" : "refit") + "  " + clock;
+                bool full = i == selection;
+                LayoutBuildBubble(i, full);
+                if (!full) continue;
                 bool adOffer = save.buildAdUsed[i] == 0;
                 Button ad = buttons["buildAd" + i], gem = buttons["buildGem" + i];
                 if (ad.gameObject.activeSelf != adOffer) ad.gameObject.SetActive(adOffer);
@@ -269,6 +278,20 @@ namespace RepairTown
             }
             PositionBuildBubbles();
             RefreshConstructionCard();
+        }
+
+        private void LayoutBuildBubble(int index, bool full)
+        {
+            if (buildBubbleFull[index] == full) return;
+            buildBubbleFull[index] = full;
+            buildBubbles[index].GetComponent<RectTransform>().sizeDelta = full ? new Vector2(340f, 156f) : new Vector2(236f, 58f);
+            Text clock = labels["buildBubble" + index];
+            clock.fontSize = clock.resizeTextMaxSize = full ? 28 : 23;
+            clock.rectTransform.anchorMin = new Vector2(0f, full ? 0.52f : 0f);
+            clock.rectTransform.offsetMin = new Vector2(10f, full ? 0f : 4f);
+            clock.rectTransform.offsetMax = new Vector2(-10f, full ? -6f : -4f);
+            buttons["buildGem" + index].gameObject.SetActive(full);
+            if (!full) buttons["buildAd" + index].gameObject.SetActive(false);
         }
 
         private void PositionBuildBubbles()

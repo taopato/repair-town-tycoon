@@ -74,7 +74,13 @@ namespace RepairTown
             for (int i = 0; i < shopSigns.Length; i++)
                 if (shopSigns[i] != null) { shopSigns[i].text = ShopSignText(i); FitSign(shopSigns[i]); }
             for (int i = 0; i < resaleSigns.Length; i++)
-                if (resaleSigns[i] != null) resaleSigns[i].text = i == 0 ? (save.language == "tr" ? "ELEKTRONİK" : "ELECTRONICS") : (save.language == "tr" ? "EV EŞYASI" : "FURNISHINGS");
+            {
+                if (resaleSigns[i] == null) continue;
+                string sign = i == 0 ? (save.language == "tr" ? "ELEKTRONİK" : "ELECTRONICS") : (save.language == "tr" ? "EV EŞYASI" : "FURNISHINGS");
+                if (resaleSigns[i].text == sign) continue;
+                resaleSigns[i].text = sign;
+                FitText(resaleSigns[i], 5.4f, 0.78f);
+            }
             ShopRuntime shop = shops[selectedShop];
             coinText.text = UsePortraitLayout ? CityRules.Compact(save.coins) : save.coins + " " + T("coins");
             diamondText.text = UsePortraitLayout ? save.diamonds.ToString("N0") : save.diamonds + " " + T("diamonds");
@@ -103,8 +109,8 @@ namespace RepairTown
             int openResaleStores = (save.city.electronics.unlocked ? 1 : 0) + (save.city.furnishings.unlocked ? 1 : 0);
             labels["cityRequirements"].text = T("cityWorkshopCount") + " " + openWorkshops + "/4  •  " + T("cityStoreCount") + " " + openResaleStores + "/2\n" +
                 T("cityMainGoals") + " " + Math.Min(save.mission, MissionRewards.Length) + "/7  •  " + T("cityDevelopment") + " " + CityCompletionService.DevelopmentLevel(save) + "/10\n" + game.ReputationCityText();
-            labels["cityStoreOne"].text = T("electronicsStore") + "  +" + ResaleIncome(save.city.electronics, 8) + "/20s";
-            labels["cityStoreTwo"].text = T("furnishingsStore") + "  +" + ResaleIncome(save.city.furnishings, 12) + "/20s";
+            labels["cityStoreOne"].text = T("electronicsStore") + "  +" + CityRules.Compact(game.ResaleIncomeScaled(0)) + "/20s";
+            labels["cityStoreTwo"].text = T("furnishingsStore") + "  +" + CityRules.Compact(game.ResaleIncomeScaled(1)) + "/20s";
             // The rows only take you to the store; upgrading happens on the store's own card.
             labels["cityStoreOneUpgrade"].text = game.VT("goTo") + "  ›\n" + ResaleUpgradeLabel(save.city.electronics, 0);
             labels["cityStoreTwoUpgrade"].text = game.VT("goTo") + "  ›\n" + ResaleUpgradeLabel(save.city.furnishings, 1);
@@ -209,7 +215,12 @@ namespace RepairTown
             if (selectedResaleStore >= 0)
             {
                 ResaleStoreSave selectedStore = selectedResaleStore == 0 ? save.city.electronics : save.city.furnishings;
-                labels["stats"].text = T("storeShelves") + " " + selectedStore.shelves + "/3  •  " + T("storeStorage") + " " + selectedStore.storage + "/3  •  " + T("storeSales") + " " + selectedStore.sales + "/3";
+                // Say what the store is for and what it earns, not only its three upgrade levels.
+                int storeLevel = selectedStore.shelves + selectedStore.storage + selectedStore.sales;
+                string storeIncome = CityRules.Compact(game.ResaleIncomeScaled(selectedResaleStore));
+                labels["stats"].text = !selectedStore.unlocked ? T("locked")
+                    : save.language == "tr" ? "Tamir edilen eşyaları satar  •  +" + storeIncome + " / 20 sn  •  Sv " + storeLevel + "/9"
+                    : "Sells repaired goods  •  +" + storeIncome + " / 20 s  •  Lv " + storeLevel + "/9";
             }
             else labels["stats"].text = shop.state.unlocked ? (UsePortraitLayout && selectedShop == 0 ? BuildingInvestment.IsBuilding(save.applianceRenovation) ? T("constructionInProgress") + "  " + TimeSpan.FromSeconds(BuildingInvestment.RemainingSeconds(save.applianceRenovation, DateTime.UtcNow)).ToString(@"mm\:ss") : T("renovationProgress") + " " + BuildingInvestment.TotalInvested(save.applianceRenovation) + "/" + BuildingInvestment.TotalCost : shop.state.stations + "/3 " + T("stations") + "  •  " + (shop.baseRepairSeconds / (1f + 0.2f * shop.state.speedLevel)).ToString("0.0") + "s " + T("repair") + "  •  " + T("queue") + " " + shop.queue.Count + "/" + shop.queueLimit + (shop.lostCustomers > 0 ? "  •  " + T("lost") + " " + shop.lostCustomers : "")) : T("locked");
             long stationCost = shop.state.stations >= MaxStations ? MasteryCost(shop) : shop.stationCosts[shop.state.stations - 1];

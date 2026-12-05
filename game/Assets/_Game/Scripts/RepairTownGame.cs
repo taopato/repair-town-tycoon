@@ -52,6 +52,10 @@ namespace RepairTown
         private readonly GameObject[] resaleBuildings = new GameObject[2];
         private readonly GameObject[] resaleLots = new GameObject[2];
         private readonly GameObject[,] resaleDetails = new GameObject[2, 3];
+        // A clerk behind the till and up to three shoppers, so an open store visibly trades.
+        private readonly GameObject[,] resaleShoppers = new GameObject[2, 3];
+        private readonly Animator[] resaleClerks = new Animator[2];
+        private readonly float[] resaleClerkBusy = new float[2];
         private readonly GameObject[] renovationMarkers = new GameObject[BuildingInvestment.PartCount];
         private readonly Vector3[] renovationMarkerPoints = new Vector3[BuildingInvestment.PartCount];
         private static readonly string[] TurkishShopSigns = { "EV ALETLERİ", "TELEFON", "BİLGİSAYAR", "BİSİKLET" };
@@ -1146,12 +1150,21 @@ namespace RepairTown
             if (!smokeMode)
             {
                 resaleClock += dt;
+                for (int store = 0; store < resaleClerks.Length; store++)
+                    if (resaleClerkBusy[store] > 0f && (resaleClerkBusy[store] -= dt) <= 0f) SetAnimation(resaleClerks[store], "Idle");
                 if (resaleClock >= 20f)
                 {
                     resaleClock -= 20f;
-                    long income = CityRules.ScaleReward(ResaleIncome(save.city.electronics, 8) + ResaleIncome(save.city.furnishings, 12), save.cityIndex);
+                    long electronics = ResaleIncome(save.city.electronics, 8), furnishings = ResaleIncome(save.city.furnishings, 12);
+                    long income = CityRules.ScaleReward(electronics + furnishings, save.cityIndex);
                     income = ApplyFireIncome(income);
-                    if (income > 0) { PlayerProfileStats.CreditCoins(save, income); MarkSaveDirty(); RequestRefresh(); }
+                    if (income > 0)
+                    {
+                        PlayerProfileStats.CreditCoins(save, income); MarkSaveDirty(); RequestRefresh();
+                        long electronicsShare = electronics + furnishings > 0 ? income * electronics / (electronics + furnishings) : 0L;
+                        ShowResaleSale(0, electronicsShare);
+                        ShowResaleSale(1, income - electronicsShare);
+                    }
                 }
             }
             UpdateCamera(dt);
@@ -2021,13 +2034,12 @@ namespace RepairTown
             Cube("Left low wall", c + new Vector3(-4.45f, 0.72f, 1.6f), new Vector3(0.28f, 1.4f, 5.7f), accent, root);
             Cube("Right low wall", c + new Vector3(4.45f, 0.72f, 1.6f), new Vector3(0.28f, 1.4f, 5.7f), accent, root);
             StripedAwning(c, accent, root);
-            Cube("Store fascia", c + new Vector3(0, 2.76f, 3.98f), new Vector3(4.7f, 0.55f, 0.16f), Navy, root);
-            GameObject sign = new GameObject("Resale store sign", typeof(TextMesh));
-            sign.transform.SetParent(root, false);
-            sign.transform.position = c + new Vector3(0, 2.76f, 3.83f);
-            TextMesh text = sign.GetComponent<TextMesh>();
-            text.font = font; text.fontSize = 60; text.characterSize = 0.08f;
-            text.anchor = TextAnchor.MiddleCenter; text.alignment = TextAlignment.Center; text.color = Color.white;
+            // A tall fascia below the awning: the town camera sees this wall at 45°, so the letters need the height.
+            SoftCube("Store fascia", c + new Vector3(0, 2.6f, 3.98f), new Vector3(5.8f, 0.84f, 0.16f), Navy, root);
+            // SignText pairs the headline font with its own material; a custom font on the default
+            // TextMesh material rendered as stretched, unreadable glyphs.
+            TextMesh text = SignText(root, c + new Vector3(0, 2.6f, 3.86f), Color.white, root, false);
+            text.gameObject.name = "Resale store sign";
             resaleSigns[index] = text;
             PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "Display shelving", c + new Vector3(-2.7f, 0.98f, 3.75f), new Vector3(2.1f, 1.5f, 0.72f), 0f, root);
             PlaceSizedModel(index == 0 ? "KenneyFurniture/televisionModern" : "KenneyFurniture/lampRoundFloor", "Featured secondhand item", c + new Vector3(1.2f, 0.76f, 2.5f), index == 0 ? new Vector3(1.8f, 1.15f, 0.65f) : new Vector3(0.7f, 1.6f, 0.7f), 0f, root);
@@ -2047,7 +2059,22 @@ namespace RepairTown
                 GameObject detail = new GameObject("Store upgrade display " + (stage + 1));
                 detail.transform.SetParent(root, false);
                 resaleDetails[index, stage] = detail;
-                PlaceSizedModel(stage == 0 ? "KenneyFurniture/cardboardBoxClosed" : stage == 1 ? "KenneyFurniture/televisionVintage" : "KenneyFurniture/radio", "Resale inventory", c + new Vector3(-1.3f + stage * 1.4f, 0.43f, 0.85f), new Vector3(0.9f, 0.65f, 0.6f), stage * 12f, detail.transform);
+                // Each shelf upgrade adds a display: a plinth on the floor with a repaired item on top.
+                Vector3 plinth = c + new Vector3(-1.3f + stage * 1.4f, 0.34f, 0.85f);
+                SoftCube("Display plinth", plinth, new Vector3(1.05f, 0.24f, 0.75f), Color.Lerp(accent, Cream, 0.45f), detail.transform);
+                PlaceSizedModel(stage == 0 ? "KenneyFurniture/cardboardBoxClosed" : stage == 1 ? "KenneyFurniture/televisionVintage" : "KenneyFurniture/radio", "Resale inventory", plinth + new Vector3(0f, 0.445f, 0f), new Vector3(0.9f, 0.65f, 0.6f), stage * 12f, detail.transform);
+            }
+            GameObject clerk = CreatePerson("Store clerk", c + new Vector3(3.2f, 0.2f, 1.15f), accent, root, out _, out _, out _, out _, 4 + index * 5);
+            clerk.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            resaleClerks[index] = clerk.GetComponentInChildren<Animator>();
+            // Shopper 0 pays at the till; the others browse the displays and the shelves.
+            Vector3[] shopperSpots = { new Vector3(3.0f, 0.2f, -0.75f), new Vector3(0.8f, 0.2f, -0.3f), new Vector3(-2.4f, 0.2f, 0.25f) };
+            float[] shopperTurns = { 10f, 340f, 50f };
+            for (int k = 0; k < shopperSpots.Length; k++)
+            {
+                GameObject shopper = CreatePerson("Shopper", c + shopperSpots[k], accent, root, out _, out _, out _, out _, 1 + index * 3 + k * 2);
+                shopper.transform.rotation = Quaternion.Euler(0f, shopperTurns[k], 0f);
+                resaleShoppers[index, k] = shopper;
             }
             GameObject lot = new GameObject("Locked resale lot");
             resaleLots[index] = lot;
@@ -2064,6 +2091,26 @@ namespace RepairTown
             resaleBuildings[index].SetActive(store.unlocked);
             resaleLots[index].SetActive(!store.unlocked);
             for (int stage = 0; stage < 3; stage++) resaleDetails[index, stage].SetActive(store.shelves > stage);
+            // One shopper when the store opens, a second at level 3 and a third at level 6.
+            int shoppers = Mathf.Clamp(1 + (store.shelves + store.storage + store.sales) / 3, 1, 3);
+            for (int k = 0; k < 3; k++)
+                if (resaleShoppers[index, k] != null) resaleShoppers[index, k].SetActive(k < shoppers);
+        }
+
+        private long ResaleIncomeScaled(int index)
+        {
+            return CityRules.ScaleReward(index == 0 ? ResaleIncome(save.city.electronics, 8) : ResaleIncome(save.city.furnishings, 12), save.cityIndex);
+        }
+
+        // Every 20 s sale: a "+gold" pop at the till, coins flying to the counter and the clerk ringing it up.
+        private void ShowResaleSale(int index, long amount)
+        {
+            if (amount <= 0 || resaleBuildings[index] == null || !resaleBuildings[index].activeInHierarchy) return;
+            Vector3 till = ResaleCenter(index) + new Vector3(3.2f, 1.3f, 0.35f);
+            // The store panel sits low with the store in view above it, so the sale still shows.
+            if (rewardPopups != null && (!AnyPanelOpen() || ResalePanelOpen())) rewardPopups.Show(till + new Vector3(0f, 1.7f, 0f), "+" + CityRules.Compact(amount));
+            FlyCoins(till);
+            if (resaleClerks[index] != null) { SetAnimation(resaleClerks[index], "Repair"); resaleClerkBusy[index] = 1.6f; }
         }
 
         private void BuildShop(ShopRuntime shop)
@@ -3247,7 +3294,8 @@ namespace RepairTown
 
         private void ToggleUpgrades()
         {
-            if (selectedResaleStore >= 0) { ToggleCityPanel(); return; }
+            // "Manage" on a selected store opens that store's own card, not the whole city list.
+            if (selectedResaleStore >= 0) { OpenResalePanel(selectedResaleStore); return; }
             if (upgradesPanel == null) return;
             if (workerPanel != null) workerPanel.SetActive(false);
             if (rewardsPanel != null) rewardsPanel.SetActive(false);

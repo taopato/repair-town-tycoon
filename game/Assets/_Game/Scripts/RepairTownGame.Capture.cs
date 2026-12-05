@@ -149,7 +149,29 @@ namespace RepairTown
                 case "move": moveCityPanel.SetActive(true); RefreshAll(); break;
                 case "district": Notice(DistrictSpecialtyText(save.cityIndex)); break;
                 case "diamondChest": RevealChest(BoxRules.Diamond); break;
-                case "resale": GoToResaleStore(0); cameraController.Snap(); break;
+                case "resale":
+                case "resale2":
+                    int resaleStore = ArgAfter("--open") == "resale2" ? 1 : 0;
+                    ResaleStoreSave shown = resaleStore == 0 ? save.city.electronics : save.city.furnishings;
+                    if (!shown.unlocked) { shown.unlocked = true; shown.shelves = 2; shown.storage = 2; shown.sales = 1; RefreshResaleStoreVisual(resaleStore); }
+                    GoToResaleStore(resaleStore);
+                    cameraController.Snap();
+                    break;
+                case "resaleCard":
+                    if (!save.city.electronics.unlocked) { save.city.electronics.unlocked = true; save.city.electronics.shelves = 2; save.city.electronics.storage = 2; save.city.electronics.sales = 1; RefreshResaleStoreVisual(0); }
+                    FocusResaleStore(0);
+                    cameraController.ZoomToShop(ResaleCenter(0));
+                    cameraController.Snap();
+                    break;
+                case "refitall":
+                    // Every workshop refitting at once: only the selected one may show the full card.
+                    for (int i = 0; i < shops.Length; i++)
+                    {
+                        shops[i].state.unlocked = true;
+                        StartConstruction(i, BuildRules.LevelUp, 90 + i * 45);
+                    }
+                    selectedShop = 0;
+                    break;
                 case "refit":
                     StartConstruction(0, BuildRules.LevelUp, 90);
                     selectedShop = 0;
