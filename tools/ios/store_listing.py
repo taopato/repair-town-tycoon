@@ -241,10 +241,12 @@ def ensure_availability(app):
     except RuntimeError as error:
         if not str(error).startswith("HTTP 404 "):
             raise
-    territories = [t["id"] for t in pages("/v1/territories?limit=200") if t["id"] not in NOT_AVAILABLE]
+    territories = [t["id"] for t in pages("/v1/territories?limit=200")]
     refs = [{"type": "territoryAvailabilities", "id": "${" + t + "}"} for t in territories]
-    included = [{"type": "territoryAvailabilities", "id": "${" + t + "}", "attributes": {"available": True},
+    included = [{"type": "territoryAvailabilities", "id": "${" + t + "}",
+                 "attributes": {"available": t not in NOT_AVAILABLE},
                  "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in territories]
+    territories = [t for t in territories if t not in NOT_AVAILABLE]
     call("POST", "/v2/appAvailabilities", {"data": {"type": "appAvailabilities",
          "attributes": {"availableInNewTerritories": True},
          "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}},
@@ -331,7 +333,8 @@ def ensure_screenshots(app):
                               "type": "appStoreVersionLocalizations", "id": locs[locale]["id"]}}}}})["data"]
         current = list(pages(f"/v1/appScreenshotSets/{target['id']}/appScreenshots"))
         names = [c["attributes"].get("fileName") for c in current]
-        complete = all((c["attributes"].get("assetDeliveryState") or {}).get("state") == "COMPLETE" for c in current)
+        complete = all((c["attributes"].get("assetDeliveryState") or {}).get("state") in ("COMPLETE", "UPLOAD_COMPLETE")
+                       for c in current)
         if names == [f.name for f in files] and complete:
             print("Screenshots already in place:", locale, len(files))
             continue
