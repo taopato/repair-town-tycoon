@@ -17,8 +17,8 @@ from testflight_group import jwt
 
 BASE = "https://api.appstoreconnect.apple.com"
 PRODUCTS = (
-    ("remove_ads", "NON_CONSUMABLE", "3.99", "Reklamsız oyun", "No ads", "Oyundaki otomatik reklamları kaldırır.", "Removes automatic ads from the game."),
-    ("starter_pack", "NON_CONSUMABLE", "2.99", "Başlangıç paketi", "Starter pack", "100 elmas, 5.000 altın ve reklamsız oyun.", "100 diamonds, 5,000 gold and no ads."),
+    ("remove_ads", "NON_CONSUMABLE", "3.99", "Reklamsız ödüller", "Ad-free rewards", "Reklam ödülleri reklam izlemeden verilir.", "Ad rewards instantly, no ads to watch."),
+    ("starter_pack", "NON_CONSUMABLE", "2.99", "Başlangıç paketi", "Starter pack", "100 elmas, 5.000 altın, reklamsız ödüller.", "100 diamonds, 5,000 gold, ad-free rewards."),
     ("gems_50", "CONSUMABLE", "0.99", "50 elmas", "50 diamonds", "Oyun içinde 50 elmas verir.", "Adds 50 diamonds to the game."),
     ("gems_300", "CONSUMABLE", "4.99", "300 elmas", "300 diamonds", "Oyun içinde 300 elmas verir.", "Adds 300 diamonds to the game."),
     ("gems_1000", "CONSUMABLE", "12.99", "1000 elmas", "1000 diamonds", "Oyun içinde 1000 elmas verir.", "Adds 1,000 diamonds to the game."),
@@ -209,7 +209,7 @@ def main():
             if product is None:
                 payload = {"data": {"type": "inAppPurchases", "attributes": {
                     "name": row[4], "productId": sku, "inAppPurchaseType": kind,
-                    "reviewNote": "Available in Repair Town's in-game Shop; digital game currency or ad removal.",
+                    "reviewNote": "Available in Repair Town's in-game Shop; digital game currency or ad-free rewards.",
                 }, "relationships": {"app": {"data": {"type": "apps", "id": app_id}}}}}
                 product = call("POST", "/v2/inAppPurchases", payload)["data"]
                 print("Created:", sku)
