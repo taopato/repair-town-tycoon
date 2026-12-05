@@ -205,7 +205,7 @@ namespace RepairTown
         {
             if (conveyorRunning || conveyorAdPending) return;
             if (UseConveyorPlay(false)) { BeginConveyor(); return; }
-            if (ConveyorPlaysLeft(true) <= 0 || !AdService.RewardedReady) return;
+            if (ConveyorPlaysLeft(true) <= 0 || !RewardReady) return;
             conveyorAdPending = true;
             RefreshConveyorUi();
             ShowTrackedRewardedAd(earned =>
@@ -238,7 +238,8 @@ namespace RepairTown
             int device = WheelDevices[UnityEngine.Random.Range(0, WheelDevices.Length)];
             conveyorDevice.sprite = TradeArt.Badge(device, device < shops.Length ? shops[device].color : Teal);
             conveyorSticker.color = ConveyorColors[conveyorTarget];
-            labels["conveyorItem"].text = conveyorTarget == 0 ? ArcadeText("Kırık", "Broken")
+            // The word helps for the first five boxes; after that only the sticker colour tells the bin.
+            labels["conveyorItem"].text = conveyorSorted >= 5 ? "" : conveyorTarget == 0 ? ArcadeText("Kırık", "Broken")
                 : conveyorTarget == 1 ? ArcadeText("Hurda", "Scrap") : "VIP";
             conveyorTravel = 0f;
             conveyorItem.anchoredPosition = new Vector2(0f, -88f);
@@ -321,7 +322,7 @@ namespace RepairTown
         {
             conveyorRunning = false;
             conveyorPointer = int.MinValue;
-            long reward = conveyorSorted == 0 ? 0 : Math.Max(15, TimeSkipCoins(Math.Min(1200, conveyorScore * 24)));
+            long reward = conveyorSorted == 0 ? 0 : Math.Max(15, TimeSkipCoins(Math.Min(240, conveyorScore * 6)));
             int diamonds = conveyorScore >= 40 ? 2 : conveyorScore >= 22 ? 1 : 0;
             PlayerProfileStats.CreditCoins(save, reward);
             save.diamonds += diamonds;
@@ -378,7 +379,7 @@ namespace RepairTown
             labels["conveyorPlay"].text = free > 0 ? ArcadeText("Oyna", "Play") + "  (" + free + ")"
                 : ConveyorPlaysLeft(true) > 0 ? ArcadeText("Reklamla oyna", "Play with an ad") : T("miniNoPlays");
             buttons["conveyorPlay"].gameObject.SetActive(!conveyorRunning);
-            buttons["conveyorPlay"].interactable = !conveyorAdPending && (free > 0 || ConveyorPlaysLeft(true) > 0 && AdService.RewardedReady);
+            buttons["conveyorPlay"].interactable = !conveyorAdPending && (free > 0 || ConveyorPlaysLeft(true) > 0 && RewardReady);
             labels["conveyorRank"].text = ArcadeText("Arkadaş sıralaması", "Friend rankings");
             buttons["conveyorRank"].gameObject.SetActive(!conveyorRunning);
             buttons["conveyorRank"].interactable = !conveyorRankPending;

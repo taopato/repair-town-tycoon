@@ -28,15 +28,15 @@ namespace RepairTown
             switch (kind)
             {
                 case Diamond:
-                    return new Reward { goldMinutes = 720, speedMinutes = 30, diamonds = 25 + (roll < 0.30 ? 25 : 0) };
+                    return new Reward { goldMinutes = 240, speedMinutes = 30, diamonds = 25 + (roll < 0.30 ? 25 : 0) };
                 case Gold:
-                    return new Reward { goldMinutes = 300, speedMinutes = 15, diamonds = roll < 0.25 ? 30 : 0 };
+                    return new Reward { goldMinutes = 120, speedMinutes = 15, diamonds = roll < 0.25 ? 30 : 0 };
                 case Iron:
-                    return new Reward { goldMinutes = 40, speedMinutes = roll < 0.25 ? 5 : 0, diamonds = roll >= 0.85 ? 3 : 0 };
+                    return new Reward { goldMinutes = 15, speedMinutes = roll < 0.25 ? 5 : 0, diamonds = roll >= 0.85 ? 3 : 0 };
                 case Silver:
-                    return new Reward { goldMinutes = 90, speedMinutes = roll < 0.50 ? 10 : 0, diamonds = roll >= 0.85 ? 8 : 0 };
+                    return new Reward { goldMinutes = 30, speedMinutes = roll < 0.50 ? 10 : 0, diamonds = roll >= 0.85 ? 8 : 0 };
                 default:
-                    return new Reward { goldMinutes = 15, diamonds = roll < 0.20 ? 2 : 0 };
+                    return new Reward { goldMinutes = 6, diamonds = roll < 0.20 ? 2 : 0 };
             }
         }
 

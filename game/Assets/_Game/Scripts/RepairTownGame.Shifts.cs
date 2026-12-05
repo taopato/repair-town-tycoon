@@ -199,7 +199,7 @@ namespace RepairTown
             save.shiftBenchEventStarted = false;
             save.shiftResultStars = 0;
             lastShiftHudSecond = -1;
-            Notice(save.language == "tr" ? "Vardiya başladı. 20 tamir, en fazla 2 kayıp ve 1 VIP." : "Shift started. Aim for 20 repairs, up to 2 lost customers and 1 VIP.");
+            Notice(save.language == "tr" ? "Vardiya başladı: tezgâhlara dokunarak 20 tamiri hızlandır, en fazla 2 kayıp ve 1 VIP." : "Shift started: tap benches to speed up 20 repairs, lose at most 2 customers and serve 1 VIP.");
             Save();
             RefreshAll();
         }
@@ -209,9 +209,10 @@ namespace RepairTown
             if (ShiftRunning && !miniRunning && !conveyorRunning) save.shiftLosses++;
         }
 
-        private void CountShiftRepair(bool vip)
+        // Only repairs the player sped up by hand count: a shift is a short active challenge, not idle income.
+        private void CountShiftRepair(bool vip, bool byHand = true)
         {
-            if (!ShiftRunning || miniRunning || conveyorRunning) return;
+            if (!ShiftRunning || miniRunning || conveyorRunning || !byHand) return;
             save.shiftRepairs++;
             if (vip) save.shiftVipRepairs++;
         }
@@ -239,7 +240,7 @@ namespace RepairTown
                 save.shiftStarsEarned += stars;
                 GrantShiftReputation(stars);
                 save.shiftChoicePending = true;
-                save.shiftResultGold = CityRules.ScaleReward(30L * stars, save.cityIndex);
+                save.shiftResultGold = System.Math.Max(CityRules.ScaleReward(30L * stars, save.cityIndex), TimeSkipCoins(stars * 90d));
                 PlayerProfileStats.CreditCoins(save, save.shiftResultGold);
                 Save();
                 RefreshAll();
@@ -304,7 +305,7 @@ namespace RepairTown
             labels["shiftReportTitle"].text = tr ? "Vardiya tamamlandı" : "Shift complete";
             for (int i = 0; i < shiftStars.Length; i++)
                 shiftStars[i].color = i < save.shiftResultStars ? Gold : new Color(0.68f, 0.70f, 0.71f);
-            labels["shiftReportStats"].text = (tr ? "Tamir " : "Repairs ") + save.shiftRepairs + "/" + ShiftRepairGoal
+            labels["shiftReportStats"].text = (tr ? "Hızlandırılan " : "Tapped ") + save.shiftRepairs + "/" + ShiftRepairGoal
                 + (tr ? "    Kayıp " : "    Lost ") + save.shiftLosses + "    VIP " + save.shiftVipRepairs
                 + "\n+" + save.shiftResultGold.ToString("N0") + " " + T("coins")
                 + (tr ? "    İtibar " : "    Reputation ") + save.shiftReputation;

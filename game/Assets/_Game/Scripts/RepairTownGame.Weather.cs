@@ -24,7 +24,8 @@ namespace RepairTown
             if (flag >= 0 && flag + 1 < args.Length) forcedWeather = args[flag + 1].ToLowerInvariant();
             else if (smokeMode || renderMode) forcedWeather = "clear";
             rainFall = MakeFall("Rain", new Color(0.78f, 0.86f, 0.98f), 18f, 0.075f, ParticleSystemRenderMode.Stretch);
-            snowFall = MakeFall("Snow", Color.white, 2.2f, 0.26f, ParticleSystemRenderMode.Billboard);
+            // Small flakes: the untextured quads read as big white squares at 0.26 m (V37 report).
+            snowFall = MakeFall("Snow", Color.white, 2.2f, 0.11f, ParticleSystemRenderMode.Billboard);
         }
 
         private ParticleSystem MakeFall(string name, Color color, float speed, float size, ParticleSystemRenderMode mode)
@@ -81,6 +82,10 @@ namespace RepairTown
             {
                 kind = WeatherRules.Kind(DateTime.UtcNow, DateTime.Now);
                 target = (float)WeatherRules.Intensity(DateTime.UtcNow);
+                // Districts after the metropolis keep their own sky: steady snow on Snowy Heights, drizzle by the sea.
+                int district = save != null ? CityRules.DistrictWeather(save.cityIndex) : 0;
+                if (district == 2) { kind = WeatherKind.Snow; target = Mathf.Max(target, 0.7f); }
+                else if (district == 1) { kind = WeatherKind.Rain; target = Mathf.Max(target, 0.35f); }
             }
             if (kind != WeatherKind.Clear) weatherKind = kind;
             weatherLevel = Mathf.MoveTowards(weatherLevel, target, dt * 0.25f);
@@ -90,7 +95,7 @@ namespace RepairTown
             rainFall.transform.position = above;
             snowFall.transform.position = above;
             SetFall(rainFall, weatherKind == WeatherKind.Rain ? 1600f * weatherLevel : 0f);
-            SetFall(snowFall, weatherKind == WeatherKind.Snow ? 320f * weatherLevel : 0f);
+            SetFall(snowFall, weatherKind == WeatherKind.Snow ? 220f * weatherLevel : 0f);
             // Wet roads shine.
             float wet = weatherKind == WeatherKind.Rain ? weatherLevel : 0f;
             MaterialFor(Road).SetFloat("_Smoothness", 0.5f + 0.4f * wet);

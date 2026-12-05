@@ -27,16 +27,16 @@ namespace RepairTown
 
         private static readonly Color32[,] ThemeWalls =
         {
-            { new Color32(224, 207, 188, 255), new Color32(230, 225, 211, 255), new Color32(165, 192, 178, 255), new Color32(130, 146, 168, 255) },
-            { new Color32(189, 209, 211, 255), new Color32(225, 229, 227, 255), new Color32(166, 194, 185, 255), new Color32(141, 148, 177, 255) },
-            { new Color32(215, 202, 187, 255), new Color32(222, 225, 225, 255), new Color32(186, 177, 167, 255), new Color32(119, 137, 163, 255) },
-            { new Color32(191, 204, 186, 255), new Color32(231, 221, 197, 255), new Color32(168, 190, 172, 255), new Color32(150, 147, 172, 255) }
+            { new Color32(224, 207, 188, 255), new Color32(230, 225, 211, 255), new Color32(165, 192, 178, 255), new Color32(58, 56, 96, 255) },
+            { new Color32(189, 209, 211, 255), new Color32(225, 229, 227, 255), new Color32(166, 194, 185, 255), new Color32(54, 62, 104, 255) },
+            { new Color32(215, 202, 187, 255), new Color32(222, 225, 225, 255), new Color32(186, 177, 167, 255), new Color32(50, 56, 92, 255) },
+            { new Color32(191, 204, 186, 255), new Color32(231, 221, 197, 255), new Color32(168, 190, 172, 255), new Color32(64, 58, 100, 255) }
         };
 
         private static readonly Color32[] ThemeAccents =
         {
-            new Color32(171, 133, 106, 255), new Color32(106, 151, 136, 255),
-            new Color32(114, 150, 176, 255), new Color32(166, 129, 136, 255)
+            new Color32(206, 112, 70, 255), new Color32(64, 164, 132, 255),
+            new Color32(62, 132, 208, 255), new Color32(214, 88, 128, 255)
         };
 
         private static readonly Color32[] ThemeLightTones =
@@ -192,8 +192,11 @@ namespace RepairTown
             Vector3 c = shop.center;
             Color trim = ThemeAccents[accent];
             BuildWallPaint(shop, ThemeWalls[shop.index, theme], trim, c, root);
-            BuildFloorStyle(theme == 0 ? 2 : theme == 1 ? 3 : theme == 2 ? 1 : 4,
-                c, root, shop.index == 0 ? 0.234f : 0.198f, trim);
+            float floorY = shop.index == 0 ? 0.234f : 0.198f;
+            BuildFloorStyle(theme == 0 ? 2 : theme == 1 ? 3 : theme == 2 ? 1 : 5, c, root, floorY, trim);
+            // An accent rug in front of the benches: the accent colour must read from the town camera too.
+            Flat("Style accent rug", c + new Vector3(0f, floorY + 0.005f, -1.35f), new Vector3(4.2f, 0.006f, 1.1f), trim, root);
+            Flat("Style accent rug border", c + new Vector3(0f, floorY + 0.004f, -1.35f), new Vector3(4.45f, 0.006f, 1.32f), Color.Lerp(trim, Navy, 0.45f), root);
             BuildLights(theme == 0 ? 1 : 2, c, root, ThemeLightTones[theme]);
             if (tier >= 2)
             {
@@ -257,6 +260,15 @@ namespace RepairTown
                         Flat("Style floor chip", p, new Vector3(s, h, s * UnityEngine.Random.Range(0.7f, 1.3f)), chips[i % chips.Length], root);
                     }
                     UnityEngine.Random.state = saved;
+                    break;
+                case 5: // night neon: dark floor with bright neon strips in the accent colour and cyan
+                    Flat("Style floor base", mid, new Vector3(8.6f, h, 6.5f), new Color(0.11f, 0.12f, 0.20f), root);
+                    Color neonA = Color.Lerp(accent, Color.white, 0.25f);
+                    Color neonB = new Color(0.30f, 0.95f, 1f);
+                    for (int i = 0; i < 5; i++)
+                        Flat("Style neon strip", c + new Vector3(-3.6f + i * 1.8f, y + 0.002f, 0.85f), new Vector3(0.07f, h, 6.3f), i % 2 == 0 ? neonA : neonB, root);
+                    Flat("Style neon edge", c + new Vector3(0f, y + 0.003f, -2.05f), new Vector3(8.5f, h, 0.09f), neonB, root);
+                    Flat("Style neon edge", c + new Vector3(0f, y + 0.003f, 3.75f), new Vector3(8.5f, h, 0.09f), neonA, root);
                     break;
                 default: // marble with a gold inlay
                     Flat("Style floor base", mid, new Vector3(8.6f, h, 6.5f), new Color(0.96f, 0.95f, 0.93f), root);
@@ -479,7 +491,8 @@ namespace RepairTown
             RectTransform cardRect = card.GetComponent<RectTransform>();
             cardRect.anchorMin = cardRect.anchorMax = new Vector2(0.5f, 0f);
             cardRect.pivot = new Vector2(0.5f, 0f);
-            cardRect.anchoredPosition = new Vector2(0f, 18f);
+            // Sits above the bottom navigation bar instead of covering it.
+            cardRect.anchoredPosition = new Vector2(0f, 150f);
             designPanel.GetComponent<Image>().color = new Color(0.04f, 0.09f, 0.13f, 0.12f);
             AddModalHeader(card, new Vector2(0f, 274f), new Vector2(780f, 84f));
             StyleRibbonHeader(card, Teal);
@@ -565,8 +578,10 @@ namespace RepairTown
             for (int i = 0; i < CustomizeRules.AccentCount; i++)
             {
                 string key = "designAccent" + i;
-                labels[key].text = accents[i];
-                buttons[key].GetComponent<Outline>().enabled = i == designAccent;
+                bool picked = i == designAccent;
+                labels[key].text = picked ? "[" + accents[i] + "]" : accents[i];
+                buttons[key].GetComponent<Image>().color = picked ? (Color)ThemeAccents[i] : Color.Lerp(ThemeAccents[i], Cream, 0.55f);
+                buttons[key].GetComponent<Outline>().enabled = picked;
             }
 
             for (int theme = 0; theme < CustomizeRules.ThemeCount; theme++)

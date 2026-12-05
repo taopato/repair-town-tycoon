@@ -96,7 +96,7 @@ namespace RepairTown
             windowGlowMaterial = NightMaterial(new Color(0.60f, 0.78f, 0.86f));
             lampPools = new GameObject("Lamp light pools");
             // Inactive parts too: the premium entrance lanterns appear later with shop mastery.
-            foreach (MeshRenderer renderer in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (MeshRenderer renderer in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include))
             {
                 if (renderer.name == "Streetlamp globe" || renderer.name == "Premium lantern globe") renderer.sharedMaterial = lampGlobeMaterial;
                 else if (renderer.name == "Neighbour shop window") renderer.sharedMaterial = windowGlowMaterial;

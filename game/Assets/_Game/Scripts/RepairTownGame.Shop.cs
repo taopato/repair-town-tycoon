@@ -51,7 +51,7 @@ namespace RepairTown
                 case "earnNow": return tr ? "Şimdi kazan:" : "Earn now:";
                 case "today": return tr ? "Bugün" : "Today";
                 case "diamondPacksRow": return tr ? "Elmas paketleri" : "Diamond packs";
-                case "diamondPacksHint": return tr ? "Elmas, başlangıç paketi ve reklamsız oyun" : "Diamonds, starter pack and no ads";
+                case "diamondPacksHint": return tr ? "Elmas ve başlangıç paketi" : "Diamonds and the starter pack";
                 case "chestOpened": return tr ? "SANDIK AÇILDI!" : "CHEST OPENED!";
                 case "collect": return tr ? "Topla" : "Collect";
                 case "fasterRepairs": return tr ? "dk hızlı tamir" : "min faster repairs";
@@ -136,7 +136,7 @@ namespace RepairTown
             labels["shopDiamondsLabel"].text = ST("diamondPacks");
             labels["shopClose"].text = ST("close");
             bool freeReady = BoxRules.FreeBoxReady(save.freeChestReadyUtcTicks, now);
-            bool adOpen = !freeReady && AdService.RewardedReady && save.freeChestAdsToday < BoxRules.FreeBoxAdsPerDay;
+            bool adOpen = !freeReady && RewardReady && save.freeChestAdsToday < BoxRules.FreeBoxAdsPerDay;
             TimeSpan wait = new TimeSpan(Math.Max(0L, save.freeChestReadyUtcTicks - now.Ticks));
             string countdown = ((int)wait.TotalHours).ToString("00") + ":" + wait.Minutes.ToString("00") + ":" + wait.Seconds.ToString("00");
             labels["shopFree"].text = ST("freeChest") + "  •  " + (freeReady ? ST("freeOpen") : adOpen ? ST("freeAd") : countdown) + "\n" + ST("freeOdds");
@@ -148,7 +148,7 @@ namespace RepairTown
             labels["shopSkip"].text = ST("skipHour") + "  " + BoxRules.SkipHourDiamonds + " " + T("diamonds") + "\n" + ST("earnNow") + " " + TimeSkipCoins(3600).ToString("N0") + " " + T("coins");
             buttons["shopSkip"].interactable = save.diamonds >= BoxRules.SkipHourDiamonds;
             labels["shopSkipAd"].text = ST("skipAd") + "\n" + ST("today") + " " + save.skipAdsToday + "/" + BoxRules.SkipAdsPerDay + "  •  " + TimeSkipCoins(1800).ToString("N0") + " " + T("coins");
-            buttons["shopSkipAd"].interactable = save.skipAdsToday < BoxRules.SkipAdsPerDay && AdService.RewardedReady;
+            buttons["shopSkipAd"].interactable = save.skipAdsToday < BoxRules.SkipAdsPerDay && RewardReady;
             labels["shopDiamonds"].text = ST("diamondPacksRow") + "\n" + ST("diamondPacksHint");
         }
 
@@ -165,7 +165,7 @@ namespace RepairTown
             if (kind == BoxRules.Free)
             {
                 if (BoxRules.FreeBoxReady(save.freeChestReadyUtcTicks, now)) { save.freeChestReadyUtcTicks = BoxRules.NextFreeBox(now); RevealChest(kind); return; }
-                if (save.freeChestAdsToday >= BoxRules.FreeBoxAdsPerDay || !AdService.RewardedReady) return;
+                if (save.freeChestAdsToday >= BoxRules.FreeBoxAdsPerDay || !RewardReady) return;
                 ShowTrackedRewardedAd(ok =>
                 {
                     if (!ok) return;
@@ -214,7 +214,7 @@ namespace RepairTown
 
         private void SkipWithAd()
         {
-            if (save.skipAdsToday >= BoxRules.SkipAdsPerDay || !AdService.RewardedReady) return;
+            if (save.skipAdsToday >= BoxRules.SkipAdsPerDay || !RewardReady) return;
             ShowTrackedRewardedAd(ok =>
             {
                 if (!ok) return;

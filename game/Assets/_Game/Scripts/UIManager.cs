@@ -76,11 +76,12 @@ namespace RepairTown
             for (int i = 0; i < resaleSigns.Length; i++)
                 if (resaleSigns[i] != null) resaleSigns[i].text = i == 0 ? (save.language == "tr" ? "ELEKTRONİK" : "ELECTRONICS") : (save.language == "tr" ? "EV EŞYASI" : "FURNISHINGS");
             ShopRuntime shop = shops[selectedShop];
-            coinText.text = UsePortraitLayout ? save.coins.ToString("N0") : save.coins + " " + T("coins");
+            coinText.text = UsePortraitLayout ? CityRules.Compact(save.coins) : save.coins + " " + T("coins");
             diamondText.text = UsePortraitLayout ? save.diamonds.ToString("N0") : save.diamonds + " " + T("diamonds");
             if (workerCountText != null) workerCountText.text = T("workersShort") + " " + shop.state.workers + "/" + MaxWorkers;
             labels["splashTitle"].text = T("title");
             labels["splashHint"].text = T("splashHint");
+            labels["splashCredit"].text = save.language == "tr" ? "Takosware yapımı · Tarık Çetintürk" : "Made by Takosware · Tarık Çetintürk";
             labels["title"].text = string.IsNullOrEmpty(save.cityName) ? T("title") : save.cityName;
             playerText.text = string.IsNullOrEmpty(save.nickname) ? T("defaultPlayer") : save.nickname;
             labels["settings"].text = UsePortraitLayout ? "" : T("settingsShort");
@@ -94,7 +95,8 @@ namespace RepairTown
             labels["rewards"].text = T("rewards");
             CityProgressTracker cityProgress = CityCompletionService.Evaluate(save);
             labels["cityMap"].text = T("cityShort") + " " + cityProgress.percent + "%";
-            labels["cityTitle"].text = save.city.completionRewardClaimed ? T("oldQuarterBadge") : T("oldQuarter");
+            string cityUpper = game.CityName(save.cityIndex).ToUpper(save.language == "tr" ? TrCulture : System.Globalization.CultureInfo.InvariantCulture);
+            labels["cityTitle"].text = save.city.completionRewardClaimed ? cityUpper + (save.language == "tr" ? " · TAMAM" : " · DONE") : cityUpper;
             labels["cityProgress"].text = T("cityProgress") + ": " + cityProgress.percent + "%  (" + cityProgress.completed + "/" + cityProgress.total + ")";
             if (cityProgressImage != null) cityProgressImage.fillAmount = cityProgress.percent / 100f;
             int openWorkshops = (save.appliances.unlocked ? 1 : 0) + (save.phones.unlocked ? 1 : 0) + (save.computers.unlocked ? 1 : 0) + (save.bicycles.unlocked ? 1 : 0);
@@ -115,9 +117,13 @@ namespace RepairTown
             buttons["nextCity"].interactable = CityRules.CanMove(save);
             labels["cityClose"].text = T("continue");
             labels["celebrationStar"].text = ""; // drawn as an image (the fonts have no ★)
-            labels["celebrationTitle"].text = T("oldQuarterBadge");
-            labels["celebrationReward"].text = T("cityCompleted");
-            labels["celebrationNext"].text = T("modernCenterSoon");
+            bool trText = save.language == "tr";
+            labels["celebrationTitle"].text = cityUpper + (trText ? " TAMAM!" : " DONE!");
+            labels["celebrationReward"].text = "+" + CityCompletionService.CompletionCoins(save.cityIndex).ToString("N0") + (trText ? " altın  +20 elmas" : " coins  +20 diamonds");
+            string nextCity = game.CityName(save.cityIndex + 1);
+            labels["celebrationNext"].text = save.cityIndex + 1 < CityRules.TierCount
+                ? (trText ? "Sırada " + nextCity + " · Şehir panelinden taşın" : "Next: " + nextCity + " · move from the City panel")
+                : (trText ? "Sırada " + nextCity + " · daha büyük kazanç, aynı harita" : "Next: " + nextCity + " · bigger income, same map");
             labels["celebrationClose"].text = T("continue");
             labels["rewardsTitle"].text = T("rewardsTitle");
             labels["rewardsHint"].text = T("rewardsHint");
@@ -198,7 +204,8 @@ namespace RepairTown
             labels["phoneTab"].text = save.phones.unlocked ? T("phones") : T("phonesLocked");
             labels["computerTab"].text = save.computers.unlocked ? T("computers") : T("computersLocked");
             labels["bicycleTab"].text = save.bicycles.unlocked ? T("bicycles") : T("bicyclesLocked");
-            labels["selected"].text = selectedResaleStore >= 0 ? T(selectedResaleStore == 0 ? "electronicsStore" : "furnishingsStore") : T(shops[selectedShop].titleKey) + (UsePortraitLayout ? "  •  Lv " + (selectedShop == 0 ? save.applianceRenovation.level : shops[selectedShop].state.masteryLevel + 1) : "");
+            labels["selected"].text = selectedResaleStore >= 0 ? T(selectedResaleStore == 0 ? "electronicsStore" : "furnishingsStore") : T(shops[selectedShop].titleKey) + (UsePortraitLayout ? "  •  Lv " + (selectedShop == 0 ? save.applianceRenovation.level : shops[selectedShop].state.masteryLevel + 1) : "")
+                + (CityRules.FeaturedShop(save.cityIndex) == selectedShop ? "  •  ×1,5" : "");
             if (selectedResaleStore >= 0)
             {
                 ResaleStoreSave selectedStore = selectedResaleStore == 0 ? save.city.electronics : save.city.furnishings;

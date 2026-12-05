@@ -198,7 +198,7 @@ namespace RepairTown
 
         private void HalveBuildWithAd(int index)
         {
-            if (!ShopUnderConstruction(index) || save.buildAdUsed[index] != 0 || !AdService.RewardedReady) return;
+            if (!ShopUnderConstruction(index) || save.buildAdUsed[index] != 0 || !RewardReady) return;
             ShowTrackedRewardedAd(ok =>
             {
                 if (!ok || !ShopUnderConstruction(index)) return;
@@ -225,7 +225,7 @@ namespace RepairTown
                 RefreshAll();
                 return;
             }
-            if (save.buildAdUsed[index] == 0 && AdService.RewardedReady)
+            if (save.buildAdUsed[index] == 0 && RewardReady)
             {
                 ShowTrackedRewardedAd(ok =>
                 {
@@ -260,7 +260,7 @@ namespace RepairTown
                 bool adOffer = save.buildAdUsed[i] == 0;
                 Button ad = buttons["buildAd" + i], gem = buttons["buildGem" + i];
                 if (ad.gameObject.activeSelf != adOffer) ad.gameObject.SetActive(adOffer);
-                ad.interactable = AdService.RewardedReady;
+                ad.interactable = RewardReady;
                 labels["buildAd" + i].text = CT("halveShort");
                 labels["buildGem" + i].text = DiamondCount(BuildRules.SkipDiamonds(left));
                 RectTransform gemRect = gem.GetComponent<RectTransform>();

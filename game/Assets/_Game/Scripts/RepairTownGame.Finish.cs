@@ -252,8 +252,17 @@ namespace RepairTown
             MarkSaveDirty();
         }
 
+        // Starter pack / remove_ads owners get every ad reward at once, without watching the ad.
+        private bool RewardReady => save != null && save.removeAds || AdService.RewardedReady;
+
         private void ShowTrackedRewardedAd(Action<bool> completed)
         {
+            if (save.removeAds)
+            {
+                Debug.Log("[Ads] Ad-free rewards: granted without an ad");
+                completed(true);
+                return;
+            }
             if (!AdService.RewardedReady) { completed(false); return; }
             save.rewardedAdOffers++;
             MarkSaveDirty();
@@ -283,7 +292,7 @@ namespace RepairTown
             bool tr = save.language == "tr";
             buttons["shiftReminder"].gameObject.SetActive(Application.isMobilePlatform && save.shiftNumber == 1 && !save.reminderAsked);
             labels["shiftReminder"].text = tr ? "Vardiyayı hatırlat" : "Remind me of shifts";
-            bool boosterAvailable = AdService.RewardedReady && !MonetizationRules.BoostActive(save, DateTime.UtcNow);
+            bool boosterAvailable = RewardReady && !MonetizationRules.BoostActive(save, DateTime.UtcNow);
             buttons["shiftAd"].gameObject.SetActive(boosterAvailable);
             labels["shiftAd"].text = tr ? "Reklam · 4 sa 2×" : "Ad · 4 h 2×";
         }
@@ -320,7 +329,7 @@ namespace RepairTown
         {
             if (queueAdButton == null || Time.frameCount % 10 != 0) return;
             bool visible = !TutorialActive && !AnyPanelOpen() && selectedResaleStore < 0
-                && cameraController.ZoomedIn && AdService.RewardedReady && QueueReadyForAd(selectedShop);
+                && cameraController.ZoomedIn && RewardReady && QueueReadyForAd(selectedShop);
             if (queueAdButton.gameObject.activeSelf != visible) queueAdButton.gameObject.SetActive(visible);
             if (visible) labels["rushQueueAd"].text = save.language == "tr" ? "Reklamla sırayı hızlandır" : "Speed up queue with ad";
         }

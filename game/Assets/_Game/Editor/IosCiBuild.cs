@@ -31,6 +31,18 @@ namespace RepairTown.EditorTools
                 if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.iOS, BuildTarget.iOS))
                     throw new Exception("iOS Build Support is not installed in this editor.");
 
+                // A store build must not ship Google's test ads (no revenue, policy risk). Internal TestFlight
+                // builds made before the AdMob account is ready may pass -allowTestAds or REPAIR_TOWN_ALLOW_TEST_ADS=1.
+                bool testAdsAllowed = Array.IndexOf(Environment.GetCommandLineArgs(), "-allowTestAds") >= 0
+                    || Environment.GetEnvironmentVariable("REPAIR_TOWN_ALLOW_TEST_ADS") == "1";
+                string adProblem = MonetizationConfig.StoreReleaseProblem(true);
+                string adsSettings = Path.Combine(Application.dataPath, "GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset");
+                if (adProblem == null && (!File.Exists(adsSettings) || File.ReadAllText(adsSettings).Contains("ca-app-pub-3940256099942544~")))
+                    adProblem = "set the real AdMob iOS app ID in Assets > Google Mobile Ads > Settings.";
+                if (adProblem != null && !testAdsAllowed)
+                    throw new Exception("iOS store build blocked: " + adProblem + " For an internal test build pass -allowTestAds.");
+                if (adProblem != null) Debug.LogWarning("[iOS] TEST ADS, not for App Store review: " + adProblem);
+
                 PrototypeBuilder.EnsureScene();
                 // The default icon fills every iOS slot (app, Spotlight, settings, App Store 1024) that has no own image.
                 Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>(PrototypeBuilder.IconPath);

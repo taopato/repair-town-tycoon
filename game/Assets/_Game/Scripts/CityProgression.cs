@@ -164,12 +164,15 @@ namespace RepairTown
             return true;
         }
 
+        // The finish bonus grows with the city, so it still matters in a bigger economy.
+        public static long CompletionCoins(int cityIndex) { return CityRules.ScaleReward(2500, cityIndex); }
+
         public static bool TryClaimCompletion(GameSave save)
         {
             if (save.city.completionRewardClaimed || !Evaluate(save).complete) return false;
             save.city.completionRewardClaimed = true;
             save.city.modernCenterUnlocked = true;
-            PlayerProfileStats.CreditCoins(save, 2500);
+            PlayerProfileStats.CreditCoins(save, CompletionCoins(save.cityIndex));
             save.diamonds += 20;
             return true;
         }

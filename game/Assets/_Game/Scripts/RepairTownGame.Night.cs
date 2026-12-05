@@ -14,7 +14,7 @@ namespace RepairTown
         private void BuildNightLights()
         {
             Transform pools = lampPools != null ? lampPools.transform : new GameObject("Lamp light pools").transform;
-            foreach (MeshRenderer renderer in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (MeshRenderer renderer in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include))
             {
                 if (renderer.name != "Streetlamp globe") continue;
                 Vector3 globe = renderer.transform.position;
@@ -29,7 +29,7 @@ namespace RepairTown
             }
             // Shop signs light up after dark (their own material, so other cream parts stay as they are).
             signGlowMaterial = NightMaterial(Cream);
-            foreach (MeshRenderer renderer in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (MeshRenderer renderer in FindObjectsByType<MeshRenderer>(FindObjectsInactive.Include))
                 if (renderer.name == "Roof sign face" || renderer.name == "Lot sign face") renderer.sharedMaterial = signGlowMaterial;
             // One warm light per workshop, inside its building so a locked lot stays dark.
             foreach (ShopRuntime shop in shops)

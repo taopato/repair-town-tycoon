@@ -23,7 +23,7 @@ namespace RepairTown
 
         public static double RewardSeconds(int hits)
         {
-            return hits >= 3 ? 900d : hits == 2 ? 480d : hits == 1 ? 240d : 90d;
+            return hits >= 3 ? 240d : hits == 2 ? 150d : hits == 1 ? 75d : 30d;
         }
 
         public static int RewardDiamonds(int hits) { return hits >= 3 ? 2 : 0; }

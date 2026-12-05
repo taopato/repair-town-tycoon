@@ -241,8 +241,9 @@ namespace RepairTown
             for (int i = 0; i < LoginCalendar.Days; i++)
             {
                 labels["loginDay" + i].text = save.language == "tr" ? (i + 1) + AT("day") : AT("day") + (i + 1);
-                labels["loginAmount" + i].text = LoginRewardText(i);
                 bool taken = today >= 0 ? i < today : i < collected;
+                // Gold is worth "N minutes of income", so a live figure would change after it was paid out.
+                labels["loginAmount" + i].text = taken && LoginCalendar.Kind[i] == LoginCalendar.Gold ? AT("taken") : LoginRewardText(i);
                 loginChecks[i].SetActive(taken);
                 loginToday[i].SetActive(i == today);
                 labels["loginToday" + i].text = AT("today");

@@ -86,7 +86,8 @@ namespace RepairTown
         {
             if (!FireActive && comboValue > 0f)
                 comboValue = ComboRules.Decay(comboValue, Time.time - comboLastAction, dt);
-            bool show = ustaShop >= 0 && usta != null && usta.activeSelf && !AnyPanelOpen();
+            // Shown only while the meter is filling or burning, with what it is for (an empty bar read as clutter).
+            bool show = ustaShop >= 0 && usta != null && usta.activeSelf && !AnyPanelOpen() && (FireActive || comboValue > 0.02f);
             if (comboHud != null)
             {
                 if (comboHud.activeSelf != show) comboHud.SetActive(show);
@@ -96,7 +97,7 @@ namespace RepairTown
                     comboFill.fillAmount = FireActive ? 1f : comboValue;
                     comboFill.color = FireActive ? new Color(1f, 0.34f, 0.09f) : new Color(1f, 0.68f, 0.19f);
                     comboText.text = FireActive ? (save.language == "tr" ? "ATEŞ  " : "FIRE  ") + Mathf.CeilToInt(left) + "s  ×2"
-                        : (save.language == "tr" ? "USTALIK" : "MASTERY");
+                        : (save.language == "tr" ? "Ustalık ateşi %" : "Mastery fire ") + Mathf.FloorToInt(comboValue * 100f) + (save.language == "tr" ? " · dolunca ×2" : "% · full = ×2");
                 }
             }
             if (comboRing == null) return;

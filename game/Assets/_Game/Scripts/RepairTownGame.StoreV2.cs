@@ -25,7 +25,7 @@ namespace RepairTown
             switch (key)
             {
                 case "offerTitle": return tr ? "BAŞLANGIÇ PAKETİ" : "STARTER PACK";
-                case "offerBody": return tr ? "100 elmas  •  5.000 altın  •  reklamsız oyun" : "100 diamonds  •  5,000 gold  •  no ads";
+                case "offerBody": return tr ? "100 elmas  •  5.000 altın  •  reklamsız ödüller" : "100 diamonds  •  5,000 gold  •  ad-free rewards";
                 case "offerOnce": return tr ? "Tek seferlik fırsat" : "One-time offer";
                 case "chests": return tr ? "SANDIKLAR" : "CHESTS";
                 case "gold": return tr ? "ALTIN" : "GOLD";
@@ -35,21 +35,21 @@ namespace RepairTown
                 case "freeChest": return tr ? "Ücretsiz" : "Free";
                 case "silverChest": return tr ? "Gümüş" : "Silver";
                 case "goldChest": return tr ? "Altın" : "Gold";
-                case "freeSub": return tr ? "15 dk altın" : "15 min of gold";
-                case "silverSub": return tr ? "90 dk altın + şans" : "90 min of gold + luck";
-                case "goldSub": return tr ? "5 saat altın + elmas" : "5 h of gold + diamonds";
+                case "freeSub": return tr ? "6 dk altın · %20: 2 elmas" : "6 min of gold · 20%: 2 gems";
+                case "silverSub": return tr ? "30 dk altın · %50 hız, %15 elmas" : "30 min gold · 50% speed, 15% gems";
+                case "goldSub": return tr ? "2 sa altın · %25: 30 elmas" : "2 h of gold · 25%: 30 gems";
                 case "ironChest": return tr ? "Metal" : "Iron";
-                case "ironSub": return tr ? "40 dk altın + şans" : "40 min of gold + luck";
+                case "ironSub": return tr ? "15 dk altın · %25 hız, %15 elmas" : "15 min gold · 25% speed, 15% gems";
                 case "diamondChest": return tr ? "Elmas" : "Diamond";
-                case "diamondSub": return tr ? "12 saat altın + 40–100 elmas" : "12 h of gold + 40–100 diamonds";
+                case "diamondSub": return tr ? "4 sa altın + 25 elmas · %30: +25" : "4 h gold + 25 gems · 30%: +25";
                 case "legend": return tr ? "EFSANEVİ" : "LEGENDARY";
                 case "bundleTitle": return tr ? "3 Altın Sandık" : "3 Gold Chests";
-                case "bundleSub": return tr ? "15 saatlik altın, hızlı tamir ve elmas şansı" : "15 h of gold, faster repairs and diamond chances";
+                case "bundleSub": return tr ? "6 sa altın+hız · her biri %25: 30 elmas" : "6h gold+speed · each 25%: 30 gems";
                 case "goldSmall": return tr ? "4 saatlik altın" : "4 hours of gold";
                 case "goldBig": return tr ? "24 saatlik altın" : "24 hours of gold";
                 case "skipHour": return tr ? "1 saat ileri" : "Skip 1 hour";
                 case "skipAdRow": return tr ? "Reklam izle: 30 dk ileri sar" : "Watch an ad: skip 30 min";
-                case "popular": return tr ? "EN POPÜLER" : "MOST POPULAR";
+                case "popular": return tr ? "EN POPÜLER" : "POPULAR";
                 case "bestValue": return tr ? "EN İYİ DEĞER" : "BEST VALUE";
                 case "owned": return tr ? "Alındı" : "Owned";
                 case "wait": return tr ? "Bekle" : "Wait";
@@ -393,7 +393,7 @@ namespace RepairTown
             SetTile("shopOffer", SV("offerTitle"), SV("offerBody") + "\n" + SV("offerOnce"), Price(MonetizationRules.StarterPack), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
 
             bool freeReady = BoxRules.FreeBoxReady(save.freeChestReadyUtcTicks, now);
-            bool adOpen = !freeReady && AdService.RewardedReady && save.freeChestAdsToday < BoxRules.FreeBoxAdsPerDay;
+            bool adOpen = !freeReady && RewardReady && save.freeChestAdsToday < BoxRules.FreeBoxAdsPerDay;
             TimeSpan wait = new TimeSpan(Math.Max(0L, save.freeChestReadyUtcTicks - now.Ticks));
             string countdown = ((int)wait.TotalHours).ToString("00") + ":" + wait.Minutes.ToString("00") + ":" + wait.Seconds.ToString("00");
             EnsureChestArray();
@@ -409,7 +409,7 @@ namespace RepairTown
             SetTile("shopGoldBig", SV("goldBig"), "+" + PackGold(MonetizationRules.GoldBig).ToString("N0"), Price(MonetizationRules.GoldBig), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));
             labels["shopGoldBigTag"].text = SV("popular");
             SetTile("shopSkip", SV("skipHour"), "+" + TimeSkipCoins(3600).ToString("N0") + " " + T("coins"), BoxRules.SkipHourDiamonds + " " + T("diamonds"), true, new Color(0.30f, 0.62f, 0.85f));
-            bool skipAd = save.skipAdsToday < BoxRules.SkipAdsPerDay && AdService.RewardedReady;
+            bool skipAd = save.skipAdsToday < BoxRules.SkipAdsPerDay && RewardReady;
             SetTile("shopSkipAd", SV("skipAdRow"), ST("today") + " " + save.skipAdsToday + "/" + BoxRules.SkipAdsPerDay + "  •  +" + TimeSkipCoins(1800).ToString("N0") + " " + T("coins"), skipAd ? VT("watchAd") : SV("wait"), skipAd, Gold);
 
             SetTile("shopGems50", "50", T("diamonds"), Price(MonetizationRules.Gems50), PurchaseService.Ready, new Color(0.20f, 0.62f, 0.40f));

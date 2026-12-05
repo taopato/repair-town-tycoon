@@ -80,6 +80,12 @@ namespace RepairTown
             }
             if (tillCapacity[index] <= 0) RefreshTillCapacity(index);
             long taken = RegisterRules.Deposit(ref save.tills[index], tillCapacity[index], reward);
+            if (taken < reward && TutorialActive)
+            {
+                // The tutorial teaches the till later; until then nothing is lost to a full till.
+                PlayerProfileStats.CreditCoins(save, reward - taken);
+                return reward;
+            }
             if (taken < reward && Time.unscaledTime >= tillFullNoticeAt[index])
             {
                 tillFullNoticeAt[index] = Time.unscaledTime + 4f;
@@ -332,7 +338,7 @@ namespace RepairTown
                     : DiamondCount(skipDiamonds[i]);
                 string gain = "+" + Math.Max(50, TimeSkipCoins(skipMinutes[i] * 60d)).ToString("N0") + " " + T("coins") + (building ? " • " + VT("buildsShorter") : "");
                 labels["skip" + i].text = names[i] + "   " + price + "\n" + gain;
-                buttons["skip" + i].interactable = i == 0 ? save.quickSkipAdsToday < QuickSkipAdsPerDay && AdService.RewardedReady : true;
+                buttons["skip" + i].interactable = i == 0 ? save.quickSkipAdsToday < QuickSkipAdsPerDay && RewardReady : true;
             }
         }
 
@@ -344,7 +350,7 @@ namespace RepairTown
             double seconds = skipMinutes[slot] * 60d;
             if (slot == 0)
             {
-                if (save.quickSkipAdsToday >= QuickSkipAdsPerDay || !AdService.RewardedReady) return;
+                if (save.quickSkipAdsToday >= QuickSkipAdsPerDay || !RewardReady) return;
                 ShowTrackedRewardedAd(ok =>
                 {
                     if (!ok) { Notice(T("adNoReward")); return; }

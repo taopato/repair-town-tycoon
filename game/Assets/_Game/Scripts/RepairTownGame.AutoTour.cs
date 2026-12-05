@@ -21,7 +21,7 @@ namespace RepairTown
 
         private void TourClosePanels()
         {
-            if (string.IsNullOrEmpty(save.companyName)) save.companyName = "Çetintürk";
+            if (string.IsNullOrEmpty(save.companyName)) save.companyName = "Yıldız";
             foreach (GameObject panel in new[] { companyPanel, loginPanel, offlinePanel, upgradesPanel, cityPanel, designPanel, layoutPanel,
                 settingsPanel, goalsPanel, workerPanel, rewardsPanel, investmentPanel, profilePanel, cityCelebrationPanel, ratePanel, splashOverlay,
                 storePanel, miniGamePanel, campaignPanel, moveCityPanel, shopPanel, chestPanel, friendsPanel,

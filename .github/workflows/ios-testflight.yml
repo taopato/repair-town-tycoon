@@ -87,7 +87,7 @@ jobs:
           targetPlatform: iOS
           buildMethod: RepairTown.EditorTools.IosCiBuild.Build
           versioning: None
-          customParameters: -iosBundleId ${{ vars.IOS_BUNDLE_ID }} -appleTeamId ${{ vars.APPLE_TEAM_ID }} -iosBuildNumber ${{ steps.numbers.outputs.build_number }} -iosProfileId ${{ steps.numbers.outputs.profile_uuid }}
+          customParameters: -iosBundleId ${{ vars.IOS_BUNDLE_ID }} -appleTeamId ${{ vars.APPLE_TEAM_ID }} -iosBuildNumber ${{ steps.numbers.outputs.build_number }} -iosProfileId ${{ steps.numbers.outputs.profile_uuid }} ${{ vars.IOS_ALLOW_TEST_ADS == '1' && '-allowTestAds' || '' }}
 
       - name: Pack the Xcode project
         run: |

@@ -23,6 +23,7 @@ namespace RepairTown
         private static Sprite ringSprite, arrowSprite;
 
         private bool TutorialActive => tutorialRoot != null && save.tutorialStep < TutorialFinished;
+        private bool OnboardingPause => TutorialActive || companyPanel != null && companyPanel.activeSelf;
         private bool TutorialRepairReady => TutorialActive && save.tutorialStep == 2 && tutorialRoot.gameObject.activeSelf;
 
         private void BuildGuide()
@@ -149,8 +150,6 @@ namespace RepairTown
                     caption = tr ? "Müşteri bozuk bir eşya getirdi." : "A customer has brought in a broken item.";
                     if (shop.queue.Count > 0) worldFocus = shop.queue.Peek().body.transform.position + Vector3.up;
                     else if (shop.stations[0].customer != null) worldFocus = shop.stations[0].customer.body.transform.position + Vector3.up;
-                    actionEnabled = worldFocus.HasValue;
-                    useWorldTarget = actionEnabled;
                     break;
                 case 2:
                     StationController station = shop.stations.Find(candidate => candidate.customer != null
@@ -227,6 +226,7 @@ namespace RepairTown
                     caption = tr ? "Halka müşterinin sabrını gösterir. Yeni tezgâh sırayı kısaltır." : "The ring shows patience. Add a bench to shorten the queue.";
                     if (goalsPanel.activeSelf)
                     {
+                        caption = tr ? "Hedeflerin burada durur. Şimdi oyuna dön." : "Your goals live here. Now head back to the game.";
                         focus = TutorialButtonRect("goalsClose");
                         tutorialClick = () => ToggleGoalsPanel();
                     }
@@ -261,7 +261,7 @@ namespace RepairTown
                     }
                     break;
                 default:
-                    caption = tr ? "İlk vardiyan hazır. Hedefin 20 tamir!" : "Your first shift is ready. Aim for 20 repairs!";
+                    caption = tr ? "İlk vardiyan hazır: tezgâhlara dokunup 20 tamiri hızlandır!" : "Your first shift is ready: tap benches to speed up 20 repairs!";
                     actionLabel = tr ? "Başla" : "Start";
                     tutorialClick = () => { FinishTutorial(); StartShift(); };
                     break;
@@ -310,9 +310,10 @@ namespace RepairTown
             float messageY = targetVisible && hole.center.y > bounds.yMax - 420f ? bounds.yMin + 325f : bounds.yMax - 225f;
             SetTutorialRect(tutorialMessageCard, new Rect(-342f, messageY - 64f, 684f, 128f));
             tutorialPrompt.text = caption;
-            tutorialSkip.gameObject.SetActive(step >= 3 && !tutorialChestRevealing);
+            tutorialSkip.gameObject.SetActive(!tutorialChestRevealing);
             tutorialSkipText.text = tr ? "Atla" : "Skip";
-            SetTutorialRect((RectTransform)tutorialSkip.transform, new Rect(bounds.xMax - 175f, bounds.yMax - 78f, 150f, 62f));
+            // Bottom-left, clear of the coin and diamond counters and of the centred action button.
+            SetTutorialRect((RectTransform)tutorialSkip.transform, new Rect(bounds.xMin + 24f, bounds.yMin + 160f, 150f, 62f));
             guideRing.gameObject.SetActive(targetVisible && useWorldTarget);
             tutorialTapLabel.gameObject.SetActive(step == 2 && targetVisible);
             tutorialTapLabel.text = tr ? "DOKUN" : "TAP";

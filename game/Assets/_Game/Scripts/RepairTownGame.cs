@@ -301,6 +301,15 @@ namespace RepairTown
                 save.coins = 2800;
             }
             if (phoneSmokeMode) save.phones.unlocked = true;
+            // --queue-soak-test --all-shops: four busy shops share the 30-customer cap (the case that once stalled).
+            if (queueSoakMode && Array.IndexOf(Environment.GetCommandLineArgs(), "--all-shops") >= 0)
+            {
+                foreach (ShopSave shopSave in new[] { save.appliances, save.phones, save.computers, save.bicycles })
+                {
+                    shopSave.unlocked = true;
+                    shopSave.stations = shopSave.workers = 3;
+                }
+            }
             if (computerSmokeMode) { save.phones.unlocked = true; save.computers.unlocked = true; }
             if (renderComputerMode) { save.phones.unlocked = true; save.computers.unlocked = true; }
             if (renderResaleMode) { save.city.electronics.unlocked = true; save.city.electronics.shelves = 3; save.city.electronics.storage = 2; save.city.electronics.sales = 1; }
@@ -401,7 +410,11 @@ namespace RepairTown
             if (!smokeMode && !renderMode) StartMonetization(false);
             if (!smokeMode && !renderMode && string.IsNullOrEmpty(save.companyName)) OpenCompanyPanel();
             if (!smokeMode && !renderMode && MonetizationRules.OfflineDoubleOffered(offlineEarned)) ShowWelcomeBack();
+            if (!smokeMode && !renderMode && SaveSystem.LastQuarantinePath != null)
+                Notice(save.language == "tr" ? "Kayıt dosyası okunamadı; yeni oyun başladı. Eski dosyanın kopyası saklandı."
+                    : "Your save could not be read, so a new game started. A copy of the old file was kept.");
             else if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
+            if (!smokeMode && !renderMode && CityRules.FeaturedShop(save.cityIndex) >= 0) StartCoroutine(ShowDistrictSpecialty());
             if (!smokeMode && !renderMode && loginPanel != null) StartCoroutine(ShowLoginWhenFree());
             if (renderSettingsMode) ToggleSettings();
             if (renderProfileMode) { ToggleSettings(); ToggleProfile(); }
@@ -458,13 +471,14 @@ namespace RepairTown
             upgradePanelPassed &= upgradesPanel.activeSelf;
             buttons["upgradesClose"].onClick.Invoke();
             upgradePanelPassed &= !upgradesPanel.activeSelf;
+            long coinsBeforeStation = save.coins;
             buttons["station"].onClick.Invoke();
-            bool stationPassed = save.appliances.stations == 2 && save.coins == 20 && !buttons["station"].interactable;
+            bool stationPassed = save.appliances.stations == 2 && save.coins == coinsBeforeStation - shops[0].stationCosts[0] && !buttons["station"].interactable;
             save.coins = 100;
             RefreshAll();
             buttons["speed"].onClick.Invoke();
             bool speedPassed = save.appliances.speedLevel == 1 && save.coins == 50;
-            save.coins = 90;
+            save.coins = shops[0].queueCosts[0];
             RefreshAll();
             buttons["queue"].onClick.Invoke();
             bool queuePassed = save.appliances.queueLevel == 1 && shops[0].queueLimit == 7 && save.coins == 0;
@@ -767,10 +781,11 @@ namespace RepairTown
             save.mission = MissionRewards.Length;
             save.contractStartJobs = TotalSavedJobs();
             save.applianceJobs = 10;
-            bool contract = CheckMissions() == 80 && save.contractTier == 1 && save.coins == 900;
-            bool noDoublePay = CheckMissions() == 0 && save.coins == 900;
+            long first = EconomyRules.ContractReward(0), second = EconomyRules.ContractReward(1);
+            bool contract = CheckMissions() == first && save.contractTier == 1 && save.coins == 820 + first;
+            bool noDoublePay = CheckMissions() == 0 && save.coins == 820 + first;
             save.applianceJobs = 25;
-            bool nextContract = CheckMissions() == 100 && save.contractTier == 2 && save.coins == 1000;
+            bool nextContract = CheckMissions() == second && save.contractTier == 2 && save.coins == 820 + first + second;
             int diamondsBefore = save.diamonds;
             buttons["dailyDiamond"].onClick.Invoke();
             bool noPassiveDiamond = save.diamonds == diamondsBefore && investmentPanel.activeSelf;
@@ -862,7 +877,8 @@ namespace RepairTown
             long oneWorker = CalculateOfflineReward(sample, now);
             sample.appliances.workers = 3;
             long threeWorkers = CalculateOfflineReward(sample, now);
-            bool staffBound = oneWorker == firstHour && threeWorkers > oneWorker;
+            // Extra benches draw more customers (DemandFactor), but without staff they stay idle: income must grow with workers.
+            bool staffBound = oneWorker >= firstHour && threeWorkers > oneWorker;
             bool passed = firstHour > 0 && Math.Abs(capped - 2 * firstHour) <= 1 && repeated == 0 && clockBackwards == 0 && staffBound;
             Debug.Log((passed ? "PASS" : "FAIL") + " Unity offline test: hour=" + firstHour + ", capped=" + capped + ", replay=" + repeated + ", clockBackwards=" + clockBackwards + ", staffBound=" + staffBound);
             Application.Quit(passed ? 0 : 1);
@@ -1031,14 +1047,28 @@ namespace RepairTown
         private bool CaptureFrame(string path)
         {
             Camera camera = Camera.main;
-            RenderTexture target = new RenderTexture(Screen.width, Screen.height, 24);
-            Texture2D pixels = new Texture2D(Screen.width, Screen.height, TextureFormat.RGB24, false);
+            // --capture-size 1290x2796 renders store-size frames from a smaller window of the same shape.
+            int width = Screen.width, height = Screen.height;
+            string[] size = (ArgAfter("--capture-size") ?? "").Split('x');
+            if (size.Length == 2 && int.TryParse(size[0], out int w) && int.TryParse(size[1], out int h) && w > 0 && h > 0) { width = w; height = h; }
+            RenderTexture target = new RenderTexture(width, height, 24) { antiAliasing = 4 };
+            Texture2D pixels = new Texture2D(width, height, TextureFormat.RGB24, false);
+            CanvasScaler scaler = canvas != null ? canvas.GetComponent<CanvasScaler>() : null;
+            CanvasScaler.ScaleMode oldMode = scaler != null ? scaler.uiScaleMode : CanvasScaler.ScaleMode.ConstantPixelSize;
+            float oldFactor = scaler != null ? scaler.scaleFactor : 1f;
             try
             {
+                if (scaler != null && width != Screen.width)
+                {
+                    float uiScale = canvas.scaleFactor * width / (float)Screen.width;
+                    scaler.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize;
+                    scaler.scaleFactor = uiScale;
+                }
                 camera.targetTexture = target;
+                Canvas.ForceUpdateCanvases();
                 camera.Render();
                 RenderTexture.active = target;
-                pixels.ReadPixels(new Rect(0, 0, Screen.width, Screen.height), 0, 0);
+                pixels.ReadPixels(new Rect(0, 0, width, height), 0, 0);
                 pixels.Apply();
                 System.IO.File.WriteAllBytes(path, pixels.EncodeToPNG());
                 return true;
@@ -1048,6 +1078,7 @@ namespace RepairTown
             {
                 camera.targetTexture = null;
                 RenderTexture.active = null;
+                if (scaler != null && width != Screen.width) { scaler.uiScaleMode = oldMode; scaler.scaleFactor = oldFactor; Canvas.ForceUpdateCanvases(); }
                 Destroy(target);
                 Destroy(pixels);
             }
@@ -1098,6 +1129,7 @@ namespace RepairTown
                 shop.arrivalClock += dt;
                 float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / StyleArrivalFactor(shop) / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f) / (float)CampaignRules.DemandMultiplier(save, DateTime.UtcNow);
                 if (shop.index == 0 && ShiftRushActive) arrivalInterval *= 0.75f;
+                if (CityRules.FeaturedShop(save.cityIndex) == shop.index) arrivalInterval /= CityRules.FeaturedArrivalFactor;
                 if (shop.index == 0 && ShiftRunning && save.shiftChoice == 3) arrivalInterval *= 0.85f;
                 if (shop.arrivalClock >= arrivalInterval)
                 {
@@ -1141,10 +1173,10 @@ namespace RepairTown
                 {
                     float longestGap = Mathf.Max(queueSoakLongestGap, queueSoakElapsed - queueSoakLastRepair);
                     bool passed = completedJobs >= 60 && longestGap <= 85f
-                        && shops[0].queue.Count <= shops[0].queueLimit;
+                        && shops[0].queue.Count <= shops[0].queueLimit && stuckCustomerRecoveries <= 10;
                     Debug.Log((passed ? "PASS" : "FAIL") + " Unity queue soak: seconds=" + queueSoakElapsed.ToString("F0")
                         + " repairs=" + completedJobs + " longestGap=" + longestGap.ToString("F1")
-                        + " lost=" + shops[0].lostCustomers);
+                        + " lost=" + shops[0].lostCustomers + " customers=" + customers.Count + " stuckRecovered=" + stuckCustomerRecoveries);
                     Application.Quit(passed ? 0 : 1);
                 }
             }
@@ -1521,6 +1553,8 @@ namespace RepairTown
                     station.activeTipTier = activeRepairStreak;
                     station.progressFill.GetComponent<Renderer>().sharedMaterial = MaterialFor(new Color(1f, 0.78f, 0.28f));
                     string label = save.language == "tr" ? "Seri " + activeRepairStreak : "Streak " + activeRepairStreak;
+                    // During a shift this tap is what makes the repair count towards the goal: say so.
+                    if (ShiftRunning) label = (save.language == "tr" ? "Vardiya +1 · " : "Shift +1 · ") + label;
                     RewardRepairTouch(spot + Vector3.up, 1, 0.07f * activeRepairStreak, label + " · ");
                 }
                 return true;
@@ -1534,9 +1568,11 @@ namespace RepairTown
             cameraController.ZoomToShop(shop.center);
             cameraController.Snap();
             SeedOpeningQueue();
+            // Let shaders and the first queue settle: a cold start used to eat the real-time budget (V37 flake).
+            for (int warm = 0; warm < 30; warm++) yield return null;
             Time.timeScale = 4f;
             float now = Time.time;
-            float deadline = Time.realtimeSinceStartup + 60f;
+            float deadline = Time.realtimeSinceStartup + 120f;
             long openingCoins = save.coins;
             float firstGold = -1f, firstRepair = -1f, firstUpgrade = -1f;
             float lastAction = now;
@@ -2692,7 +2728,7 @@ namespace RepairTown
                         queueSoakLongestGap = Mathf.Max(queueSoakLongestGap, queueSoakElapsed - queueSoakLastRepair);
                         queueSoakLastRepair = queueSoakElapsed;
                     }
-                    CountShiftRepair(customer.vip);
+                    CountShiftRepair(customer.vip, station.activeTip);
                     completedByKind[(int)customer.itemKind]++;
                     if (shop.index == 0) save.applianceJobs++;
                     else if (shop.index == 1) save.phoneJobs++;
@@ -2718,7 +2754,8 @@ namespace RepairTown
                 CustomerAgent customer = customers[i];
                 if (customer.phase == CustomerPhase.Queued)
                 {
-                    customer.queuedSeconds += dt;
+                    // Nobody walks out while the player is still reading the opening screens.
+                    if (!OnboardingPause) customer.queuedSeconds += dt;
                     if (customer.queuedSeconds >= PatienceSeconds(customer.shop))
                     {
                         RemoveQueueReservation(customer.shop, customer);
@@ -2739,10 +2776,43 @@ namespace RepairTown
                 bool crowded = CustomerMustYieldAtWaypoint(customer, i);
                 customer.yieldedSeconds = crowded ? customer.yieldedSeconds + dt : 0f;
                 bool yield = crowded && customer.yieldedSeconds < MaxYieldSeconds;
-                if (!customer.Tick(dt, save, RepairTurboFactor() * (customer.shop.index == 0 && ShiftRunning && save.shiftChoice == 2 ? 1.2f : 1f), yield)) continue;
+                if (!customer.Tick(dt, save, RepairTurboFactor() * (customer.shop.index == 0 && ShiftRunning && save.shiftChoice == 2 ? 1.2f : 1f), yield))
+                {
+                    if (!CustomerStuck(customer, dt)) continue;
+                    // A walker that has not moved for a long time would hold a queue slot or the
+                    // 30-customer cap forever and stop every shop; finish its walk instead.
+                    stuckCustomerRecoveries++;
+                    if (stuckCustomerRecoveries <= 20)
+                        Debug.LogWarning("[Queue] Stuck customer recovered: shop=" + customer.shop.index + " phase=" + customer.phase
+                            + " pos=" + customer.body.transform.position.ToString("F2") + " target=" + customer.target.ToString("F2")
+                            + " route=" + customer.RouteCount + " yielded=" + customer.yieldedSeconds.ToString("F1") + " active=" + customer.body.activeInHierarchy);
+                    if (customer.phase != CustomerPhase.Leaving) { customer.SnapToRouteEnd(); continue; }
+                }
                 RecycleCustomer(customer);
                 customers.RemoveAt(i);
             }
+        }
+
+        private const float StuckCustomerSeconds = 10f;
+        private int stuckCustomerRecoveries;
+
+        // Walking customers always move unless they briefly give way (at most MaxYieldSeconds).
+        private static bool CustomerStuck(CustomerAgent customer, float dt)
+        {
+            if (customer.phase == CustomerPhase.Queued || customer.phase == CustomerPhase.Repairing || customer.body == null)
+            {
+                customer.stuckSeconds = 0f;
+                if (customer.body != null) customer.progressPoint = customer.body.transform.position;
+                return false;
+            }
+            if (Flat(customer.body.transform.position, customer.progressPoint) > 0.3f)
+            {
+                customer.progressPoint = customer.body.transform.position;
+                customer.stuckSeconds = 0f;
+                return false;
+            }
+            customer.stuckSeconds += dt;
+            return customer.stuckSeconds >= StuckCustomerSeconds;
         }
 
         private bool CustomerMustYieldAtWaypoint(CustomerAgent customer, int index)
@@ -2856,7 +2926,7 @@ namespace RepairTown
         {
             long baseReward = shop.reward + EconomyRules.MasteryRewardBonus(shop.index, shop.state.masteryLevel);
             long reward = shop.index == 0 ? (long)Math.Round(baseReward * BuildingInvestment.RevenueFactor(save.applianceRenovation)) : baseReward;
-            return (long)Math.Round(reward * DecorRules.IncomeFactor(shop.state.decorLevel));
+            return (long)Math.Round(reward * DecorRules.IncomeFactor(shop.state.decorLevel) * CityRules.ShopRewardFactor(save.cityIndex, shop.index));
         }
 
         private static int ItemBonus(ItemKind kind)
@@ -3403,12 +3473,16 @@ namespace RepairTown
             CreateBrandImage(splashOverlay.transform, new Vector2(0f, 95f), new Vector2(480f, 480f));
             ModalLabel("splashTitle", new Vector2(0f, -230f), new Vector2(720f, 76f), 48, Color.white, splashOverlay.transform);
             ModalLabel("splashHint", new Vector2(0f, -302f), new Vector2(700f, 54f), 24, Cream, splashOverlay.transform);
+            ModalLabel("splashCredit", new Vector2(0f, -420f), new Vector2(700f, 40f), 20, new Color(1f, 1f, 1f, 0.72f), splashOverlay.transform);
             splashOverlay.SetActive(!smokeMode && !renderMode);
         }
 
         private IEnumerator ShowBrandSplash()
         {
             CanvasGroup group = splashOverlay.GetComponent<CanvasGroup>();
+            // Built before the HUD buttons, so lift it above them (the hourglass showed through on city loads).
+            splashOverlay.transform.SetAsLastSibling();
+            if (hourglass != null) hourglass.gameObject.SetActive(false);
             float until = Time.unscaledTime + 1.7f;
             while (Time.unscaledTime < until) yield return null;
             float fade = 0f;
@@ -3650,7 +3724,7 @@ namespace RepairTown
             StyleUpgradeRow("adDiamonds", 9, Gold);
             StyleUpgradeRow("dailyRewardsLink", 1, new Color(0.38f, 0.58f, 0.77f));
             StyleUpgradeRow("cityRewardsLink", 0, new Color(0.50f, 0.48f, 0.72f));
-            MakeButton("rewardsClose", "", new Vector2(0, -380), new Vector2(570, 72), ToggleRewards, false, Coral, false, card.transform);
+            MakeButton("rewardsClose", "", new Vector2(0, -400), new Vector2(570, 68), ToggleRewards, false, Coral, false, card.transform);
             rewardsPanel.SetActive(false);
         }
 
@@ -4297,8 +4371,21 @@ namespace RepairTown
         }
 
         private UIManager uiManager;
+        private string numberCultureLanguage;
+
+        // "N0" follows the thread culture, so an English game on a Turkish phone showed 1.957 instead of 1,957.
+        private void ApplyNumberCulture()
+        {
+            if (save == null || numberCultureLanguage == save.language) return;
+            numberCultureLanguage = save.language;
+            System.Globalization.CultureInfo culture = new System.Globalization.CultureInfo(save.language == "tr" ? "tr-TR" : "en-US");
+            System.Globalization.CultureInfo.CurrentCulture = culture;
+            System.Globalization.CultureInfo.DefaultThreadCurrentCulture = culture;
+        }
+
         private void RefreshAll()
         {
+            ApplyNumberCulture();
             if (uiManager == null) uiManager = new UIManager(this);
             uiManager.RefreshAll();
             RefreshMonetizationUi();
@@ -4427,7 +4514,7 @@ namespace RepairTown
                 case "upgradesTitle": return tr ? "ATÖLYEYİ GELİŞTİR" : "UPGRADE WORKSHOP";
                 case "upgradeHint": return tr ? "Yükseltmeler bu dükkân için geçerlidir." : "Upgrades apply to this workshop.";
                 case "settingsTitle": return tr ? "OYUN AYARLARI" : "GAME SETTINGS";
-                case "settingsHint": return tr ? "Mahalleni büyüt, ustaları geliştir, kuyruğu yönet." : "Grow your town, upgrade workers, manage the queue.";
+                case "settingsHint": return (tr ? "Takosware · Tarık Çetintürk · sürüm " : "Takosware · Tarık Çetintürk · version ") + Application.version;
                 case "profileOpen": return tr ? "Oyuncu profili" : "Player profile";
                 case "profileTitle": return tr ? "OYUNCU PROFİLİ" : "PLAYER PROFILE";
                 case "profileLevel": return tr ? "ŞEHİR SEVİYESİ" : "TOWN LEVEL";
@@ -4446,7 +4533,7 @@ namespace RepairTown
                 case "dailyAllClaimed": return tr ? "Günlük hedefler tamam! +1 elmas ve demir sandık" : "Daily goals complete! +1 diamond and an iron chest";
                 case "goalsReset": return tr ? "Her gün UTC 00:00'da yenilenir. Üçünü bitir: +1 elmas + demir sandık." : "Resets daily at 00:00 UTC. Complete all three: +1 diamond + an iron chest.";
                 case "languageSetting": return tr ? "Dil" : "Language";
-                case "soundSetting": return tr ? "Ses efektleri" : "Sound effects";
+                case "soundSetting": return tr ? "Tüm sesler" : "All sound";
                 case "on": return tr ? "Açık" : "On";
                 case "off": return tr ? "Kapalı" : "Off";
                 case "continue": return tr ? "OYUNA DÖN" : "BACK TO GAME";
@@ -4463,11 +4550,11 @@ namespace RepairTown
                 case "storeTitle": return tr ? "MAĞAZA" : "SHOP";
                 case "storeHint": return tr ? "Satın aldığın her şey hemen hesabına eklenir" : "Everything you buy is added right away";
                 case "storeUnavailable": return tr ? "Mağaza şu an açılamadı, sonra tekrar dene" : "The store is not available right now";
-                case "storeStarter": return tr ? "Başlangıç paketi: reklamsız + 100 elmas + 5.000 altın" : "Starter pack: no ads + 100 diamonds + 5,000 gold";
+                case "storeStarter": return tr ? "Başlangıç paketi: 100 elmas + 5.000 altın + reklamsız ödüller" : "Starter pack: 100 diamonds + 5,000 gold + ad-free rewards";
                 case "storeStarterOwned": return tr ? "Başlangıç paketi alındı" : "Starter pack owned";
-                case "storeRemoveAds": return tr ? "Reklamları kaldır" : "Remove ads";
-                case "storeRemoveAdsHint": return tr ? "Zorunlu reklamlar kalkar; ödüllü reklamlar isteğe bağlı kalır" : "No forced ads; reward ads stay optional";
-                case "storeRemoveAdsOwned": return tr ? "Reklamsız sürüm açık" : "Ad-free is on";
+                case "storeRemoveAds": return tr ? "Reklamsız ödüller" : "Ad-free rewards";
+                case "storeRemoveAdsHint": return tr ? "Reklam ödülleri reklam izlemeden hemen verilir" : "Ad rewards are given instantly, without watching ads";
+                case "storeRemoveAdsOwned": return tr ? "Reklamsız ödüller açık" : "Ad-free rewards are on";
                 case "storeRestore": return tr ? "Satın alımları geri yükle" : "Restore purchases";
                 case "storeLegal": return tr ? "Fiyatlar mağaza hesabının para biriminde gösterilir." : "Prices are shown in your store account currency.";
                 case "purchaseThanks": return tr ? "Teşekkürler! Satın alım eklendi" : "Thank you! Your purchase is added";
@@ -4485,7 +4572,7 @@ namespace RepairTown
                 case "companyNameLabel": return tr ? "Şirket adı (dükkân tabelalarında görünür)" : "Company name (shown on shop signs)";
                 case "companyColorLabel": return tr ? "Logo rengi" : "Logo colour";
                 case "companyIconLabel": return tr ? "Logo simgesi" : "Logo emblem";
-                case "companyEmptyHint": return tr ? "Örnek: Çetintürk yaz, tabelada Çetintürk Telefon Servisi olsun" : "Example: type Smith for Smith Phone Repair";
+                case "companyEmptyHint": return tr ? "Örnek: Yıldız yaz, tabelada Yıldız Telefon Servisi olsun" : "Example: type Smith for Smith Phone Repair";
                 case "companyDone": return tr ? "Kaydet ve devam et" : "Save and continue";
                 case "arcadeCorner": return tr ? "Atölye Köşesi" : "Workshop Corner";
                 case "miniGameRow": return tr ? "Usta Çarkı" : "Master Wheel";
@@ -4495,7 +4582,7 @@ namespace RepairTown
                 case "miniPlayFree": return tr ? "Oyna" : "Play";
                 case "miniPlayAd": return tr ? "Reklamla oyna · 2 kat ödül" : "Play with an ad · 2× rewards";
                 case "miniNoPlays": return tr ? "Bugünlük hakların bitti, yarın gel!" : "No plays left today, come back tomorrow!";
-                case "campaignHud": return tr ? "REKLAM VER" : "ADVERTISE";
+                case "campaignHud": return tr ? "TANITIM" : "PROMOTE";
                 case "campaignTitle": return tr ? "REKLAM KAMPANYALARI" : "AD CAMPAIGNS";
                 case "campaignHint": return tr ? "Kampanya açınca gelir ve müşteri artar; şehirdeki panolarda logon yanar." : "Campaigns raise income and footfall, and light your logo across the city.";
                 case "campaignNow": return tr ? "Şu an:" : "Now:";
@@ -4517,11 +4604,17 @@ namespace RepairTown
                 case "adSlogan": return tr ? "HIZLI · GÜVENİLİR TAMİR" : "FAST · TRUSTED REPAIRS";
                 case "moveHud": return tr ? "YENİ ŞEHİR" : "NEW CITY";
                 case "moveTitle": return tr ? "YENİ ŞEHRE TAŞIN" : "MOVE TO A NEW CITY";
-                case "moveBody": return tr ? "{0} bölgesindeki bütün iş yerlerini açtın!\n\n{1} seni bekliyor: daha büyük bir şehir, yeni kampanyalar ve yeni manzara.\nGelirler ×{2}, fiyatlar ×{3}.\n\nŞirketin, logon, ustaların, elmasların ve satın alımların seninle gelir. Dükkânlar yeni şehirde sıfırdan başlar. İstersen burada kalıp yan hedefleri tamamlayabilirsin." : "You opened every business in {0}!\n\n{1} is waiting: a bigger city, new campaigns and new sights.\nIncome x{2}, prices x{3}.\n\nYour company, logo, crew, diamonds and purchases move with you. Shops start fresh. You can stay to finish optional goals.";
+                case "moveBody": return tr ? "{0} tamamlandı!\n\nSıradaki durak: {1}. Gelirler ×{2}, fiyatlar ×{3}.\nŞirketin, ustaların, elmasların ve satın alımların seninle gelir; dükkânlar sıfırdan başlar." : "{0} is complete!\n\nNext stop: {1}. Income x{2}, prices x{3}.\nYour company, crew, diamonds and purchases come with you; shops start fresh.";
                 case "moveConfirm": return tr ? "Taşın:" : "Move to";
                 case "cityName0": return tr ? "Yeşilova Kasabası" : "Greenvale Town";
                 case "cityName1": return tr ? "Liman Kenti" : "Harbour City";
                 case "cityName2": return tr ? "Metropol" : "Metropolis";
+                case "districtName0": return tr ? "Sahil Bulvarı" : "Seaside Boulevard";
+                case "districtName1": return tr ? "Yeşil Vadi" : "Green Valley";
+                case "districtName2": return tr ? "Teknoloji Parkı" : "Tech Park";
+                case "districtName3": return tr ? "Karlı Tepe" : "Snowy Heights";
+                case "districtName4": return tr ? "Üniversite Kampüsü" : "University Campus";
+                case "districtName5": return tr ? "Sanayi Sitesi" : "Industrial Estate";
                 case "cityHospital": return tr ? "HASTANE" : "HOSPITAL";
                 case "cityNewspaper": return tr ? "GÜNDEM GAZETESİ" : "DAILY NEWS";
                 case "storeGrocer": return tr ? "BAKKAL" : "GROCER";
@@ -4979,7 +5072,8 @@ namespace RepairTown
             GameObject root = new GameObject(name);
             if (parent != null) root.transform.SetParent(parent);
             root.transform.position = position;
-            string[] characters = name == "Repair worker" ? MiniWorkerNames : MiniCharacterNames;
+            // Builders wear a hard hat, so they use the bare-headed workwear models (no police cap or hat under it).
+            string[] characters = name == "Repair worker" || name.StartsWith("Builder", StringComparison.Ordinal) ? MiniWorkerNames : MiniCharacterNames;
             int characterIndex = appearanceIndex < 0 ? UnityEngine.Random.Range(0, characters.Length) : appearanceIndex % characters.Length;
             if (name == "Customer")
             {

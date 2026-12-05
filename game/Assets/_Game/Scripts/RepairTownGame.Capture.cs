@@ -13,7 +13,7 @@ namespace RepairTown
 
         private System.Collections.IEnumerator RunStoreShowcase()
         {
-            string folder = System.IO.Path.Combine(Environment.CurrentDirectory, "Artifacts", "Screenshots", "v37-store");
+            string folder = System.IO.Path.Combine(Environment.CurrentDirectory, "Artifacts", "Screenshots", "store-" + save.language + (ArgAfter("--capture-size") != null ? "-" + ArgAfter("--capture-size") : ""));
             System.IO.Directory.CreateDirectory(folder);
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = gameCamera;
@@ -146,6 +146,8 @@ namespace RepairTown
                     ShowCourierPackage();
                     break;
                 case "login": OpenLoginCalendar(); break;
+                case "move": moveCityPanel.SetActive(true); RefreshAll(); break;
+                case "district": Notice(DistrictSpecialtyText(save.cityIndex)); break;
                 case "diamondChest": RevealChest(BoxRules.Diamond); break;
                 case "resale": GoToResaleStore(0); cameraController.Snap(); break;
                 case "refit":

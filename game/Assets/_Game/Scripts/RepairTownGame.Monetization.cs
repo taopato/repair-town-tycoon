@@ -244,7 +244,7 @@ namespace RepairTown
 
             int adsLeft = MonetizationRules.DiamondAdsLeft(save, now);
             labels["adDiamonds"].text = adsLeft > 0 ? T("adDiamonds") + "  (" + adsLeft + "/" + MonetizationRules.DiamondAdsPerDay + ")" : T("adDiamondsDone");
-            buttons["adDiamonds"].interactable = adsLeft > 0 && AdService.RewardedReady;
+            buttons["adDiamonds"].interactable = adsLeft > 0 && RewardReady;
             labels["settingsPrivacy"].text = T("privacyRow");
 
             labels["storeTitle"].text = T("storeTitle");
@@ -268,8 +268,8 @@ namespace RepairTown
             labels["offlineBody"].text = (tr ? "Sen yokken kazanılan altın" : "Gold earned while away")
                 + (waiting > 0 ? (tr ? "\nMüşteriler sırada: " : "\nCustomers waiting: ") + waiting : "");
             labels["offlineAmount"].text = "+" + offlineEarned.ToString("N0") + " " + T("coins");
-            labels["offlineDouble"].text = AdService.RewardedReady ? (tr ? "Reklam · 2× ödül ve 4 sa kazanç" : "Ad · 2× reward and 4 h boost") : T("adLoading");
-            buttons["offlineDouble"].interactable = AdService.RewardedReady && !offlineDoubled;
+            labels["offlineDouble"].text = RewardReady ? (tr ? "Reklam · 2× ödül ve 4 sa kazanç" : "Ad · 2× reward and 4 h boost") : T("adLoading");
+            buttons["offlineDouble"].interactable = RewardReady && !offlineDoubled;
             labels["offlineCollect"].text = T("offlineCollect");
             RefreshLotBubbleText();
         }

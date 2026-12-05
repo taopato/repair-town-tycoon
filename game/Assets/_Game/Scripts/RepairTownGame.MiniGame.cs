@@ -269,7 +269,7 @@ namespace RepairTown
                 ? (save.language == "tr" ? "Seri ×" : "Streak ×") + Mathf.Max(1, miniSeries) + "  ·  " + miniScore
                 : miniResult;
             labels["miniPlay"].text = free > 0 ? T("miniPlayFree") + "  (" + free + ")" : ads > 0 ? T("miniPlayAd") : T("miniNoPlays");
-            buttons["miniPlay"].interactable = !miniRunning && !miniAdPending && (free > 0 || (ads > 0 && AdService.RewardedReady));
+            buttons["miniPlay"].interactable = !miniRunning && !miniAdPending && (free > 0 || (ads > 0 && RewardReady));
             labels["miniClose"].text = T("continue");
         }
     }

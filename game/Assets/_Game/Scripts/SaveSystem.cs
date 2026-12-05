@@ -149,10 +149,31 @@ namespace RepairTown
 
     public static class SaveSystem
     {
+        // Set when both the save and its backup were unreadable: the broken files were kept under this name
+        // (the next autosave would otherwise overwrite them) so support can still recover the progress.
+        public static string LastQuarantinePath;
+
         public static GameSave Load(string path, int maxStations, int maxWorkers, int completedMissionCount)
         {
-            GameSave loaded = ReadOne(path, maxStations, maxWorkers, completedMissionCount);
-            return loaded ?? ReadOne(path + ".bak", maxStations, maxWorkers, completedMissionCount);
+            LastQuarantinePath = null;
+            GameSave loaded = ReadOne(path, maxStations, maxWorkers, completedMissionCount)
+                ?? ReadOne(path + ".bak", maxStations, maxWorkers, completedMissionCount);
+            if (loaded == null && (File.Exists(path) || File.Exists(path + ".bak"))) Quarantine(path);
+            return loaded;
+        }
+
+        private static void Quarantine(string path)
+        {
+            try
+            {
+                string stamp = DateTime.UtcNow.ToString("yyyyMMdd-HHmmss");
+                string target = path + ".corrupt-" + stamp;
+                if (File.Exists(path)) File.Copy(path, target, true);
+                if (File.Exists(path + ".bak")) File.Copy(path + ".bak", target + ".bak", true);
+                LastQuarantinePath = target;
+                Debug.LogWarning("Save and backup unreadable; kept a copy at " + target);
+            }
+            catch (Exception error) { Debug.LogWarning("Could not keep the unreadable save: " + error.Message); }
         }
 
         private static GameSave ReadOne(string path, int maxStations, int maxWorkers, int completedMissionCount)

@@ -34,6 +34,9 @@ namespace RepairTown
             public bool lucky;
             public bool urgentSaved;
             public Vector3 baseScale = Vector3.one;
+            // Watchdog: where the customer last made real progress, and for how long it has not.
+            public Vector3 progressPoint;
+            public float stuckSeconds;
             private readonly Queue<Vector3> route = new Queue<Vector3>();
             private bool paid;
             private float age;
@@ -44,6 +47,21 @@ namespace RepairTown
                 route.Clear();
                 for (int i = 1; i < points.Length; i++) route.Enqueue(points[i]);
                 target = points[0];
+            }
+
+            // Recovery for a walk that stopped making progress: jump to the end of the route so the
+            // normal arrival logic (queue, bench or exit) runs on the next tick.
+            public int RouteCount => route.Count;
+            private const float WaypointReach = 0.3f;
+
+            public void SnapToRouteEnd()
+            {
+                Vector3 end = target;
+                while (route.Count > 0) end = route.Dequeue();
+                target = end;
+                body.transform.position = end;
+                progressPoint = end;
+                stuckSeconds = 0f;
             }
 
             public void PlaceAt(Vector3 point)
@@ -89,14 +107,17 @@ namespace RepairTown
                 Vector3 direction = target - body.transform.position;
                 direction.y = 0f;
                 float distance = direction.magnitude;
-                if (distance <= 0.04f && route.Count > 0)
+                // Waypoints on the way and the exit are shared by several shops; the crowd push keeps two
+                // walkers a little apart there, so they count as reached from a short distance. Only the
+                // final queue slot and the bench need to be hit exactly.
+                if (distance <= WaypointReach && route.Count > 0)
                 {
                     target = route.Dequeue();
                     direction = target - body.transform.position;
                     direction.y = 0f;
                     distance = direction.magnitude;
                 }
-                if (distance > 0.04f)
+                if (distance > (route.Count == 0 && phase == CustomerPhase.Leaving ? WaypointReach : 0.04f))
                 {
                     if (waitAtWaypoint)
                     {

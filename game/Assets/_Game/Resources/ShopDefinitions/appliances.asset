@@ -19,6 +19,6 @@ MonoBehaviour:
   reward: 15
   baseQueueLimit: 5
   unlockCost: 0
-  queueCosts: 5a000000dc000000i
-  stationCosts: 3c0000008c000000i
-  speedCosts: 3200000064000000b4000000i
+  queueCosts: 640000005e010000i
+  stationCosts: 46000000dc000000i
+  speedCosts: 320000007800000004010000i

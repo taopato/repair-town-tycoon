@@ -106,6 +106,8 @@ namespace RepairTown
             knob.sprite = DiscSprite();
             knob.color = Teal;
             slider.handleRect = handle;
+            // The slider stretches the handle to the 58-high root; -14 keeps the knob a 44x44 circle, not an ellipse.
+            handle.sizeDelta = new Vector2(44, -14);
             slider.targetGraphic = knob;
             // This large transparent raycast target makes the whole track usable on a phone.
             root.gameObject.AddComponent<Image>().color = Color.clear;

@@ -131,7 +131,10 @@ namespace RepairTown
 
         private void StartAds()
         {
+            // Still the documented switch in this plugin version; kept until callbacks move to MobileAdsEventExecutor.
+#pragma warning disable CS0618
             MobileAds.RaiseAdEventsOnUnityMainThread = true;
+#pragma warning restore CS0618
             // Consent first (EEA/UK and US states); ads start once the form says ads may be requested.
             ConsentInformation.Update(new ConsentRequestParameters(), updateError => Post(() =>
             {

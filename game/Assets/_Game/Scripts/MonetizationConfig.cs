@@ -8,19 +8,21 @@ namespace RepairTown
     {
         public const string AndroidRewardedId = "";
         public const string IosRewardedId = "";
-        public const string PrivacyPolicyUrl = "https://control.builtwhys.space/repairtown/api/privacy";
+        public const string PrivacyPolicyUrl = "https://takosware.com/repairtown/privacy/";
 
         private const string TestAndroidRewarded = "ca-app-pub-3940256099942544/5224354917";
         private const string TestIosRewarded = "ca-app-pub-3940256099942544/1712485313";
 
         public static string RewardedUnitId { get { return Pick(AndroidRewardedId, IosRewardedId, TestAndroidRewarded, TestIosRewarded); } }
 
-        // Null when the Android store bundle may be built.
-        public static string StoreReleaseProblem()
+        // Null when the store build for this platform may be made (Android bundle or iOS Xcode project).
+        public static string StoreReleaseProblem(bool ios = false)
         {
-            if (string.IsNullOrEmpty(AndroidRewardedId))
-                return "fill AndroidRewardedId in MonetizationConfig.cs with your AdMob rewarded ad unit ID.";
-            if (AndroidRewardedId.Contains("3940256099942544"))
+            string id = ios ? IosRewardedId : AndroidRewardedId;
+            string field = ios ? "IosRewardedId" : "AndroidRewardedId";
+            if (string.IsNullOrEmpty(id))
+                return "fill " + field + " in MonetizationConfig.cs with your AdMob rewarded ad unit ID.";
+            if (id.Contains("3940256099942544"))
                 return "MonetizationConfig still uses Google's test ad units.";
             if (!PrivacyPolicyUrl.StartsWith("https://"))
                 return "set PrivacyPolicyUrl in MonetizationConfig.cs to the public https privacy policy page.";

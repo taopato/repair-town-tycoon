@@ -105,7 +105,7 @@ namespace RepairTown.Tests
             int[] costs = { 50, 100, 180 };
             Assert.That(EconomyRules.SpeedCost(costs, 0), Is.EqualTo(50));
             Assert.That(EconomyRules.SpeedCost(costs, 2), Is.EqualTo(180));
-            Assert.That(EconomyRules.SpeedCost(costs, 3), Is.EqualTo(261));
+            Assert.That(EconomyRules.SpeedCost(costs, 3), Is.EqualTo(288));
             for (int level = 3; level < EconomyRules.MaxSpeedLevel; level++)
                 Assert.That(EconomyRules.SpeedCost(costs, level), Is.GreaterThan(EconomyRules.SpeedCost(costs, level - 1)));
             GameSave save = new GameSave { coins = 1000000 };

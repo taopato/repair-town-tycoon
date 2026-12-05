@@ -96,6 +96,15 @@ namespace RepairTown
             if (report && hatMesh != null)
                 Debug.Log("Hard hat at " + headHeight.ToString("F2") + " m, shell " + hatMesh.bounds.size + ", surface=" + hatMesh.sharedMaterial.GetFloat("_Surface") + ", queue=" + hatMesh.sharedMaterial.renderQueue);
             if (headHeight < 1.25f || headHeight > 2.25f) return false;
+            // The hat must sit on a bare-headed workwear model, never on top of another hat (V37 police-cap bug).
+            Transform body = hat.transform.parent;
+            while (body.parent != null && !body.name.StartsWith("Builder", StringComparison.Ordinal)) body = body.parent;
+            bool bareHead = false;
+            foreach (Transform part in body.GetComponentsInChildren<Transform>(true))
+                foreach (string model in MiniWorkerNames)
+                    if (part.name.StartsWith(model, StringComparison.Ordinal)) bareHead = true;
+            if (report) Debug.Log("Builder model bare-headed: " + bareHead);
+            if (!bareHead) return false;
             if (hatMesh == null || hatMesh.bounds.size.y < 0.19f || hatMesh.bounds.size.x < 0.52f) return false;
             Material material = hatMesh.sharedMaterial;
             return material.shader.name == "Universal Render Pipeline/Lit"

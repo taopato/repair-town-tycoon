@@ -163,8 +163,9 @@ namespace RepairTown
             SettingsSection(card, "settingsSectionLanguage", 140f, 110f);
             Move("settingsLanguageLabel", new Vector2(-250f, 140f), new Vector2(210f, 40f));
             labels["settingsLanguageLabel"].alignment = TextAnchor.MiddleLeft;
-            MoveButton("settingsTurkish", new Vector2(40f, 140f), new Vector2(220f, 66f));
-            MoveButton("settingsEnglish", new Vector2(270f, 140f), new Vector2(220f, 66f));
+            // Both buttons stay inside the 760-wide section (English used to stick out of the right edge).
+            MoveButton("settingsTurkish", new Vector2(12f, 140f), new Vector2(214f, 66f));
+            MoveButton("settingsEnglish", new Vector2(246f, 140f), new Vector2(214f, 66f));
 
             bool haptics = Haptics.Supported || Application.isEditor;
             SettingsSection(card, "settingsSectionSound", -25f, 190f);

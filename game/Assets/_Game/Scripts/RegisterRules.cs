@@ -50,7 +50,7 @@ namespace RepairTown
         {
             if (secondsAway <= 0d) return 0;
             double seconds = Math.Min(EconomyRules.MaxOfflineSeconds, secondsAway);
-            long raw = (long)Math.Floor(seconds * IncomePerSecond(shopIndex, shop, tuning) * EconomyRules.OfflineEfficiency);
+            long raw = (long)Math.Floor(seconds * IncomePerSecond(shopIndex, shop, tuning) * EconomyRules.OfflineEfficiency * CityRules.ShopRewardFactor(cityIndex, shopIndex));
             return CityRules.ScaleReward(raw, cityIndex);
         }
 

@@ -21,7 +21,7 @@ namespace RepairTown
         public const int MaxSpeedLevel = 10;
         public const int MaxOfflineSeconds = 7200;
         public const double OfflineEfficiency = 0.25d;
-        public const double SpeedCostGrowth = 1.45d;
+        public const double SpeedCostGrowth = 1.6d;
         public const float DemandPerExtraStation = 0.35f;
         public const float DemandPerSpeedLevel = 0.12f;
         public const float DemandPerMasteryLevel = 0.05f;
@@ -30,7 +30,7 @@ namespace RepairTown
 
         public static long ContractGoal(int tier) { return 10L + 5L * tier; }
 
-        public static int ContractReward(int tier) { return 80 + 20 * tier; }
+        public static int ContractReward(int tier) { return 150 + 60 * tier; }
 
         // Speed levels past the asset's three hand-set prices continue on a steady curve.
         public static long SpeedCost(int[] costs, int level)

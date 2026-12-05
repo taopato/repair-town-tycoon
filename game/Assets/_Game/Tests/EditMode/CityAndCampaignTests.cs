@@ -22,6 +22,49 @@ namespace RepairTown.Tests
         }
 
         [Test]
+        public void City_DistrictsAfterTheMetropolisChangeTheFeaturedTrade()
+        {
+            for (int city = 0; city < CityRules.TierCount; city++)
+            {
+                Assert.AreEqual(-1, CityRules.FeaturedShop(city));
+                Assert.AreEqual(1d, CityRules.ShopRewardFactor(city, 1), 1e-9);
+            }
+            var featured = new System.Collections.Generic.HashSet<int>();
+            for (int city = CityRules.TierCount; city < CityRules.TierCount + CityRules.DistrictCount; city++)
+                featured.Add(CityRules.FeaturedShop(city));
+            Assert.AreEqual(4, featured.Count, "every trade gets a district");
+            for (int city = CityRules.TierCount; city < 40; city++)
+            {
+                Assert.AreNotEqual(CityRules.FeaturedShop(city), CityRules.FeaturedShop(city + 1), "city " + city);
+                int shop = CityRules.FeaturedShop(city);
+                Assert.AreEqual(CityRules.FeaturedRewardFactor, CityRules.ShopRewardFactor(city, shop), 1e-9);
+                Assert.AreEqual(1d, CityRules.ShopRewardFactor(city, (shop + 1) % 4), 1e-9);
+            }
+            Assert.AreEqual(0, CityRules.DistrictRound(CityRules.TierCount + CityRules.DistrictCount - 1));
+            Assert.AreEqual(1, CityRules.DistrictRound(CityRules.TierCount + CityRules.DistrictCount));
+        }
+
+        [Test]
+        public void City_LateCitiesNeverOverflowAndHudStaysShort()
+        {
+            for (int city = 0; city <= 60; city++)
+            {
+                Assert.Greater(CityRules.ScaleCost(7500, city), 0, "city " + city);
+                Assert.Greater(CityRules.ScaleReward(2500, city), 0, "city " + city);
+                Assert.Greater(RegisterRules.ManagerPrice(3, city), 0, "city " + city);
+                foreach (int cost in CityRules.ScaleCosts(new[] { 120, 1200, 7500 }, city)) Assert.Greater(cost, 0, "city " + city);
+            }
+            Assert.AreEqual(CityRules.ScaleCost(100, CityRules.MaxScaledCity), CityRules.ScaleCost(100, CityRules.MaxScaledCity + 9));
+            Assert.AreEqual(long.MaxValue, CityRules.ToLong(1e30));
+            var en = System.Globalization.CultureInfo.GetCultureInfo("en-US");
+            Assert.AreEqual("99,999", CityRules.Compact(99999, en));
+            Assert.AreEqual("123K", CityRules.Compact(123456, en));
+            Assert.AreEqual("1.23M", CityRules.Compact(1234567, en));
+            Assert.AreEqual("12.3B", CityRules.Compact(12345678901, en));
+            Assert.LessOrEqual(CityRules.Compact(long.MaxValue, en).Length, 6);
+        }
+
+        [Test]
         public void City_MovingKeepsTheCompanyAndResetsTheShops()
         {
             GameSave save = new GameSave { coins = 999999, diamonds = 77, companyName = "Çetintürk", logoColor = 3, removeAds = true };
@@ -33,6 +76,9 @@ namespace RepairTown.Tests
             Assert.IsFalse(CityRules.CanMove(save));
             save.city.furnishings.unlocked = true;
             save.workerNames.Add("Usta Ali");
+            save.tills[1] = 300;
+            save.managers[1] = true;
+            save.buildUntilUtcTicks[0] = Now.AddMinutes(3).Ticks;
             Assert.IsTrue(CityRules.CanMove(save));
             CityRules.MoveToNextCity(save);
             Assert.AreEqual(1, save.cityIndex);
@@ -46,6 +92,9 @@ namespace RepairTown.Tests
             Assert.IsFalse(save.phones.unlocked);
             Assert.IsFalse(CityRules.CanMove(save));
             Assert.AreEqual(CityRules.ScaleCost(CityRules.StartCoins, 1), save.coins);
+            Assert.AreEqual(0, save.tills[1]);
+            Assert.IsFalse(save.managers[1]);
+            Assert.AreEqual(0, save.buildUntilUtcTicks[0]);
         }
 
         [Test]
