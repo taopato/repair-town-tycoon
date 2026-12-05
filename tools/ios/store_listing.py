@@ -27,10 +27,14 @@ AGE_NONE = (
     "alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "medicalOrTreatmentInformation",
     "profanityOrCrudeHumor", "sexualContentGraphicAndNudity", "sexualContentOrNudity", "horrorOrFearThemes",
     "matureOrSuggestiveThemes", "violenceCartoonOrFantasy", "violenceRealisticProlongedGraphicOrSadistic",
-    "violenceRealistic", "gunsOrOtherWeapons", "healthOrWellnessTopics",
+    "violenceRealistic", "gunsOrOtherWeapons",
 )
-AGE_FALSE = ("gambling", "unrestrictedWebAccess", "lootBox", "messagingAndChat", "userGeneratedContent",
-             "parentalControls", "ageAssurance")
+AGE_FALSE = ("gambling", "unrestrictedWebAccess", "messagingAndChat", "userGeneratedContent", "parentalControls",
+             "ageAssurance", "socialMedia", "socialMediaAgeRestricted", "sharedLocation", "datingAndRelationships",
+             "healthOrWellnessTopics")
+# Paid gold chests give random rewards (odds shown in game), so they count as loot boxes. Ads are rewarded only.
+AGE_TRUE = ("advertising", "lootBox")
+NOT_AVAILABLE = {"CHN"}  # mainland China needs a game licence
 ERRORS = []
 
 
@@ -180,15 +184,23 @@ def ensure_age_rating(app):
             attrs[key] = "NONE"
         elif key in AGE_FALSE:
             attrs[key] = False
-    if "advertising" in current:
-        attrs["advertising"] = True
-    if "kidsAgeBand" in current:
-        attrs["kidsAgeBand"] = None
+        elif key in AGE_TRUE:
+            attrs[key] = True
     unknown = [k for k, v in current.items() if k not in attrs and v is None]
-    if unknown:
-        print("Age rating: unanswered keys left for review:", unknown)
-    call("PATCH", f"/v1/ageRatingDeclarations/{age['id']}",
-         {"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": attrs}})
+    print("Age rating: left empty (overrides/optional):", unknown)
+    for _ in range(4):
+        try:
+            call("PATCH", f"/v1/ageRatingDeclarations/{age['id']}",
+                 {"data": {"type": "ageRatingDeclarations", "id": age["id"], "attributes": attrs}})
+            break
+        except RuntimeError as error:
+            bad = next((k for k in attrs if k in str(error)), None)
+            if bad is None:
+                raise
+            attrs[bad] = "NONE" if isinstance(attrs[bad], bool) else (attrs[bad] == "FREQUENT")
+            print("Age rating: retry with other type for", bad)
+    else:
+        raise RuntimeError("Age rating PATCH kept failing")
     print("Age rating answered:", len(attrs), "questions")
 
 
@@ -221,6 +233,25 @@ def ensure_free_price(app):
     print("Price: free")
 
 
+def ensure_availability(app):
+    try:
+        if call("GET", f"/v1/apps/{app['id']}/appAvailabilityV2").get("data"):
+            print("Availability already exists")
+            return
+    except RuntimeError as error:
+        if not str(error).startswith("HTTP 404 "):
+            raise
+    territories = [t["id"] for t in pages("/v1/territories?limit=200") if t["id"] not in NOT_AVAILABLE]
+    refs = [{"type": "territoryAvailabilities", "id": "${" + t + "}"} for t in territories]
+    included = [{"type": "territoryAvailabilities", "id": "${" + t + "}", "attributes": {"available": True},
+                 "relationships": {"territory": {"data": {"type": "territories", "id": t}}}} for t in territories]
+    call("POST", "/v2/appAvailabilities", {"data": {"type": "appAvailabilities",
+         "attributes": {"availableInNewTerritories": True},
+         "relationships": {"app": {"data": {"type": "apps", "id": app["id"]}},
+                           "territoryAvailabilities": {"data": refs}}}, "included": included})
+    print("Available in", len(territories), "territories (not in mainland China)")
+
+
 def editable_version(app):
     for version in ios_versions(app["id"]):
         state = version["attributes"].get("appStoreState") or version["attributes"].get("appVersionState")
@@ -236,7 +267,7 @@ def editable_version(app):
 def ensure_version_texts(app):
     version = editable_version(app)
     call("PATCH", f"/v1/appStoreVersions/{version['id']}", {"data": {"type": "appStoreVersions",
-         "id": version["id"], "attributes": {"copyright": META["copyright"]}}})
+         "id": version["id"], "attributes": {"copyright": META["copyright"], "versionString": VERSION}}})
     print("Version", version["attributes"].get("versionString"), "copyright:", META["copyright"])
     existing = {l["attributes"]["locale"]: l for l in pages(f"/v1/appStoreVersions/{version['id']}/appStoreVersionLocalizations")}
     for locale, texts in META["locales"].items():
@@ -323,6 +354,7 @@ def main():
     step("age rating", ensure_age_rating, app)
     step("content rights", ensure_content_rights, app)
     step("price", ensure_free_price, app)
+    step("availability", ensure_availability, app)
     step("version texts", ensure_version_texts, app)
     step("review contact", ensure_review, app)
     step("screenshots", ensure_screenshots, app)
