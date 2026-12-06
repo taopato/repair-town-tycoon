@@ -128,22 +128,31 @@ namespace RepairTown.EditorTools
 #endif
             PlayerSettings.SetScriptingBackend(NamedBuildTarget.Android, ScriptingImplementation.IL2CPP);
             PlayerSettings.Android.targetArchitectures = AndroidArchitecture.ARMv7 | AndroidArchitecture.ARM64;
+            PlayerSettings.Android.targetSdkVersion = (AndroidSdkVersions)36;
             KeepAndroidUnityLibraries();
             PlayerSettings.SetUseDefaultGraphicsAPIs(BuildTarget.Android, true);
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
-            EditorUserBuildSettings.buildAppBundle = true;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
             Directory.CreateDirectory(root);
             string path = Path.Combine(root, "RepairTown-" + PlayerSettings.bundleVersion + "-" + PlayerSettings.Android.bundleVersionCode + ".aab");
-            BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+            bool previousBundleSetting = EditorUserBuildSettings.buildAppBundle;
+            try
             {
-                scenes = new[] { ScenePath },
-                locationPathName = path,
-                target = BuildTarget.Android,
-                options = BuildOptions.None
-            });
-            EditorUserBuildSettings.buildAppBundle = false;
-            if (report.summary.result != BuildResult.Succeeded) throw new Exception("Android store bundle failed: " + report.summary.result);
+                EditorUserBuildSettings.buildAppBundle = true;
+                BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { ScenePath },
+                    locationPathName = path,
+                    target = BuildTarget.Android,
+                    options = BuildOptions.None
+                });
+                if (report.summary.result != BuildResult.Succeeded)
+                    throw new Exception("Android store bundle failed: " + report.summary.result);
+            }
+            finally
+            {
+                EditorUserBuildSettings.buildAppBundle = previousBundleSetting;
+            }
             Debug.Log("Android store bundle ready: " + path);
         }
 
