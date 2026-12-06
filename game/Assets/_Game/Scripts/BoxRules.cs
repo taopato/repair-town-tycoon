@@ -12,6 +12,10 @@ namespace RepairTown
         public static readonly int[] DisplayOrder = { Free, Iron, Gold, Diamond };
         public const int FreeBoxHours = 4;
         public const int FreeBoxAdsPerDay = 2;
+        public const int GoldChestGoldMinutes = 120;
+        public const int GoldChestSpeedMinutes = 15;
+        public const int GoldChestDiamonds = 30;
+        public const int GoldChestDiamondChancePercent = 25;
         public const int SkipHourDiamonds = 20;
         public const int SkipAdsPerDay = 3;
 
@@ -30,7 +34,12 @@ namespace RepairTown
                 case Diamond:
                     return new Reward { goldMinutes = 240, speedMinutes = 30, diamonds = 25 + (roll < 0.30 ? 25 : 0) };
                 case Gold:
-                    return new Reward { goldMinutes = 120, speedMinutes = 15, diamonds = roll < 0.25 ? 30 : 0 };
+                    return new Reward
+                    {
+                        goldMinutes = GoldChestGoldMinutes,
+                        speedMinutes = GoldChestSpeedMinutes,
+                        diamonds = roll < GoldChestDiamondChancePercent / 100d ? GoldChestDiamonds : 0
+                    };
                 case Iron:
                     return new Reward { goldMinutes = 15, speedMinutes = roll < 0.25 ? 5 : 0, diamonds = roll >= 0.85 ? 3 : 0 };
                 case Silver:

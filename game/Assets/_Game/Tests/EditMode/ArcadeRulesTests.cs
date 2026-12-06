@@ -51,5 +51,16 @@ namespace RepairTown.Tests
             }
             Assert.GreaterOrEqual(BoxRules.Open(BoxRules.Diamond, 0.9).diamonds, 25);
         }
+
+        [TestCase(0.2499, 30)]
+        [TestCase(0.25, 0)]
+        public void PaidGoldChest_PaysGuaranteedRewardsAndAtTheAdvertisedDiamondOdds(double roll, int diamonds)
+        {
+            BoxRules.Reward reward = BoxRules.Open(BoxRules.Gold, roll);
+
+            Assert.AreEqual(120, reward.goldMinutes);
+            Assert.AreEqual(15, reward.speedMinutes);
+            Assert.AreEqual(diamonds, reward.diamonds);
+        }
     }
 }

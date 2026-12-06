@@ -44,7 +44,14 @@ namespace RepairTown
                 case "diamondSub": return tr ? "4 sa altın + 25 elmas · %30: +25" : "4 h gold + 25 gems · 30%: +25";
                 case "legend": return tr ? "EFSANEVİ" : "LEGENDARY";
                 case "bundleTitle": return tr ? "3 Altın Sandık" : "3 Gold Chests";
-                case "bundleSub": return tr ? "6 sa altın+hız · her biri %25: 30 elmas" : "6h gold+speed · each 25%: 30 gems";
+                case "bundleSub":
+                    int goldHours = BoxRules.GoldChestGoldMinutes / 60;
+                    int speedMinutes = BoxRules.GoldChestSpeedMinutes;
+                    int diamonds = BoxRules.GoldChestDiamonds;
+                    int chance = BoxRules.GoldChestDiamondChancePercent;
+                    return tr
+                        ? $"Her sandık: {goldHours} sa altın\n+ {speedMinutes} dk hızlı tamir\nElmas: {diamonds} (%{chance}) · 0 (%{100 - chance})"
+                        : $"Each chest: {goldHours} h of gold\n+ {speedMinutes} min repair boost\nGems: {diamonds} ({chance}%) · 0 ({100 - chance}%)";
                 case "goldSmall": return tr ? "4 saatlik altın" : "4 hours of gold";
                 case "goldBig": return tr ? "24 saatlik altın" : "24 hours of gold";
                 case "skipHour": return tr ? "1 saat ileri" : "Skip 1 hour";
@@ -107,9 +114,13 @@ namespace RepairTown
             Ribbon(buttons["shopDiamond"].transform, "shopDiamondTag", new Color(0.45f, 0.32f, 0.78f));
             ((RectTransform)buttons["shopDiamond"].transform.Find("Tile ribbon")).sizeDelta = new Vector2(166f, 36f);
             y -= 318f;
-            Tile("shopBundle", new Vector2(0f, y - 64f), new Vector2(800f, 128f), new Color(0.90f, 0.55f, 0.20f), null, 0, () => PurchaseService.Buy(MonetizationRules.ChestBundle), wide: true);
+            Tile("shopBundle", new Vector2(0f, y - 110f), new Vector2(800f, 220f), new Color(0.90f, 0.55f, 0.20f), null, 0, () => PurchaseService.Buy(MonetizationRules.ChestBundle), wide: true, artWidth: 195f);
             ChestPicture(buttons["shopBundle"].transform, BoxRules.Gold, wideRow: true);
-            y -= 146f;
+            Text chestOdds = labels["shopBundleSub"];
+            chestOdds.color = Navy;
+            chestOdds.fontSize = 24;
+            chestOdds.resizeTextForBestFit = false;
+            y -= 238f;
             y = SectionTitle("shopSectionGold", y);
             Tile("shopGoldSmall", new Vector2(-268f, y - 150f), new Vector2(256f, 300f), new Color(0.99f, 0.82f, 0.38f), CoinSprite(), 3, () => PurchaseService.Buy(MonetizationRules.GoldSmall));
             Tile("shopGoldBig", new Vector2(0f, y - 150f), new Vector2(256f, 300f), new Color(0.98f, 0.70f, 0.24f), CoinSprite(), 6, () => PurchaseService.Buy(MonetizationRules.GoldBig));
@@ -220,7 +231,7 @@ namespace RepairTown
         }
 
         // A tile: coloured top with a picture, then name, detail and a price chip. Wide tiles lay out in a row.
-        private void Tile(string key, Vector2 centre, Vector2 size, Color top, Sprite icon, int iconCount, UnityAction action, bool wide = false)
+        private void Tile(string key, Vector2 centre, Vector2 size, Color top, Sprite icon, int iconCount, UnityAction action, bool wide = false, float artWidth = 0f)
         {
             GameObject obj = new GameObject(key, typeof(RectTransform), typeof(Image), typeof(Button));
             obj.transform.SetParent(shopContent, false);
@@ -241,10 +252,11 @@ namespace RepairTown
 
             RectTransform band = UiPart("Tile top", obj.transform, Vector2.zero, Vector2.zero, RoundedUiSprite(), top);
             band.GetComponent<Image>().type = Image.Type.Sliced;
+            float wideArtWidth = artWidth > 0f ? artWidth : size.y * 1.25f;
             if (wide)
             {
                 band.anchorMin = new Vector2(0f, 0f); band.anchorMax = new Vector2(0f, 1f); band.pivot = new Vector2(0f, 0.5f);
-                band.anchoredPosition = new Vector2(8f, 0f); band.sizeDelta = new Vector2(size.y * 1.25f, -16f);
+                band.anchoredPosition = new Vector2(8f, 0f); band.sizeDelta = new Vector2(wideArtWidth, -16f);
             }
             else
             {
@@ -263,7 +275,7 @@ namespace RepairTown
             price.alignment = TextAnchor.MiddleCenter;
             if (wide)
             {
-                float left = 8f + size.y * 1.25f + 18f;
+                float left = 8f + wideArtWidth + 18f;
                 Stretch(title.rectTransform, left, 210f, size.y * 0.5f, size.y * 0.5f - 6f);
                 Stretch(sub.rectTransform, left, 210f, 6f, size.y * 0.5f - 4f);
                 title.alignment = TextAnchor.LowerLeft; sub.alignment = TextAnchor.UpperLeft;
