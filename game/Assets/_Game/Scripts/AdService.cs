@@ -120,9 +120,11 @@ namespace RepairTown
         private RewardedAd rewarded;
         private bool sdkStarted;
         private bool loadingRewarded;
+        private bool privacyOptionsOpen;
+        private int consentRevision;
         private float retryRewardedAt;
 
-        private bool HasRewarded() { return simulated || (rewarded != null && rewarded.CanShowAd()); }
+        private bool HasRewarded() { return simulated || (!privacyOptionsOpen && ConsentInformation.CanRequestAds() && rewarded != null && rewarded.CanShowAd()); }
 
         private bool NeedsPrivacyOptions()
         {
@@ -153,22 +155,24 @@ namespace RepairTown
             if (sdkStarted || !ConsentInformation.CanRequestAds()) return;
             sdkStarted = true;
             MobileAds.SetiOSAppPauseOnBackground(true);
-            MobileAds.SetRequestConfiguration(new RequestConfiguration { MaxAdContentRating = MaxAdContentRating.PG });
+            MobileAds.SetRequestConfiguration(new RequestConfiguration { MaxAdContentRating = MaxAdContentRating.G });
             MobileAds.Initialize(status => Post(() => retryRewardedAt = 0f));
         }
 
         private void KeepAdsLoaded()
         {
-            if (!sdkStarted || showing) return;
+            if (!sdkStarted || showing || privacyOptionsOpen || !ConsentInformation.CanRequestAds()) return;
             if (rewarded == null && !loadingRewarded && Time.realtimeSinceStartup >= retryRewardedAt) LoadRewarded();
         }
 
         private void LoadRewarded()
         {
             loadingRewarded = true;
+            int revision = consentRevision;
             RewardedAd.Load(MonetizationConfig.RewardedUnitId, new AdRequest(), (ad, error) => Post(() =>
             {
                 loadingRewarded = false;
+                if (revision != consentRevision || !ConsentInformation.CanRequestAds()) { ad?.Destroy(); return; }
                 if (error != null || ad == null) { retryRewardedAt = Time.realtimeSinceStartup + 30f; return; }
                 rewarded = ad;
             }));
@@ -195,9 +199,17 @@ namespace RepairTown
 
         private void OpenPrivacyOptions(Action done)
         {
+            if (privacyOptionsOpen) return;
+            privacyOptionsOpen = true;
+            consentRevision++;
+            rewarded?.Destroy();
+            rewarded = null;
             ConsentForm.ShowPrivacyOptionsForm(error => Post(() =>
             {
+                privacyOptionsOpen = false;
                 if (error != null) Debug.LogWarning("[Ads] Privacy options failed: " + error.Message);
+                StartSdkIfAllowed();
+                retryRewardedAt = 0f;
                 done();
             }));
         }

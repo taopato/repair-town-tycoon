@@ -11,22 +11,24 @@ namespace RepairTown
 
         private void BuildAccountPrivacy()
         {
-            accountPrivacyPanel = ModalCard("Account privacy", new Vector2(760, 880), out Transform card);
-            AddModalHeader(card, new Vector2(0, 367), new Vector2(720, 94));
-            ModalLabel("accountPrivacyTitle", new Vector2(0, 367), new Vector2(640, 64), 34, Color.white, card);
-            ModalLabel("accountPrivacyExplanation", new Vector2(0, 244), new Vector2(670, 142), 24, Road, card);
+            accountPrivacyPanel = ModalCard("Account privacy", new Vector2(760, 940), out Transform card);
+            AddModalHeader(card, new Vector2(0, 398), new Vector2(720, 94));
+            ModalLabel("accountPrivacyTitle", new Vector2(0, 398), new Vector2(640, 64), 34, Color.white, card);
+            ModalLabel("accountPrivacyExplanation", new Vector2(0, 272), new Vector2(670, 142), 24, Road, card);
             MakeButton("accountPolicy", "", new Vector2(0, 129), new Vector2(660, 64),
                 () => Application.OpenURL(MonetizationConfig.PrivacyPolicyUrl), false, Navy, false, card);
             MakeButton("accountAds", "", new Vector2(0, 54), new Vector2(660, 64),
                 () => AdService.ShowPrivacyOptions(() => RefreshAccountPrivacy()), false, Navy, false, card);
-            MakeButton("accountDeletionCode", "", new Vector2(0, -21), new Vector2(660, 64),
+            MakeButton("accountReportAd", "", new Vector2(0, -21), new Vector2(660, 64),
+                ReportInappropriateAd, false, Navy, false, card);
+            MakeButton("accountDeletionCode", "", new Vector2(0, -96), new Vector2(660, 64),
                 CopyAccountDeletionCode, false, Navy, false, card);
-            MakeButton("accountDeletionWeb", "", new Vector2(0, -96), new Vector2(660, 64),
+            MakeButton("accountDeletionWeb", "", new Vector2(0, -171), new Vector2(660, 64),
                 () => { if (friendService?.Configured == true) Application.OpenURL(friendService.DeletionPageUrl); }, false, Navy, false, card);
-            MakeButton("accountDelete", "", new Vector2(0, -184), new Vector2(660, 78),
+            MakeButton("accountDelete", "", new Vector2(0, -249), new Vector2(660, 78),
                 RequestAccountDeletion, false, Coral, false, card);
-            ModalLabel("accountPrivacyStatus", new Vector2(0, -270), new Vector2(670, 74), 24, Navy, card);
-            MakeButton("accountPrivacyClose", "", new Vector2(0, -365), new Vector2(580, 70),
+            ModalLabel("accountPrivacyStatus", new Vector2(0, -329), new Vector2(670, 74), 24, Navy, card);
+            MakeButton("accountPrivacyClose", "", new Vector2(0, -413), new Vector2(580, 70),
                 () => { if (!accountDeletionPending) accountPrivacyPanel.SetActive(false); }, false, Teal, false, card);
         }
 
@@ -47,6 +49,7 @@ namespace RepairTown
                         : "No Friends account is linked on this device. You can delete an older account on the web with its saved deletion key.");
             labels["accountPolicy"].text = tr ? "Gizlilik politikası" : "Privacy policy";
             labels["accountAds"].text = tr ? "Reklam gizliliği seçenekleri" : "Ad privacy choices";
+            labels["accountReportAd"].text = tr ? "Uygunsuz reklamı bildir" : "Report an inappropriate ad";
             labels["accountDeletionCode"].text = tr ? "Silme anahtarını kopyala" : "Copy deletion key";
             labels["accountDeletionWeb"].text = tr ? "Webde hesap silme" : "Account deletion on the web";
             labels["accountDelete"].text = accountDeletionConfirmed
@@ -63,6 +66,20 @@ namespace RepairTown
             buttons["accountDelete"].interactable = !accountDeletionPending;
             buttons["accountDeletionWeb"].interactable = configured && !accountDeletionPending;
             buttons["accountPrivacyClose"].interactable = !accountDeletionPending;
+        }
+
+        private void ReportInappropriateAd()
+        {
+            bool tr = save.language == "tr";
+            string subject = tr ? "Repair Town - Uygunsuz reklam bildirimi" : "Repair Town - Inappropriate ad report";
+            string body = tr
+                ? "Reklamda ne gördün?\nReklamın adı veya reklamveren (görünüyorsa):\nYaklaşık tarih, saat ve saat dilimi:\n"
+                : "What did you see in the ad?\nAd or advertiser name (if visible):\nApproximate date, time, and time zone:\n";
+            Application.OpenURL("mailto:destek@takosware.com?subject=" + System.Uri.EscapeDataString(subject)
+                + "&body=" + System.Uri.EscapeDataString(body));
+            accountPrivacyStatus = tr ? "E-posta açılmazsa destek@takosware.com adresine yaz."
+                : "If email does not open, write to destek@takosware.com.";
+            RefreshAccountPrivacy();
         }
 
         private void CopyAccountDeletionCode()
