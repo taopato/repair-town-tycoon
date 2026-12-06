@@ -6,9 +6,9 @@ namespace RepairTown
     // development builds always use Google's public test ad units.
     public static class MonetizationConfig
     {
-        public const string AndroidRewardedId = "";
+        public const string AndroidRewardedId = "ca-app-pub-2540161740534897/5781120221";
         public const string IosRewardedId = "";
-        public const string PrivacyPolicyUrl = "https://takosware.com/repairtown/privacy/";
+        public const string PrivacyPolicyUrl = "https://control.takosware.com/repairtown/api/privacy";
 
         private const string TestAndroidRewarded = "ca-app-pub-3940256099942544/5224354917";
         private const string TestIosRewarded = "ca-app-pub-3940256099942544/1712485313";
@@ -24,6 +24,8 @@ namespace RepairTown
                 return "fill " + field + " in MonetizationConfig.cs with your AdMob rewarded ad unit ID.";
             if (id.Contains("3940256099942544"))
                 return "MonetizationConfig still uses Google's test ad units.";
+            if (!System.Text.RegularExpressions.Regex.IsMatch(id, @"\Aca-app-pub-[0-9]{16}/[0-9]{10}\z"))
+                return field + " is not an AdMob ad unit ID.";
             if (!PrivacyPolicyUrl.StartsWith("https://"))
                 return "set PrivacyPolicyUrl in MonetizationConfig.cs to the public https privacy policy page.";
             return null;

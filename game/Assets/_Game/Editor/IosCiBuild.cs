@@ -37,7 +37,7 @@ namespace RepairTown.EditorTools
                     || Environment.GetEnvironmentVariable("REPAIR_TOWN_ALLOW_TEST_ADS") == "1";
                 string adProblem = MonetizationConfig.StoreReleaseProblem(true);
                 string adsSettings = Path.Combine(Application.dataPath, "GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset");
-                if (adProblem == null && (!File.Exists(adsSettings) || File.ReadAllText(adsSettings).Contains("ca-app-pub-3940256099942544~")))
+                if (adProblem == null && !PrototypeBuilder.HasLiveAdMobAppId(adsSettings, "adMobIOSAppId"))
                     adProblem = "set the real AdMob iOS app ID in Assets > Google Mobile Ads > Settings.";
                 if (adProblem != null && !testAdsAllowed)
                     throw new Exception("iOS store build blocked: " + adProblem + " For an internal test build pass -allowTestAds.");

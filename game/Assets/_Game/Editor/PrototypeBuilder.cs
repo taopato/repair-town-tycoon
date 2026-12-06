@@ -112,13 +112,19 @@ namespace RepairTown.EditorTools
         [MenuItem("Repair Town/Build Android Store Bundle (AAB)")]
         public static void BuildAndroidStoreBundle()
         {
-            if (!PlayerSettings.Android.useCustomKeystore || string.IsNullOrEmpty(PlayerSettings.Android.keystoreName))
-                throw new Exception("Select an upload keystore in Player Settings > Publishing Settings before building the store bundle.");
             string storeProblem = MonetizationConfig.StoreReleaseProblem();
             if (storeProblem != null) throw new Exception("Store bundle blocked: " + storeProblem);
             string adsSettings = Path.Combine(Application.dataPath, "GoogleMobileAds/Resources/GoogleMobileAdsSettings.asset");
-            if (!File.Exists(adsSettings) || File.ReadAllText(adsSettings).Contains("ca-app-pub-3940256099942544~"))
+            if (!HasLiveAdMobAppId(adsSettings, "adMobAndroidAppId"))
                 throw new Exception("Store bundle blocked: set the real AdMob app ID in Assets > Google Mobile Ads > Settings.");
+            string keystore = Environment.GetEnvironmentVariable("REPAIRTOWN_UPLOAD_KEYSTORE");
+            bool useEnvironmentSigning = !string.IsNullOrWhiteSpace(keystore);
+            string alias = Environment.GetEnvironmentVariable("REPAIRTOWN_UPLOAD_ALIAS");
+            string password = Environment.GetEnvironmentVariable("REPAIRTOWN_UPLOAD_SIGN_PASS");
+            if (useEnvironmentSigning && (!File.Exists(keystore) || string.IsNullOrWhiteSpace(alias) || string.IsNullOrEmpty(password)))
+                throw new Exception("Android upload signing configuration is incomplete.");
+            if (!useEnvironmentSigning && (!PlayerSettings.Android.useCustomKeystore || string.IsNullOrEmpty(PlayerSettings.Android.keystoreName)))
+                throw new Exception("Select an upload keystore in Player Settings > Publishing Settings before building the store bundle.");
             ApplyStoreIdentity();
             EnsureScene();
             EnsureCharacterController();
@@ -136,9 +142,22 @@ namespace RepairTown.EditorTools
             Directory.CreateDirectory(root);
             string path = Path.Combine(root, "RepairTown-" + PlayerSettings.bundleVersion + "-" + PlayerSettings.Android.bundleVersionCode + ".aab");
             bool previousBundleSetting = EditorUserBuildSettings.buildAppBundle;
+            bool previousUseCustomKeystore = PlayerSettings.Android.useCustomKeystore;
+            string previousKeystore = PlayerSettings.Android.keystoreName;
+            string previousKeystorePass = PlayerSettings.Android.keystorePass;
+            string previousKeyAlias = PlayerSettings.Android.keyaliasName;
+            string previousKeyPass = PlayerSettings.Android.keyaliasPass;
             try
             {
                 EditorUserBuildSettings.buildAppBundle = true;
+                if (useEnvironmentSigning)
+                {
+                    PlayerSettings.Android.useCustomKeystore = true;
+                    PlayerSettings.Android.keystoreName = keystore;
+                    PlayerSettings.Android.keystorePass = password;
+                    PlayerSettings.Android.keyaliasName = alias;
+                    PlayerSettings.Android.keyaliasPass = password;
+                }
                 BuildReport report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
                 {
                     scenes = new[] { ScenePath },
@@ -152,8 +171,23 @@ namespace RepairTown.EditorTools
             finally
             {
                 EditorUserBuildSettings.buildAppBundle = previousBundleSetting;
+                if (useEnvironmentSigning)
+                {
+                    PlayerSettings.Android.useCustomKeystore = previousUseCustomKeystore;
+                    PlayerSettings.Android.keystoreName = previousKeystore;
+                    PlayerSettings.Android.keystorePass = previousKeystorePass;
+                    PlayerSettings.Android.keyaliasName = previousKeyAlias;
+                    PlayerSettings.Android.keyaliasPass = previousKeyPass;
+                }
             }
             Debug.Log("Android store bundle ready: " + path);
+        }
+
+        internal static bool HasLiveAdMobAppId(string settingsPath, string field)
+        {
+            if (!File.Exists(settingsPath)) return false;
+            string pattern = @"(?m)^\s*" + Regex.Escape(field) + @":\s*ca-app-pub-(?!3940256099942544~)[0-9]{16}~[0-9]{10}\s*$";
+            return Regex.IsMatch(File.ReadAllText(settingsPath), pattern);
         }
 
         private static void ApplyStoreIdentity()
