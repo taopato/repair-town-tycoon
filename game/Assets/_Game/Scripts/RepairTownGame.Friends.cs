@@ -186,21 +186,18 @@ namespace RepairTown
 
         private void AddFriendFromInput()
         {
+            if (!friendService.Registered || friendService.Busy) return;
             string code = (friendCodeInput.text ?? "").Trim().ToUpperInvariant().Replace(" ", "").Replace("-", "");
             if (code.Length != 6) { Notice(FT("badCode")); return; }
             if (code == friendService.Code) { Notice(FT("self")); return; }
-            friendService.EnsureReady((ready, error) =>
+            friendService.AddFriend(code, (ok, result, error) =>
             {
-                if (!ready) { FriendFailed(error); return; }
-                friendService.AddFriend(code, (ok, result, addError) =>
-                {
-                    if (!ok) { Notice(FriendErrorText(addError)); return; }
-                    friendCodeInput.text = "";
-                    PlaySound(rewardSound);
-                    Haptics.Tap();
-                    Notice(FT("added") + " " + FriendName(result.name));
-                    ReloadFriends();
-                });
+                if (!ok) { FriendFailed(error); return; }
+                friendCodeInput.text = "";
+                PlaySound(rewardSound);
+                Haptics.Tap();
+                Notice(FT("added") + " " + FriendName(result.name));
+                ReloadFriends();
             });
         }
 
