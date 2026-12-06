@@ -3,7 +3,7 @@
 //   https://<alan-adı>/repairtown/api/privacy
 // İletişim satırı PRIVACY_CONTACT ortam değişkeninden gelir; boşsa mağaza sayfasındaki geliştirici iletişimi gösterilir.
 
-const UPDATED = '4 Aralık 2026 / December 4, 2026';
+const UPDATED = '6 Aralık 2026 / December 6, 2026';
 
 const escapeHtml = (text) => String(text).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -33,7 +33,7 @@ function turkish(contact) {
 <p>Oyun açılışta çökerse, hatanın çözülmesi için cihaz modeli, işletim sistemi sürümü, bellek miktarı, uygulama sürümü ve son birkaç teknik günlük satırı sunucumuza gönderilir. Kişisel bilgi içermez.</p>
 
 <h3>Reklamlar</h3>
-<p>Oyun, ödüllü ve geçiş reklamları göstermek için Google AdMob kullanır. Google, reklam kimliğinizi (iOS’ta IDFA, Android’de reklam kimliği), cihaz bilgilerini ve IP adresinizi reklam sunmak ve ölçmek için işleyebilir. iOS’ta reklam kimliğine erişmeden önce izninizi isteriz; reddedebilirsiniz ve oyun yine çalışır. Ayrıntılar: <a href="https://policies.google.com/technologies/ads">policies.google.com/technologies/ads</a>. Reklam kişiselleştirmesini cihaz ayarlarınızdan sınırlayabilirsiniz.</p>
+<p>Oyun, isteğe bağlı ödüllü reklamlar için Google AdMob kullanır. Google, reklam kimliğinizi (iOS’ta IDFA, Android’de reklam kimliği), cihaz bilgilerini ve IP adresinizi reklam sunmak ve ölçmek için işleyebilir. iOS’ta reklam kimliğine erişmeden önce izninizi isteriz; reddedebilirsiniz ve oyun yine çalışır. Reklam gizliliği seçeneklerine Ayarlar → Gizlilik ve hesap bölümünden erişebilirsiniz. Ayrıntılar: <a href="https://policies.google.com/technologies/ads">Google reklam gizliliği</a>.</p>
 
 <h3>Uygulama içi satın alımlar</h3>
 <p>Satın alımlar Apple App Store veya Google Play üzerinden yapılır. Ödeme bilgilerinize erişmeyiz; yalnızca satın alımın doğrulandığı bilgisini alırız.</p>
@@ -42,7 +42,7 @@ function turkish(contact) {
 <p>Oyun 13 yaşından küçük çocuklara yönelik değildir ve bilerek onlardan kişisel veri toplamayız.</p>
 
 <h3>Haklarınız ve silme</h3>
-<p>Arkadaş hesabınızı ve bağlı sunucu verilerini Ayarlar → Gizlilik ve hesap bölümünden silebilirsiniz. Oyun yüklü değilse daha önce sakladığınız silme anahtarıyla hesap silme formunu kullanabilirsiniz. Anahtarınızı kaybettiyseniz destek ile iletişime geçin. Oyun ilerlemesi ve satın alma hakları cihazda kalır.</p>
+<p>Arkadaş hesabınızı ve bağlı sunucu verilerini Ayarlar → Gizlilik ve hesap bölümünden silebilirsiniz. Oyun yüklü değilse daha önce sakladığınız silme anahtarıyla <a href="https://control.builtwhys.space/repairtown/api/delete-account">hesap silme formunu</a> kullanabilirsiniz. Anahtarınızı kaybettiyseniz destek ile iletişime geçin. Oyun ilerlemesi ve satın alma hakları cihazda kalır.</p>
 
 <h3>İletişim</h3>
 <p>${contactLine(contact, true)}</p>`;
@@ -69,7 +69,7 @@ function english(contact) {
 <p>If the game crashes at launch, we receive the device model, operating system version, memory size, app version and the last few technical log lines so the problem can be fixed. No personal information is included.</p>
 
 <h3>Advertising</h3>
-<p>The game uses Google AdMob to show rewarded and interstitial ads. Google may process your advertising ID (IDFA on iOS, advertising ID on Android), device information and IP address to deliver and measure ads. On iOS we ask for your permission before accessing the advertising ID; you may decline and the game still works. Details: <a href="https://policies.google.com/technologies/ads">policies.google.com/technologies/ads</a>. You can limit ad personalization in your device settings.</p>
+<p>The game uses Google AdMob for optional rewarded ads. Google may process your advertising ID (IDFA on iOS, advertising ID on Android), device information and IP address to deliver and measure ads. On iOS we ask for your permission before accessing the advertising ID; you may decline and the game still works. Ad privacy options are under Settings → Privacy and account. See <a href="https://policies.google.com/technologies/ads">Google advertising privacy</a> for details.</p>
 
 <h3>In-app purchases</h3>
 <p>Purchases are processed by the Apple App Store or Google Play. We do not receive your payment details, only confirmation that a purchase was completed.</p>
@@ -78,7 +78,7 @@ function english(contact) {
 <p>The game is not directed at children under 13 and we do not knowingly collect personal data from them.</p>
 
 <h3>Your rights and deletion</h3>
-<p>Delete your Friends account and its server data under Settings → Privacy and account. If the game is uninstalled, use your saved deletion key on the account deletion page. Contact support if you lost your key. Local progress and purchase entitlements stay on the device.</p>
+<p>Delete your Friends account and its server data under Settings → Privacy and account. If the game is uninstalled, use your saved deletion key on the <a href="https://control.builtwhys.space/repairtown/api/delete-account">account deletion page</a>. Contact support if you lost your key. Local progress and purchase entitlements stay on the device.</p>
 
 <h3>Contact</h3>
 <p>${contactLine(contact, false)}</p>`;

@@ -16,13 +16,13 @@ Alıcı hediyeyi alınca oyunda altın kazanır; gönderen o UTC gününde 3 ark
 
 Deneme: `node selftest.js` (geçici dosya ve rastgele port kullanır, başarısızsa çıkış kodu 1).
 
-## Mevcut VPS dağıtımı (21 Kasım 2026)
+## Mevcut VPS dağıtımı (6 Aralık 2026)
 
-Sunucuda nginx yerine Caddy/Docker çalışıyor. `Dockerfile` ile oluşturulan `repairtown-friends:v17` imajı
+Sunucuda Caddy ve Docker çalışıyor. `Dockerfile` ile oluşturulan `repairtown-friends:20261206-store-safety` imajı
 `builtwhys_default` ağına bağlı, yalnız Docker ağı içinde 8787 portunu dinliyor. Verisi
 `/var/lib/repairtown-friends` dizinine bağlı; konteyner `node` kullanıcısıyla ve salt okunur kök dosya sistemiyle
 çalışıyor. Caddy'nin `control.builtwhys.space` bloğu `/repairtown/api/*` yolunu bu konteynere iletiyor.
-Sağlık adresi: `https://control.builtwhys.space/repairtown/api/v1/health`.
+Sağlık adresi: `https://control.builtwhys.space/repairtown/api/v1/health`. Yeni gizlilik adresi `https://control.takosware.com/repairtown/api/privacy`. Moderasyon sırrı ve destek adresi VPS'te yalnızca root tarafından okunabilen `/etc/repairtown-friends/live.env` dosyasından verilir.
 Yeniden dağıtırken önce `node selftest.js` çalıştır; imajı yeniden kurup konteyneri güncellemeden önce veri
 dizininin yedeğini al ve Caddy yapılandırmasını doğrula. Veri dizinini silme.
 
