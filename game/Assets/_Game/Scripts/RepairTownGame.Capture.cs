@@ -134,6 +134,12 @@ namespace RepairTown
                 case "settings": ToggleSettings(); break;
                 case "goals": ToggleGoalsPanel(); break;
                 case "city": ToggleCityPanel(); break;
+                case "accountPrivacy": OpenPrivacy(); break;
+                case "accountDeletionConfirm":
+                    save.friendToken = new string('0', 64); // Render fixture only. No request is sent.
+                    OpenPrivacy();
+                    RequestAccountDeletion();
+                    break;
                 case "till":
                     EnsureTillArrays();
                     for (int i = 0; i < shops.Length; i++) { RefreshTillCapacity(i); save.tills[i] = shops[i].state.unlocked ? tillCapacity[i] * (i + 1) / 2 : 0; }

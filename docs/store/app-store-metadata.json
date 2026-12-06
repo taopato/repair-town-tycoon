@@ -22,7 +22,7 @@
     }
   },
   "copyright": "2026 Takosware · Tarık Çetintürk",
-  "reviewNotes": "No account or login is needed. All ads are optional rewarded ads started by the player; there are no interstitials. In-app purchases are in Store (bag icon, bottom bar). \"Restore Purchases\" is in the Store panel. The Friends feature is optional and only exchanges six-character codes and preset gifts; there is no free-text chat. Chest odds are shown on the chest buttons.",
+  "reviewNotes": "Core gameplay is available without login. The optional Friends account is created from the Friends screen. To delete it, open Settings > Privacy and account > Delete Friends account > Delete permanently. This removes the server-side Friends profile, friendships, gifts and leaderboard entries. Local game progress and purchase entitlements stay on the device. Rewarded ads are optional. In-app purchases and Restore Purchases are in Store. The paid chest bundle displays odds before purchase.",
   "screenshots": {
     "tr": "docs/store/release-screens/ios-tr",
     "en-US": "docs/store/release-screens/ios-en"

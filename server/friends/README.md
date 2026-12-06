@@ -92,4 +92,5 @@ Sonra oyundaki `game/Assets/_Game/Resources/FriendServer.txt` dosyasına tek sat
 - Yedek (günlük cron örneği):
   `0 4 * * * cp /var/lib/repairtown-friends/friends.json /var/backups/repairtown-friends-$(date +\%F).json`
 - Geri yükleme: servisi durdur, dosyayı yerine kopyala, servisi başlat.
-- Oyuncu silme isteği gelirse: servisi durdur, `players` içindeki kaydı ve `byDevice`/`byCode`/`byToken` eşlemelerini kaldır, başlat.
+- Oyuncu silme işlemi oyun içinde HTTPS Bearer ile `POST /v1/account/delete` veya tarayıcıda `/repairtown/api/delete-account` formundan yapılır. Tarayıcı silme anahtarı arkadaş kodundan ayrıdır ve hesap yönetimi yetkisi vermez. İki yol da profil, ilişkiler, bekleyen hediye, sıralama ve indeksleri aynı işlemde temizler. Disk yazılamazsa silme başarısız döner.
+- Bu silme aktif veritabanını kapsar. Üretim yedekleri için saklama/sona erme politikasını doğrula ve eski yedekten geri yükleme yapılırsa silinmiş profillerin geri gelmesini önleyen işletim adımını uygula. Üretimde bunu doğrulamadan tam silme beyanı verme.

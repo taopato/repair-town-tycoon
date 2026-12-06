@@ -42,7 +42,7 @@ function turkish(contact) {
 <p>Oyun 13 yaşından küçük çocuklara yönelik değildir ve bilerek onlardan kişisel veri toplamayız.</p>
 
 <h3>Haklarınız ve silme</h3>
-<p>Arkadaş sunucusundaki verinizin silinmesini isteyebilirsiniz. Bunun için aşağıdaki iletişim bilgisine arkadaş kodunuzla birlikte yazın. Cihazdaki verileri uygulamayı silerek kaldırabilirsiniz.</p>
+<p>Arkadaş hesabınızı ve bağlı sunucu verilerini Ayarlar → Gizlilik ve hesap bölümünden silebilirsiniz. Oyun yüklü değilse daha önce sakladığınız silme anahtarıyla hesap silme formunu kullanabilirsiniz. Anahtarınızı kaybettiyseniz destek ile iletişime geçin. Oyun ilerlemesi ve satın alma hakları cihazda kalır.</p>
 
 <h3>İletişim</h3>
 <p>${contactLine(contact, true)}</p>`;
@@ -78,7 +78,7 @@ function english(contact) {
 <p>The game is not directed at children under 13 and we do not knowingly collect personal data from them.</p>
 
 <h3>Your rights and deletion</h3>
-<p>You may ask for your data on the friends server to be deleted: write to the contact below and include your friend code. Data on your device is removed by uninstalling the app.</p>
+<p>Delete your Friends account and its server data under Settings → Privacy and account. If the game is uninstalled, use your saved deletion key on the account deletion page. Contact support if you lost your key. Local progress and purchase entitlements stay on the device.</p>
 
 <h3>Contact</h3>
 <p>${contactLine(contact, false)}</p>`;
@@ -92,4 +92,32 @@ function page(contact) {
 </head><body>${turkish(contact)}<hr>${english(contact)}</body></html>`;
 }
 
-module.exports = { page };
+function deletionPage(status) {
+  const messages = {
+    complete: 'Hesabınız silindi. / Your account has been deleted.',
+    invalid: 'Silme anahtarını girin ve onay kutusunu işaretleyin. / Enter your deletion key and confirm the request.',
+    missing: 'Hesap bulunamadı veya zaten silindi. / Account not found or already deleted.',
+    retry: 'Silme şu anda tamamlanamadı. Tekrar deneyin. / Deletion could not be completed. Try again.',
+  };
+  const result = status ? '<p role="status">' + messages[status] + '</p>' : '';
+  const form = status === 'complete' ? '' : `
+<form method="post">
+  <label for="key">Silme anahtarı / Deletion key</label>
+  <input id="key" name="deletionCode" type="password" required minlength="64" maxlength="64" pattern="[0-9a-fA-F]{64}" autocomplete="off" spellcheck="false">
+  <label><input type="checkbox" name="confirm" value="yes" required> Kalıcı silmeyi onaylıyorum / I confirm permanent deletion</label>
+  <button type="submit">Hesabı sil / Delete account</button>
+</form>`;
+  return `<!doctype html><html lang="tr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Repair Town Tycoon — Hesap silme / Account deletion</title>
+<style>body{font:1rem/1.6 system-ui,sans-serif;max-width:44rem;margin:2rem auto;padding:0 1rem}label,button{display:block;margin:1rem 0}#key{width:100%;box-sizing:border-box;font:inherit}button{font:inherit;padding:.5rem 1rem}</style>
+<main><h1>Repair Town Tycoon</h1><h2>Hesap silme / <span lang="en">Account deletion</span></h2>
+<p>Oyunda Ayarlar → Gizlilik ve hesap → Silme anahtarını kopyala. Anahtarı sakladıysanız bu sayfayı oyun yüklü değilken de kullanabilirsiniz.</p>
+<p>Arkadaş profiliniz, arkadaşlıklar, hediyeler ve sıralama kayıtlarınız sunucudan kaldırılır. Cihazdaki oyun ilerlemesi ve satın alma hakları korunur.</p>
+<p lang="en">In the game, go to Settings → Privacy and account → Copy deletion key. If you saved your key, you can use this page without the game installed.</p>
+<p lang="en">Your Friends profile, friendships, gifts and scores are removed from our server. Local progress and purchase entitlements are kept.</p>
+${result}${form}
+<p>Anahtarınıza erişemiyorsanız / <span lang="en">If you cannot access your key</span>: <a href="https://takosware.com/repairtown/support/">Takosware Support</a>.</p>
+<p><a href="https://takosware.com/repairtown/privacy/">Gizlilik politikası / Privacy policy</a></p></main></html>`;
+}
+
+module.exports = { page, deletionPage };

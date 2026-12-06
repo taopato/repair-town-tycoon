@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
+using System.Security.Cryptography;
 using UnityEngine;
 using UnityEngine.Networking;
 
@@ -16,6 +17,7 @@ namespace RepairTown
     [Serializable] public sealed class ConveyorFriendScore { public string name = ""; public int score; }
     [Serializable] public sealed class ConveyorLeaderboard { public List<ConveyorFriendScore> scores = new List<ConveyorFriendScore>(); }
     [Serializable] internal sealed class ConveyorScoreRequest { public string token; public int score; }
+    [Serializable] internal sealed class FriendDeletionResult { public bool ok; }
     [Serializable] public sealed class FriendErrorResult { public string error = ""; }
     [Serializable] internal sealed class FriendRegisterRequest { public string deviceId; public string name; public string city; }
     [Serializable] internal sealed class FriendProfileRequest { public string token; public string name; public string city; }
@@ -33,6 +35,8 @@ namespace RepairTown
         private readonly string baseUrl;
         private string syncedProfile;
         private bool registering;
+        private bool deleting;
+        private const string DeviceKey = "rt_friend_device";
 
         public FriendService(MonoBehaviour host, Func<GameSave> saveSource, Action persist)
         {
@@ -49,6 +53,44 @@ namespace RepairTown
             if (url.Length > 0 && !allowed) Debug.LogWarning("[Arkadaş] Sunucu adresi https ile başlamalı; özellik kapalı.");
         }
 
+        public string DeletionPageUrl => Configured ? baseUrl + "/delete-account" : "";
+        public string DeletionCode
+        {
+            get
+            {
+                if (!Registered) return "";
+                using (SHA256 hash = SHA256.Create())
+                    return BitConverter.ToString(hash.ComputeHash(Encoding.UTF8.GetBytes("rt-delete:" + Token)))
+                        .Replace("-", "").ToLowerInvariant();
+            }
+        }
+
+        public void DeleteAccount(Action<bool> done)
+        {
+            if (!Configured || !Registered || Busy || deleting) { done(false); return; }
+            deleting = true;
+            host.StartCoroutine(Send("POST", "/v1/account/delete", Encoding.UTF8.GetBytes("{\"confirm\":true}"), (ok, data, error) =>
+            {
+                deleting = false;
+                bool deleted = (ok && (Parse<FriendDeletionResult>(data)?.ok == true)) || error == "bad_token";
+                if (deleted) ClearIdentity();
+                done(deleted);
+            }));
+        }
+
+        private void ClearIdentity()
+        {
+            GameSave save = saveSource();
+            save.friendToken = "";
+            save.friendCode = "";
+            save.friendPlayerId = "";
+            syncedProfile = null;
+            // A new account is only created if the player opens Friends again.
+            PlayerPrefs.SetString(DeviceKey, Guid.NewGuid().ToString("N"));
+            PlayerPrefs.Save();
+            persist();
+        }
+
         public bool Configured { get { return baseUrl.Length > 0; } }
         public bool Busy { get { return inFlight > 0; } }
         private int inFlight;
@@ -57,11 +99,9 @@ namespace RepairTown
         private string Token { get { return saveSource().friendToken ?? ""; } }
 
         // Kayıt yoksa cihaz kimliğiyle kaydolur; ad/şehir değiştiyse sunucuya bildirir.
-        public void EnsureReady(Action<bool, string> done) { EnsureReady(done, true); }
-
-        private void EnsureReady(Action<bool, string> done, bool retry)
+        public void EnsureReady(Action<bool, string> done)
         {
-            if (!Configured) { done(false, "not_configured"); return; }
+            if (!Configured || deleting) { done(false, deleting ? "busy" : "not_configured"); return; }
             GameSave save = saveSource();
             string profile = (save.nickname ?? "") + "\n" + (save.cityName ?? "");
             if (Registered)
@@ -70,8 +110,7 @@ namespace RepairTown
                 Post<FriendErrorResult>("/v1/profile", new FriendProfileRequest { token = Token, name = save.nickname ?? "", city = save.cityName ?? "" }, (ok, _, error) =>
                 {
                     if (ok) syncedProfile = profile;
-                    if (!ok && error == "bad_token" && retry) EnsureReady(done, false);
-                    else done(ok, error);
+                    done(ok, error);
                 });
                 return;
             }
@@ -88,17 +127,20 @@ namespace RepairTown
                 current.friendPlayerId = result.playerId ?? "";
                 syncedProfile = null;
                 persist();
-                EnsureReady(done, false);
+                EnsureReady(done);
             });
         }
 
         // Cihaz kimliği yoksa bir kez üretilip PlayerPrefs'te tutulur.
         private static string DeviceId()
         {
-            string id = SystemInfo.deviceUniqueIdentifier;
+            string id = PlayerPrefs.GetString(DeviceKey, "");
+            if (id.Length >= 8) return id;
+            id = SystemInfo.deviceUniqueIdentifier;
             if (!string.IsNullOrEmpty(id) && id.Length >= 8 && id != SystemInfo.unsupportedIdentifier) return id;
-            id = PlayerPrefs.GetString("rt_friend_device", "");
-            if (id.Length < 8) { id = Guid.NewGuid().ToString("N"); PlayerPrefs.SetString("rt_friend_device", id); PlayerPrefs.Save(); }
+            id = Guid.NewGuid().ToString("N");
+            PlayerPrefs.SetString(DeviceKey, id);
+            PlayerPrefs.Save();
             return id;
         }
 
@@ -154,6 +196,7 @@ namespace RepairTown
 
         private IEnumerator Send(string method, string path, byte[] body, Action<bool, string, string> done)
         {
+            string requestToken = Token;
             inFlight++;
             bool ok;
             string text;
@@ -166,7 +209,8 @@ namespace RepairTown
                     request.uploadHandler = new UploadHandlerRaw(body);
                     request.SetRequestHeader("Content-Type", "application/json");
                 }
-                if (method == "GET" && Token.Length > 0) request.SetRequestHeader("Authorization", "Bearer " + Token);
+                if ((method == "GET" || path == "/v1/account/delete") && requestToken.Length > 0)
+                    request.SetRequestHeader("Authorization", "Bearer " + requestToken);
                 request.timeout = TimeoutSeconds;
                 yield return request.SendWebRequest();
                 ok = request.result == UnityWebRequest.Result.Success;
@@ -179,8 +223,8 @@ namespace RepairTown
                 }
             }
             inFlight--;
-            // Sunucu jetonu tanımıyorsa kayıt silinir, sonraki açılışta yeniden kaydolunur.
-            if (error == "bad_token") { GameSave save = saveSource(); save.friendToken = ""; persist(); }
+            if (error == "bad_token" && path != "/v1/account/delete" && Token == requestToken && Registered)
+                ClearIdentity();
             try { done(ok, text, error); }
             catch (Exception exception) { Debug.LogWarning("[Arkadaş] Yanıt işlenemedi: " + exception.Message); }
         }

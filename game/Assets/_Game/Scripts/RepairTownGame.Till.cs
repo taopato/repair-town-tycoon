@@ -63,7 +63,8 @@ namespace RepairTown
             return (shiftPanel != null && shiftPanel.activeSelf) || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf
                 || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || MonetizationPanelOpen() || photoMode
                 || ResalePanelOpen() || ArcadePanelOpen() || (companyPanel != null && companyPanel.activeSelf) || (profilePanel != null && profilePanel.activeSelf) || (cityCelebrationPanel != null && cityCelebrationPanel.activeSelf)
-                || (ratePanel != null && ratePanel.activeSelf) || (splashOverlay != null && splashOverlay.activeSelf);
+                || (ratePanel != null && ratePanel.activeSelf) || (splashOverlay != null && splashOverlay.activeSelf)
+                || (accountPrivacyPanel != null && accountPrivacyPanel.activeSelf);
         }
 
         // Every repair payment goes through here. Test runs and shops with a manager are paid straight away.

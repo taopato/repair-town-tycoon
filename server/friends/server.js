@@ -18,6 +18,7 @@ const MAX_FRIENDS = 50;
 const MAX_NAME = 16;
 const BONUS_THRESHOLD = 3;
 const GIFT_KEEP_DAYS = 30;
+const deletionKeys = new Map();
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 0/O/1/I yok
 
 // ---- veri ----
@@ -30,6 +31,8 @@ function load() {
     const text = fs.readFileSync(DATA_FILE, 'utf8');
     const parsed = JSON.parse(text);
     db = Object.assign(db, parsed);
+    deletionKeys.clear();
+    for (const player of Object.values(db.players)) indexDeletionKey(player);
   } catch (error) {
     if (error.code !== 'ENOENT') { console.error('[arkadas] veri dosyası okunamadı: ' + error.message); process.exit(1); }
   }
@@ -37,16 +40,18 @@ function load() {
 
 function flush() {
   if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-  if (!dirty) return;
+  if (!dirty) return true;
   dirty = false;
   const temp = DATA_FILE + '.tmp';
   try {
     fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
     fs.writeFileSync(temp, JSON.stringify(db));
     fs.renameSync(temp, DATA_FILE);
+    return true;
   } catch (error) {
     dirty = true;
     console.error('[arkadas] veri yazılamadı: ' + error.message);
+    return false;
   }
 }
 
@@ -59,6 +64,31 @@ function markDirty() {
 const today = () => new Date().toISOString().slice(0, 10);
 const nowIso = () => new Date().toISOString();
 const sha256 = (text) => crypto.createHash('sha256').update(text).digest('hex');
+
+function indexDeletionKey(player) {
+  deletionKeys.set(sha256('rt-delete:' + player.token), player.id);
+}
+
+function deleteAccount(player) {
+  if (!player) return;
+  const before = JSON.stringify(db);
+  const id = player.id;
+  for (const other of Object.values(db.players)) other.friends = other.friends.filter(friend => friend !== id);
+  for (const [key, owner] of Object.entries(db.byDevice)) if (owner === id) delete db.byDevice[key];
+  for (const [key, owner] of Object.entries(db.byCode)) if (owner === id) delete db.byCode[key];
+  for (const [key, owner] of Object.entries(db.byToken)) if (owner === id) delete db.byToken[key];
+  for (const [key, gift] of Object.entries(db.gifts)) if (gift.from === id || gift.to === id) delete db.gifts[key];
+  for (const key of Object.keys(db.sends)) if (key.split('|').includes(id)) delete db.sends[key];
+  delete db.daily[id];
+  delete db.players[id];
+  dirty = true;
+  if (!flush()) {
+    db = JSON.parse(before);
+    markDirty();
+    fail(503, 'delete_unavailable');
+  }
+  deletionKeys.delete(sha256('rt-delete:' + player.token));
+}
 
 function cleanName(value) {
   if (typeof value !== 'string') return '';
@@ -207,10 +237,17 @@ const routes = {
       db.byDevice[deviceHash] = id;
       db.byCode[player.code] = id;
       db.byToken[sha256(token)] = id;
+      indexDeletionKey(player);
     }
     player.lastSeen = nowIso();
     markDirty();
     return { playerId: player.id, code: player.code, token: player.token, name: player.name, city: player.city };
+  },
+
+  'POST /v1/account/delete': (body, me) => {
+    if (body.confirm !== true) fail(400, 'confirmation_required');
+    deleteAccount(me);
+    return { ok: true };
   },
 
   'POST /v1/profile': (body, me) => {
@@ -349,6 +386,18 @@ function readBody(req) {
   });
 }
 
+function sendDeletionPage(res, status, message) {
+  const html = privacy.deletionPage(message);
+  res.writeHead(status, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'no-referrer',
+    'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  });
+  res.end(html);
+}
+
 async function handle(req, res) {
   if (rateLimited(clientIp(req))) return send(res, 429, { error: 'rate_limited' });
   const url = new URL(req.url, 'http://local');
@@ -360,6 +409,24 @@ async function handle(req, res) {
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
     res.end(html);
     return;
+  }
+  if (route === '/delete-account') {
+    if (req.method === 'GET') return sendDeletionPage(res, 200, '');
+    if (req.method === 'POST') {
+      const form = new URLSearchParams(await readBody(req));
+      const key = (form.get('deletionCode') || '').trim().toLowerCase();
+      if (!/^[a-f0-9]{64}$/.test(key) || form.get('confirm') !== 'yes')
+        return sendDeletionPage(res, 400, 'invalid');
+      const player = db.players[deletionKeys.get(key)];
+      if (!player) return sendDeletionPage(res, 404, 'missing');
+      try {
+        deleteAccount(player);
+      } catch (error) {
+        if (error instanceof ApiError && error.code === 'delete_unavailable') return sendDeletionPage(res, 503, 'retry');
+        throw error;
+      }
+      return sendDeletionPage(res, 200, 'complete');
+    }
   }
   const handler = routes[req.method + ' ' + route];
   if (!handler) return send(res, 404, { error: 'not_found' });
@@ -376,7 +443,8 @@ async function handle(req, res) {
   let me = null;
   if (route !== '/v1/register' && route !== '/v1/health' && route !== '/v1/diag' && route !== '/v1/funnel') {
     const header = req.headers.authorization || '';
-    const token = body.token || url.searchParams.get('token') || (header.startsWith('Bearer ') ? header.slice(7).trim() : '');
+    const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
+    const token = route === '/v1/account/delete' ? bearer : body.token || url.searchParams.get('token') || bearer;
     me = authenticate(token);
     if (!me) fail(401, 'bad_token');
   }

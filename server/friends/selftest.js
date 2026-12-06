@@ -5,6 +5,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const assert = require('assert');
+const { createHash } = require('crypto');
 
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'rt-friends-'));
 process.env.DATA_FILE = path.join(dir, 'friends.json');
@@ -21,7 +22,12 @@ function call(method, route, body, headers) {
       headers: Object.assign({ 'Content-Type': 'application/json' }, data ? { 'Content-Length': Buffer.byteLength(data) } : {}, headers || {}) }, (res) => {
       let text = '';
       res.on('data', (c) => { text += c; });
-      res.on('end', () => { try { resolve({ status: res.statusCode, body: JSON.parse(text) }); } catch (e) { reject(e); } });
+      res.on('end', () => {
+        try {
+          const html = (res.headers['content-type'] || '').startsWith('text/html');
+          resolve({ status: res.statusCode, body: html ? text : JSON.parse(text), headers: res.headers });
+        } catch (e) { reject(e); }
+      });
     });
     req.on('error', reject);
     if (data) req.write(data);
@@ -126,6 +132,56 @@ async function main() {
     const saved = JSON.parse(fs.readFileSync(process.env.DATA_FILE, 'utf8'));
     assert.strictEqual(Object.keys(saved.players).length, 4, 'veri diske yazılmalı');
     assert.ok(!JSON.stringify(saved).includes('device-test-0'), 'ham cihaz kimliği saklanmamalı');
+    const deletionPage = await call('GET', '/delete-account');
+    assert.strictEqual(deletionPage.status, 200);
+    assert.match(deletionPage.body, /Repair Town Tycoon/);
+    assert.match(deletionPage.body, /method="post"/);
+    assert.strictEqual(deletionPage.headers['cache-control'], 'no-store');
+    const remove = (token, confirm) => call('POST', '/v1/account/delete', { confirm }, { Authorization: 'Bearer ' + token });
+    assert.strictEqual((await remove(a.token, false)).status, 400);
+    assert.strictEqual((await call('POST', '/v1/account/delete', { confirm: true, token: a.token })).status, 401);
+    const rename = fs.renameSync;
+    try {
+      fs.renameSync = (from, to) => {
+        if (to === process.env.DATA_FILE) throw new Error('fixture write failure');
+        return rename(from, to);
+      };
+      assert.strictEqual((await remove(a.token, true)).status, 503);
+      assert.strictEqual((await call('GET', '/v1/friends', undefined, { Authorization: 'Bearer ' + a.token })).status, 200);
+    } finally {
+      fs.renameSync = rename;
+    }
+    assert.deepStrictEqual((await remove(a.token, true)).body, { ok: true });
+    assert.strictEqual((await remove(a.token, true)).status, 401);
+    assert.strictEqual((await call('GET', '/v1/friends', undefined, { Authorization: 'Bearer ' + a.token })).status, 401);
+    assert.strictEqual((await call('POST', '/v1/friends/add', { token: b.token, code: a.code })).status, 404);
+    assert.deepStrictEqual((await rank(b.token, 0)).body.scores.map((x) => x.score), [73]);
+
+    const afterDelete = JSON.parse(fs.readFileSync(process.env.DATA_FILE, 'utf8'));
+    assert.strictEqual(Object.keys(afterDelete.players).length, 3);
+    assert.ok(!Object.values(afterDelete.byDevice).includes(a.playerId));
+    assert.ok(!Object.values(afterDelete.byCode).includes(a.playerId));
+    assert.ok(!Object.values(afterDelete.byToken).includes(a.playerId));
+    assert.ok(Object.values(afterDelete.players).every((player) => !player.friends.includes(a.playerId)));
+    assert.ok(Object.values(afterDelete.gifts).every((gift) => gift.from !== a.playerId && gift.to !== a.playerId));
+    assert.ok(Object.keys(afterDelete.sends).every((id) => !id.split('|').includes(a.playerId)));
+    assert.ok(!afterDelete.daily[a.playerId]);
+
+    const webDelete = (key, confirmation) => call('POST', '/delete-account',
+      new URLSearchParams({ deletionCode: key, confirm: confirmation }).toString(),
+      { 'Content-Type': 'application/x-www-form-urlencoded' });
+    const key = createHash('sha256').update('rt-delete:' + b.token).digest('hex');
+    assert.strictEqual((await webDelete(key, 'no')).status, 400);
+    assert.strictEqual((await webDelete(a.code, 'yes')).status, 400);
+    assert.strictEqual((await webDelete('f'.repeat(64), 'yes')).status, 404);
+    load(); // rebuild the web-key index from an existing on-disk database
+    assert.strictEqual((await webDelete(key, 'yes')).status, 200);
+    assert.strictEqual((await webDelete(key, 'yes')).status, 404);
+    assert.strictEqual((await rank(b.token, 0)).status, 401);
+
+    const newAccount = await reg('device-test-0', 'New account');
+    assert.notStrictEqual(newAccount.playerId, a.playerId);
+    assert.notStrictEqual(newAccount.token, a.token);
     console.log('selftest: TAMAM');
   } finally {
     server.close();

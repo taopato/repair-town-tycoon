@@ -73,6 +73,7 @@ namespace RepairTown
             ModalLabel("frPage", new Vector2(0f, -380f), new Vector2(240f, 50f), 24, Road, card);
             friendOnlineWidgets.Add(MakeButton("frNext", ">", new Vector2(200f, -380f), new Vector2(130f, 60f), () => { friendPage++; RefreshFriendsUi(); }, false, Navy, false, card).gameObject);
             friendOnlineWidgets.Add(MakeButton("frClaim", "", new Vector2(0f, -455f), new Vector2(580f, 72f), ClaimFriendGifts, false, Gold, false, card).gameObject);
+            MakeButton("frCreate", "", new Vector2(0f, -218f), new Vector2(580f, 74f), ReloadFriends, false, Teal, false, card);
             MakeButton("frClose", "", new Vector2(0f, -528f), new Vector2(580f, 60f), () => friendsPanel.SetActive(false), false, Coral, false, card);
             friendsPanel.SetActive(false);
         }
@@ -98,7 +99,7 @@ namespace RepairTown
             friendStatus = "";
             friendRemoveArmed = "";
             friendsPanel.SetActive(true);
-            ReloadFriends();
+            if (friendService?.Registered == true) ReloadFriends();
             RefreshFriendsUi();
         }
 
@@ -109,8 +110,9 @@ namespace RepairTown
 
         private void ReloadFriends()
         {
-            if (friendService == null || !friendService.Configured) return;
+            if (friendService == null || !friendService.Configured || friendLoading) return;
             friendLoading = true;
+            RefreshFriendsUi();
             friendService.EnsureReady((ready, error) =>
             {
                 if (!ready) { friendLoading = false; FriendFailed(error); return; }
@@ -257,6 +259,7 @@ namespace RepairTown
             if (friendsPanel == null || !friendsPanel.activeSelf) return;
             bool configured = friendService != null && friendService.Configured;
             bool busy = friendLoading || (friendService != null && friendService.Busy);
+            bool registered = configured && friendService.Registered;
             labels["frTitle"].text = FT("title");
             labels["frClose"].text = T("continue");
             labels["frCopy"].text = FT("copy");
@@ -265,15 +268,19 @@ namespace RepairTown
 #endif
             labels["frAdd"].text = FT("add");
             labels["frCodePlaceholder"].text = FT("codeHint");
-            foreach (GameObject widget in friendOnlineWidgets) widget.SetActive(configured);
+            foreach (GameObject widget in friendOnlineWidgets) widget.SetActive(registered);
+            labels["frCreate"].text = FT("create");
+            buttons["frCreate"].gameObject.SetActive(configured && !registered);
+            buttons["frCreate"].interactable = !busy;
 
-            if (!configured)
+            if (!registered)
             {
-                labels["frStatus"].text = "";
+                friendList = null;
+                labels["frStatus"].text = friendStatus.Length > 0 ? friendStatus : busy ? FT("loading") : "";
                 labels["frCode"].text = "";
                 labels["frDaily"].text = "";
                 labels["frPage"].text = "";
-                labels["frEmpty"].text = FT("soon");
+                labels["frEmpty"].text = configured ? FT("createHint") : FT("soon");
                 friendEmptyCard.SetActive(true);
                 foreach (GameObject row in friendRowObjects) row.SetActive(false);
                 return;
@@ -356,6 +363,10 @@ namespace RepairTown
             switch (key)
             {
                 case "title": return tr ? "Arkadaşlar" : "Friends";
+                case "create": return tr ? "Arkadaş hesabı oluştur" : "Create Friends account";
+                case "createHint": return tr
+                    ? "Hediyeleşmek için isteğe bağlı bir hesap aç. Takma adın ve şehir adın arkadaşlarına görünür. Hesabını Ayarlar → Gizlilik ve hesap bölümünden silebilirsin."
+                    : "Create an optional account to exchange gifts. Friends can see your nickname and town name. Delete the account in Settings → Privacy and account.";
                 case "hint": return tr ? "Her gün arkadaşlarına hediye gönder, gelen hediyelerle altın kazan." : "Send friends a gift every day and earn gold from gifts you get.";
                 case "soon": return tr ? "Arkadaşlar yakında geliyor!\nKodunla arkadaş ekleyip hediyeleşebileceksin." : "Friends are coming soon!\nYou will add friends by code and trade gifts.";
                 case "loading": return tr ? "Yükleniyor..." : "Loading...";

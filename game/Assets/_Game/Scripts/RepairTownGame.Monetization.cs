@@ -89,8 +89,12 @@ namespace RepairTown
 
         private void OpenPrivacy()
         {
-            if (AdService.PrivacyOptionsRequired) { AdService.ShowPrivacyOptions(() => { }); return; }
-            if (!string.IsNullOrEmpty(MonetizationConfig.PrivacyPolicyUrl)) Application.OpenURL(MonetizationConfig.PrivacyPolicyUrl);
+            if (accountPrivacyPanel == null) BuildAccountPrivacy();
+            accountDeletionConfirmed = false;
+            accountPrivacyStatus = "";
+            accountPrivacyPanel.SetActive(true);
+            accountPrivacyPanel.transform.SetAsLastSibling();
+            RefreshAccountPrivacy();
         }
 
         private void BuildLotBubbles()
@@ -245,7 +249,7 @@ namespace RepairTown
             int adsLeft = MonetizationRules.DiamondAdsLeft(save, now);
             labels["adDiamonds"].text = adsLeft > 0 ? T("adDiamonds") + "  (" + adsLeft + "/" + MonetizationRules.DiamondAdsPerDay + ")" : T("adDiamondsDone");
             buttons["adDiamonds"].interactable = adsLeft > 0 && RewardReady;
-            labels["settingsPrivacy"].text = T("privacyRow");
+            labels["settingsPrivacy"].text = save.language == "tr" ? "Gizlilik ve hesap" : "Privacy and account";
 
             labels["storeTitle"].text = T("storeTitle");
             labels["storeHint"].text = PurchaseService.Ready ? T("storeHint") : T("storeUnavailable");
