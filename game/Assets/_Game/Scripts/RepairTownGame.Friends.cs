@@ -10,6 +10,7 @@ namespace RepairTown
     public sealed partial class RepairTownGame
     {
         private const int FriendRows = 6;
+        private static readonly List<FriendInfo> NoFriends = new List<FriendInfo>();
         private const int FriendGiftClaimCap = 10;
         private const int FriendBonusDiamonds = 2;
         private const double FriendGiftSeconds = 600;
@@ -25,8 +26,9 @@ namespace RepairTown
         private int friendPage;
         private bool friendLoading;
         private string friendStatus = "";
-        private string friendRemoveArmed = "";
-        private float friendRemoveUntil;
+        private GameObject friendActionsPanel;
+        private FriendInfo friendActionTarget;
+        private bool showBlockedFriends;
 
         private void BuildFriendsPanel()
         {
@@ -61,8 +63,8 @@ namespace RepairTown
                 RectTransform row = UiBlock(card, "Friend row " + i, new Vector2(0.5f, 0.5f), new Vector2(0f, 130f - i * 84f), new Vector2(700f, 76f), new Color(1f, 0.995f, 0.97f));
                 ModalLabel("frName" + i, new Vector2(-140f, 0f), new Vector2(400f, 70f), 24, Navy, row);
                 labels["frName" + i].alignment = TextAnchor.MiddleLeft;
-                MakeButton("frGift" + i, "", new Vector2(165f, 0f), new Vector2(160f, 60f), () => SendFriendGift(index), false, Gold, false, row);
-                MakeButton("frRemove" + i, "", new Vector2(300f, 0f), new Vector2(90f, 56f), () => RemoveFriendAt(index), false, Coral, false, row);
+                MakeButton("frGift" + i, "", new Vector2(165f, 0f), new Vector2(160f, 60f), () => UseFriendRowAction(index), false, Gold, false, row);
+                MakeButton("frRemove" + i, "", new Vector2(300f, 0f), new Vector2(90f, 56f), () => OpenFriendActions(index), false, Navy, false, row);
                 friendRowObjects[i] = row.gameObject;
             }
             // A soft card keeps the empty list from reading as a blank hole in the panel.
@@ -72,10 +74,42 @@ namespace RepairTown
             friendOnlineWidgets.Add(MakeButton("frPrev", "<", new Vector2(-200f, -380f), new Vector2(130f, 60f), () => { friendPage--; RefreshFriendsUi(); }, false, Navy, false, card).gameObject);
             ModalLabel("frPage", new Vector2(0f, -380f), new Vector2(240f, 50f), 24, Road, card);
             friendOnlineWidgets.Add(MakeButton("frNext", ">", new Vector2(200f, -380f), new Vector2(130f, 60f), () => { friendPage++; RefreshFriendsUi(); }, false, Navy, false, card).gameObject);
-            friendOnlineWidgets.Add(MakeButton("frClaim", "", new Vector2(0f, -455f), new Vector2(580f, 72f), ClaimFriendGifts, false, Gold, false, card).gameObject);
+            friendOnlineWidgets.Add(MakeButton("frClaim", "", new Vector2(-153f, -455f), new Vector2(290f, 68f), ClaimFriendGifts, false, Gold, false, card).gameObject);
+            friendOnlineWidgets.Add(MakeButton("frBlocked", "", new Vector2(153f, -455f), new Vector2(290f, 68f), ToggleBlockedFriends, false, Navy, false, card).gameObject);
+            MakeButton("frRules", "", new Vector2(0f, -305f), new Vector2(580f, 64f),
+                () => Application.OpenURL(friendService.CommunityRulesUrl), false, Navy, false, card);
             MakeButton("frCreate", "", new Vector2(0f, -218f), new Vector2(580f, 74f), ReloadFriends, false, Teal, false, card);
             MakeButton("frClose", "", new Vector2(0f, -528f), new Vector2(580f, 60f), () => friendsPanel.SetActive(false), false, Coral, false, card);
             friendsPanel.SetActive(false);
+            BuildFriendActions();
+        }
+
+        private void BuildFriendActions()
+        {
+            friendActionsPanel = ModalCard("Friend actions", new Vector2(750f, 660f), out Transform card);
+            AddModalHeader(card, new Vector2(0f, 254f), new Vector2(710f, 94f));
+            ModalLabel("frActionsTitle", new Vector2(0f, 254f), new Vector2(620f, 62f), 36, Color.white, card);
+            ModalLabel("frActionsHint", new Vector2(0f, 137f), new Vector2(650f, 99f), 23, Road, card);
+            MakeButton("frReport", "", new Vector2(0f, 38f), new Vector2(620f, 70f),
+                () => RunFriendAction("report"), false, Navy, false, card);
+            MakeButton("frBlock", "", new Vector2(0f, -52f), new Vector2(620f, 70f),
+                () => RunFriendAction("block"), false, Coral, false, card);
+            MakeButton("frUnfriend", "", new Vector2(0f, -142f), new Vector2(620f, 70f),
+                () => RunFriendAction("remove"), false, Navy, false, card);
+            MakeButton("frActionsClose", "", new Vector2(0f, -250f), new Vector2(570f, 70f),
+                () => friendActionsPanel.SetActive(false), false, Teal, false, card);
+        }
+
+        private void ToggleBlockedFriends()
+        {
+            showBlockedFriends = !showBlockedFriends;
+            friendPage = 0;
+            RefreshFriendsUi();
+        }
+
+        private List<FriendInfo> VisibleFriendRows()
+        {
+            return (showBlockedFriends ? friendList?.blocked : friendList?.friends) ?? NoFriends;
         }
 
         private Text FriendPlaceholder(Transform input)
@@ -97,7 +131,8 @@ namespace RepairTown
         {
             if (friendsPanel == null) return;
             friendStatus = "";
-            friendRemoveArmed = "";
+            showBlockedFriends = false;
+            friendPage = 0;
             friendsPanel.SetActive(true);
             if (friendService?.Registered == true) ReloadFriends();
             RefreshFriendsUi();
@@ -105,7 +140,7 @@ namespace RepairTown
 
         private bool FriendsPanelOpen()
         {
-            return friendsPanel != null && friendsPanel.activeSelf;
+            return (friendsPanel != null && friendsPanel.activeSelf) || (friendActionsPanel != null && friendActionsPanel.activeSelf);
         }
 
         private void ReloadFriends()
@@ -128,6 +163,7 @@ namespace RepairTown
 
         private void FriendFailed(string error)
         {
+            if (error == "friends_restricted") friendList = null;
             friendStatus = FriendErrorText(error);
             RefreshFriendsUi();
         }
@@ -172,7 +208,21 @@ namespace RepairTown
         {
             string id = friendRowIds[row];
             if (friendList == null || string.IsNullOrEmpty(id)) return null;
-            return friendList.friends.Find(f => f.playerId == id);
+            return VisibleFriendRows().Find(f => f.playerId == id);
+        }
+
+        private void UseFriendRowAction(int row)
+        {
+            if (!showBlockedFriends) { SendFriendGift(row); return; }
+            FriendInfo friend = FriendAtRow(row);
+            if (friend == null || friendService.Busy) return;
+            friendService.UnblockFriend(friend.playerId, (ok, _, error) =>
+            {
+                if (!ok) { FriendFailed(error); return; }
+                friendList?.blocked?.Remove(friend);
+                RefreshFriendsUi();
+            });
+            RefreshFriendsUi();
         }
 
         private void SendFriendGift(int row)
@@ -211,26 +261,45 @@ namespace RepairTown
             RefreshFriendsUi();
         }
 
-        private void RemoveFriendAt(int row)
+        private void OpenFriendActions(int row)
         {
-            FriendInfo friend = FriendAtRow(row);
+            OpenFriendActions(FriendAtRow(row));
+        }
+
+        private void OpenFriendActions(FriendInfo friend)
+        {
             if (friend == null || friendService.Busy) return;
-            if (friendRemoveArmed != friend.playerId || Time.unscaledTime > friendRemoveUntil)
+            friendActionTarget = friend;
+            labels["frActionsTitle"].text = FriendName(friend.name);
+            labels["frActionsHint"].text = FT("actionsHint");
+            labels["frReport"].text = FT("report");
+            labels["frBlock"].text = FT("block");
+            labels["frUnfriend"].text = FT("unfriend");
+            labels["frActionsClose"].text = FT("backToFriends");
+            friendActionsPanel.SetActive(true);
+            friendActionsPanel.transform.SetAsLastSibling();
+        }
+
+        private void RunFriendAction(string action)
+        {
+            FriendInfo friend = friendActionTarget;
+            if (friend == null || friendService.Busy) return;
+            void Complete(bool ok, FriendErrorResult _, string error)
             {
-                friendRemoveArmed = friend.playerId;
-                friendRemoveUntil = Time.unscaledTime + 3f;
-                RefreshFriendsUi();
-                return;
-            }
-            friendRemoveArmed = "";
-            friendService.RemoveFriend(friend.playerId, (ok, _, error) =>
-            {
-                if (!ok) { Notice(FriendErrorText(error)); return; }
-                friendList.friends.Remove(friend);
-                Notice(FT("removed"));
+                if (!ok) { labels["frActionsHint"].text = FriendErrorText(error); return; }
+                if (action == "report") { labels["frActionsHint"].text = FT("reported"); return; }
+                friendActionsPanel.SetActive(false);
+                friendList?.friends.Remove(friend);
+                if (action == "block" && friendList != null) (friendList.blocked ??= new List<FriendInfo>()).Add(friend);
                 RefreshFriendsUi();
                 ReloadFriends();
-            });
+            }
+            switch (action)
+            {
+                case "report": friendService.ReportFriend(friend.playerId, Complete); break;
+                case "block": friendService.BlockFriend(friend.playerId, Complete); break;
+                default: friendService.RemoveFriend(friend.playerId, Complete); break;
+            }
         }
 
         private void ClaimFriendGifts()
@@ -260,7 +329,7 @@ namespace RepairTown
             bool configured = friendService != null && friendService.Configured;
             bool busy = friendLoading || (friendService != null && friendService.Busy);
             bool registered = configured && friendService.Registered;
-            labels["frTitle"].text = FT("title");
+            labels["frTitle"].text = FT(showBlockedFriends ? "blockedTitle" : "title");
             labels["frClose"].text = T("continue");
             labels["frCopy"].text = FT("copy");
 #if RT_SHARE
@@ -272,6 +341,8 @@ namespace RepairTown
             labels["frCreate"].text = FT("create");
             buttons["frCreate"].gameObject.SetActive(configured && !registered);
             buttons["frCreate"].interactable = !busy;
+            labels["frRules"].text = FT("rules");
+            buttons["frRules"].gameObject.SetActive(configured && !registered);
 
             if (!registered)
             {
@@ -299,8 +370,13 @@ namespace RepairTown
             int pending = friendList != null ? friendList.pendingGifts : 0;
             labels["frClaim"].text = FT("claim") + " (" + pending + ")";
             buttons["frClaim"].interactable = pending > 0 && !busy;
+            buttons["frClaim"].gameObject.SetActive(!showBlockedFriends);
+            labels["frBlocked"].text = FT(showBlockedFriends ? "title" : "blockedTitle");
+            buttons["frAdd"].gameObject.SetActive(!showBlockedFriends);
+            friendCodeInput.gameObject.SetActive(!showBlockedFriends);
+            if (showBlockedFriends) labels["frDaily"].text = "";
 
-            List<FriendInfo> friends = friendList != null && friendList.friends != null ? friendList.friends : new List<FriendInfo>();
+            List<FriendInfo> friends = VisibleFriendRows();
             int pages = Math.Max(1, (friends.Count + FriendRows - 1) / FriendRows);
             friendPage = Mathf.Clamp(friendPage, 0, pages - 1);
             buttons["frPrev"].gameObject.SetActive(pages > 1);
@@ -308,7 +384,7 @@ namespace RepairTown
             buttons["frPrev"].interactable = friendPage > 0;
             buttons["frNext"].interactable = friendPage < pages - 1;
             labels["frPage"].text = pages > 1 ? (friendPage + 1) + " / " + pages : "";
-            labels["frEmpty"].text = friends.Count > 0 ? "" : friendList == null ? (busy ? FT("loading") : "") : FT("empty");
+            labels["frEmpty"].text = friends.Count > 0 ? "" : friendList == null ? (busy ? FT("loading") : "") : FT(showBlockedFriends ? "noBlocks" : "empty");
             friendEmptyCard.SetActive(labels["frEmpty"].text.Length > 0);
 
             for (int i = 0; i < FriendRows; i++)
@@ -318,12 +394,11 @@ namespace RepairTown
                 friendRowObjects[i].SetActive(friend != null);
                 friendRowIds[i] = friend != null ? friend.playerId : "";
                 if (friend == null) continue;
-                string place = string.IsNullOrEmpty(friend.city) ? "" : friend.city + "  •  ";
-                labels["frName" + i].text = FriendName(friend.name) + "\n" + place + LastSeenText(friend.lastSeenUtc);
-                labels["frGift" + i].text = friend.canGiftToday ? FT("gift") : FT("sent");
-                buttons["frGift" + i].interactable = friend.canGiftToday && !busy;
-                bool armed = friendRemoveArmed == friend.playerId && Time.unscaledTime <= friendRemoveUntil;
-                labels["frRemove" + i].text = armed ? FT("sure") : FT("remove");
+                labels["frName" + i].text = FriendName(friend.name) + (showBlockedFriends ? "" : "\n" + LastSeenText(friend.lastSeenUtc));
+                labels["frGift" + i].text = showBlockedFriends ? FT("unblock") : FT(friend.canGiftToday ? "gift" : "sent");
+                buttons["frGift" + i].interactable = !busy && (showBlockedFriends || friend.canGiftToday);
+                labels["frRemove" + i].text = FT("options");
+                buttons["frRemove" + i].gameObject.SetActive(!showBlockedFriends);
                 buttons["frRemove" + i].interactable = !busy;
             }
         }
@@ -349,6 +424,9 @@ namespace RepairTown
                 case "code_not_found": case "bad_code": return FT("badCode");
                 case "self": return FT("self");
                 case "already_friends": return FT("already");
+                case "friend_unavailable": return FT("unavailable");
+                case "friends_restricted": return FT("restricted");
+                case "report_limit": case "block_limit": return FT("limitSafety");
                 case "friend_limit": return FT("limit");
                 case "their_friend_limit": return FT("theirLimit");
                 case "already_sent": return FT("sent");
@@ -365,8 +443,19 @@ namespace RepairTown
                 case "title": return tr ? "Arkadaşlar" : "Friends";
                 case "create": return tr ? "Arkadaş hesabı oluştur" : "Create Friends account";
                 case "createHint": return tr
-                    ? "Hediyeleşmek için isteğe bağlı bir hesap aç. Takma adın ve şehir adın arkadaşlarına görünür. Hesabını Ayarlar → Gizlilik ve hesap bölümünden silebilirsin."
-                    : "Create an optional account to exchange gifts. Friends can see your nickname and town name. Delete the account in Settings → Privacy and account.";
+                    ? "Hediyeleşmek için isteğe bağlı bir hesap aç. Arkadaşların sistemin verdiği oyuncu etiketini görür. Hesap açarak topluluk kurallarını kabul edersin."
+                    : "Create an optional account to exchange gifts. Friends see a label assigned by the game. Creating an account means you accept the community rules.";
+                case "rules": return tr ? "Topluluk kuralları" : "Community rules";
+                case "blockedTitle": return tr ? "Engellenenler" : "Blocked players";
+                case "noBlocks": return tr ? "Engellenen oyuncu yok." : "No blocked players.";
+                case "unblock": return tr ? "Engeli kaldır" : "Unblock";
+                case "unavailable": return tr ? "Bu oyuncu eklenemiyor." : "This player cannot be added.";
+                case "restricted": return tr ? "Bu hesabın arkadaş özelliği kısıtlı." : "Friends is restricted for this account.";
+                case "limitSafety": return tr ? "Bu işlem için sınıra ulaştın." : "You have reached the limit for this action.";
+                case "actionsHint": return tr ? "Engellemek arkadaşlığı bitirir. Bu oyuncu seni tekrar ekleyemez." : "Blocking ends the friendship and prevents this player from adding you.";
+                case "report": return tr ? "Oyuncuyu bildir" : "Report player";
+                case "reported": return tr ? "Bildirim incelemeye alındı." : "Your report was submitted for review.";
+                case "block": return tr ? "Oyuncuyu engelle" : "Block player";
                 case "hint": return tr ? "Her gün arkadaşlarına hediye gönder, gelen hediyelerle altın kazan." : "Send friends a gift every day and earn gold from gifts you get.";
                 case "soon": return tr ? "Arkadaşlar yakında geliyor!\nKodunla arkadaş ekleyip hediyeleşebileceksin." : "Friends are coming soon!\nYou will add friends by code and trade gifts.";
                 case "loading": return tr ? "Yükleniyor..." : "Loading...";
@@ -391,9 +480,9 @@ namespace RepairTown
                 case "giftSent": return tr ? "Hediye gönderildi:" : "Gift sent to";
                 case "gifts": return tr ? "hediye" : "gifts";
                 case "claim": return tr ? "Hediyeleri al" : "Claim gifts";
-                case "remove": return tr ? "Sil" : "Remove";
-                case "sure": return tr ? "Emin?" : "Sure?";
-                case "removed": return tr ? "Arkadaş silindi" : "Friend removed";
+                case "options": return tr ? "Diğer" : "More";
+                case "unfriend": return tr ? "Arkadaşlıktan çıkar" : "Remove friend";
+                case "backToFriends": return tr ? "Arkadaşlara dön" : "Back to friends";
                 case "empty": return tr ? "Henüz arkadaşın yok.\nKodunu paylaş ya da bir arkadaşının kodunu ekle." : "No friends yet.\nShare your code or add a friend's code.";
                 case "anon": return tr ? "Usta" : "Fixer";
                 case "today": return tr ? "bugün" : "today";

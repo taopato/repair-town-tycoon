@@ -98,7 +98,8 @@ namespace RepairTown
                     friendList = null;
                     friendStatus = "";
                     friendPage = 0;
-                    friendRemoveArmed = "";
+                    friendActionTarget = null;
+                    showBlockedFriends = false;
                     RefreshFriendsUi();
                 }
                 bool tr = save.language == "tr";

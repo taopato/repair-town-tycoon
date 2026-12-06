@@ -22,7 +22,7 @@
     }
   },
   "copyright": "2026 Takosware · Tarık Çetintürk",
-  "reviewNotes": "Core gameplay is available without login. The optional Friends account is created from the Friends screen. To delete it, open Settings > Privacy and account > Delete Friends account > Delete permanently. This removes the server-side Friends profile, friendships, gifts and leaderboard entries. Local game progress and purchase entitlements stay on the device. Rewarded ads are optional. In-app purchases and Restore Purchases are in Store. The paid chest bundle displays odds before purchase.",
+  "reviewNotes": "Core gameplay is available without login. The optional Friends account is created from the Friends screen. To delete it, open Settings > Privacy and account > Delete Friends account > Delete permanently. This removes the server-side Friends profile, friendships, gifts, blocks, related reports and leaderboard entries. Friends see a generated label. The More button on each friend row offers Report player and Block player. Local game progress and purchase entitlements stay on the device. Rewarded ads are optional. In-app purchases and Restore Purchases are in Store. The paid chest bundle displays odds before purchase.",
   "screenshots": {
     "tr": "docs/store/release-screens/ios-tr",
     "en-US": "docs/store/release-screens/ios-en"

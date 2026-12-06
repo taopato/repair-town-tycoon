@@ -110,6 +110,9 @@ namespace RepairTown
                 case "shop": OpenShopPanel(); break;
                 case "design": OpenDesign(selectedShop); break;
                 case "friends": OpenFriendsPanel(); break;
+                case "friendSafety":
+                    OpenFriendActions(new FriendInfo { playerId = "render-fixture", name = "RT-54A6FE" });
+                    break;
                 case "building":
                     save.phones.unlocked = true;
                     StartConstruction(1, BuildRules.Opening, BuildRules.OpeningSeconds(1));

@@ -9,7 +9,7 @@ using UnityEngine.Networking;
 namespace RepairTown
 {
     [Serializable] public sealed class FriendInfo { public string playerId = ""; public string name = ""; public string city = ""; public string lastSeenUtc = ""; public bool canGiftToday; }
-    [Serializable] public sealed class FriendListResult { public string code = ""; public List<FriendInfo> friends = new List<FriendInfo>(); public int sentToday; public bool bonusEarnedToday; public int bonusThreshold = 3; public int pendingGifts; }
+    [Serializable] public sealed class FriendListResult { public string code = ""; public List<FriendInfo> friends = new List<FriendInfo>(); public List<FriendInfo> blocked = new List<FriendInfo>(); public int sentToday; public bool bonusEarnedToday; public int bonusThreshold = 3; public int pendingGifts; }
     [Serializable] public sealed class FriendGiftResult { public int sentToday; public bool bonusEarned; public int bonusThreshold = 3; }
     [Serializable] public sealed class FriendClaimResult { public int count; public int remaining; }
     [Serializable] public sealed class FriendAddResult { public string playerId = ""; public string name = ""; public string city = ""; }
@@ -19,8 +19,8 @@ namespace RepairTown
     [Serializable] internal sealed class ConveyorScoreRequest { public string token; public int score; }
     [Serializable] internal sealed class FriendDeletionResult { public bool ok; }
     [Serializable] public sealed class FriendErrorResult { public string error = ""; }
-    [Serializable] internal sealed class FriendRegisterRequest { public string deviceId; public string name; public string city; }
-    [Serializable] internal sealed class FriendProfileRequest { public string token; public string name; public string city; }
+    [Serializable] internal sealed class FriendRegisterRequest { public string deviceId; }
+    [Serializable] internal sealed class FriendReportRequest { public string token; public string playerId; public string reason; }
     [Serializable] internal sealed class FriendCodeRequest { public string token; public string code; }
     [Serializable] internal sealed class FriendPlayerRequest { public string token; public string playerId; }
     [Serializable] internal sealed class FriendClaimRequest { public string token; public int max; }
@@ -33,7 +33,6 @@ namespace RepairTown
         private readonly Func<GameSave> saveSource;
         private readonly Action persist;
         private readonly string baseUrl;
-        private string syncedProfile;
         private bool registering;
         private bool deleting;
         private const string DeviceKey = "rt_friend_device";
@@ -54,6 +53,7 @@ namespace RepairTown
         }
 
         public string DeletionPageUrl => Configured ? baseUrl + "/delete-account" : "";
+        public string CommunityRulesUrl => Configured ? baseUrl + "/community-rules" : "";
         public string DeletionCode
         {
             get
@@ -84,8 +84,7 @@ namespace RepairTown
             save.friendToken = "";
             save.friendCode = "";
             save.friendPlayerId = "";
-            syncedProfile = null;
-            // A new account is only created if the player opens Friends again.
+            // A new account is only created when the player explicitly requests it.
             PlayerPrefs.SetString(DeviceKey, Guid.NewGuid().ToString("N"));
             PlayerPrefs.Save();
             persist();
@@ -98,25 +97,14 @@ namespace RepairTown
         public string Code { get { return saveSource().friendCode ?? ""; } }
         private string Token { get { return saveSource().friendToken ?? ""; } }
 
-        // Kayıt yoksa cihaz kimliğiyle kaydolur; ad/şehir değiştiyse sunucuya bildirir.
+        // Oyuncu Arkadaşlar hesabı oluşturmayı seçtiğinde cihaz kimliğiyle kaydolur.
         public void EnsureReady(Action<bool, string> done)
         {
             if (!Configured || deleting) { done(false, deleting ? "busy" : "not_configured"); return; }
-            GameSave save = saveSource();
-            string profile = (save.nickname ?? "") + "\n" + (save.cityName ?? "");
-            if (Registered)
-            {
-                if (profile == syncedProfile) { done(true, null); return; }
-                Post<FriendErrorResult>("/v1/profile", new FriendProfileRequest { token = Token, name = save.nickname ?? "", city = save.cityName ?? "" }, (ok, _, error) =>
-                {
-                    if (ok) syncedProfile = profile;
-                    done(ok, error);
-                });
-                return;
-            }
+            if (Registered) { done(true, null); return; }
             if (registering) { done(false, "busy"); return; }
             registering = true;
-            FriendRegisterRequest request = new FriendRegisterRequest { deviceId = DeviceId(), name = save.nickname ?? "", city = save.cityName ?? "" };
+            FriendRegisterRequest request = new FriendRegisterRequest { deviceId = DeviceId() };
             Post<FriendRegisterResult>("/v1/register", request, (ok, result, error) =>
             {
                 registering = false;
@@ -125,7 +113,6 @@ namespace RepairTown
                 current.friendToken = result.token;
                 current.friendCode = result.code ?? "";
                 current.friendPlayerId = result.playerId ?? "";
-                syncedProfile = null;
                 persist();
                 EnsureReady(done);
             });
@@ -162,6 +149,22 @@ namespace RepairTown
         public void RemoveFriend(string playerId, Action<bool, FriendErrorResult, string> done)
         {
             Post("/v1/friends/remove", new FriendPlayerRequest { token = Token, playerId = playerId }, done);
+        }
+
+        public void BlockFriend(string playerId, Action<bool, FriendErrorResult, string> done)
+        {
+            Post("/v1/friends/block", new FriendPlayerRequest { token = Token, playerId = playerId }, done);
+        }
+
+        public void UnblockFriend(string playerId, Action<bool, FriendErrorResult, string> done)
+        {
+            Post("/v1/friends/unblock", new FriendPlayerRequest { token = Token, playerId = playerId }, done);
+        }
+
+        public void ReportFriend(string playerId, Action<bool, FriendErrorResult, string> done)
+        {
+            Post("/v1/friends/report", new FriendReportRequest
+                { token = Token, playerId = playerId, reason = "unwanted_interaction" }, done);
         }
 
         public void SendGift(string playerId, Action<bool, FriendGiftResult, string> done)

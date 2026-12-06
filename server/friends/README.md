@@ -10,6 +10,7 @@ Alıcı hediyeyi alınca oyunda altın kazanır; gönderen o UTC gününde 3 ark
 | `PORT` | `8787` | Dinlenen port (yalnız 127.0.0.1) |
 | `BASE_PATH` | `/repairtown/api` | Ters vekil yol öneki; önek olmadan gelen istekler de kabul edilir |
 | `DATA_FILE` | `./data/friends.json` | JSON veri dosyası |
+| `MODERATION_ADMIN_TOKEN` | kapalı | En az 32 karakterlik ayrı sunucu sırrı. Oyuna ve depoya eklenmez. |
 | `RATE_LIMIT` | `60` | IP başına dakikalık istek sınırı |
 | `TRUST_PROXY` | `1` | `X-Real-IP` / `X-Forwarded-For` başlığından IP okunur; vekil yoksa `0` yap |
 
@@ -87,10 +88,20 @@ Sonra oyundaki `game/Assets/_Game/Resources/FriendServer.txt` dosyasına tek sat
 
 - Veri tek dosyada: `DATA_FILE` (örnekte `/var/lib/repairtown-friends/friends.json`). Önce `.tmp` yazılır, sonra
   yeniden adlandırılır; yarım dosya oluşmaz.
-- Dosyada oyuncu adı, şehir, arkadaş listesi, bekleyen hediyeler ve oturum jetonları vardır. Ham cihaz kimliği
+- Dosyada sistem etiketi için oyuncu kimliği, arkadaş ve engel listeleri, bekleyen hediyeler, skorlar, bildirimler ve oturum jetonları vardır. Eski kullanıcı adları ve şehir adları sunucu yüklenirken temizlenir. Ham cihaz kimliği
   saklanmaz (yalnız SHA-256 özeti). Dosyayı yalnız servis kullanıcısı okuyabilmeli.
 - Yedek (günlük cron örneği):
   `0 4 * * * cp /var/lib/repairtown-friends/friends.json /var/backups/repairtown-friends-$(date +\%F).json`
 - Geri yükleme: servisi durdur, dosyayı yerine kopyala, servisi başlat.
 - Oyuncu silme işlemi oyun içinde HTTPS Bearer ile `POST /v1/account/delete` veya tarayıcıda `/repairtown/api/delete-account` formundan yapılır. Tarayıcı silme anahtarı arkadaş kodundan ayrıdır ve hesap yönetimi yetkisi vermez. İki yol da profil, ilişkiler, bekleyen hediye, sıralama ve indeksleri aynı işlemde temizler. Disk yazılamazsa silme başarısız döner.
 - Bu silme aktif veritabanını kapsar. Üretim yedekleri için saklama/sona erme politikasını doğrula ve eski yedekten geri yükleme yapılırsa silinmiş profillerin geri gelmesini önleyen işletim adımını uygula. Üretimde bunu doğrulamadan tam silme beyanı verme.
+
+
+## Oyuncu bildirimleri
+
+Uygulamadaki **Arkadaşlar → Diğer → Oyuncuyu bildir** önceden tanımlı bir neden iletir. Başarılı bildirim inceleme kuyruğuna eklenir. Aynı gönderen ve hedef arasındaki tekrarlar tek kayıt olur. Otomatik engelleme veya ceza uygulanmaz. Oyuncu isterse ayrıca **Oyuncuyu engelle** seçeneğini kullanabilir.
+
+- Yayın ortamında moderasyon sırrını servis yapılandırmasında sağla. Yalnız yetkili operatör kullanır. Sır yoksa moderasyon API’si kapalıdır.
+- Bekleyen kayıtlar `GET /v1/moderation/reports` üzerinden okunur. Yetki HTTPS `Authorization: Bearer …` başlığındadır. Sonuçtaki `id`, `POST /v1/moderation/resolve` JSON gövdesinde `action: "dismiss"` veya doğrulanmış bir ihlal için `action: "restrict"` ile kullanılır.
+- Kısıtlama arkadaş ilişkilerini ve bekleyen hediyeleri kaldırır, yeni arkadaş eklenmesini önler. Kullanıcı tek oyunculu oyuna ve hesap silmeye erişmeye devam eder.
+- Yayından önce ayrı iki test hesabıyla bildirim inceleme ve kapatma provasını yap. Eski yedekten geri yükleme ve veri saklama kontrolü hesap silme kabulünün parçasıdır.

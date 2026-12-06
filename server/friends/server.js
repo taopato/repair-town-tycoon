@@ -15,14 +15,15 @@ const TRUST_PROXY = process.env.TRUST_PROXY !== '0';
 
 const MAX_BODY = 4096;
 const MAX_FRIENDS = 50;
-const MAX_NAME = 16;
+const MAX_BLOCKS = 200;
+const MAX_REPORTS_PER_PLAYER = 25;
 const BONUS_THRESHOLD = 3;
 const GIFT_KEEP_DAYS = 30;
 const deletionKeys = new Map();
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // 0/O/1/I yok
 
 // ---- veri ----
-let db = { players: {}, byDevice: {}, byCode: {}, byToken: {}, gifts: {}, sends: {}, daily: {}, funnel: {} };
+let db = { players: {}, byDevice: {}, byCode: {}, byToken: {}, gifts: {}, sends: {}, daily: {}, funnel: {}, reports: {} };
 let dirty = false;
 let flushTimer = null;
 
@@ -32,7 +33,16 @@ function load() {
     const parsed = JSON.parse(text);
     db = Object.assign(db, parsed);
     deletionKeys.clear();
-    for (const player of Object.values(db.players)) indexDeletionKey(player);
+    let removedLegacyNames = false;
+    for (const player of Object.values(db.players)) {
+      indexDeletionKey(player);
+      if ('name' in player || 'city' in player) {
+        delete player.name;
+        delete player.city;
+        removedLegacyNames = true;
+      }
+    }
+    if (removedLegacyNames) markDirty();
   } catch (error) {
     if (error.code !== 'ENOENT') { console.error('[arkadas] veri dosyası okunamadı: ' + error.message); process.exit(1); }
   }
@@ -73,7 +83,13 @@ function deleteAccount(player) {
   if (!player) return;
   const before = JSON.stringify(db);
   const id = player.id;
-  for (const other of Object.values(db.players)) other.friends = other.friends.filter(friend => friend !== id);
+  for (const other of Object.values(db.players)) {
+    other.friends = other.friends.filter(friend => friend !== id);
+    if (other.blocked) other.blocked = other.blocked.filter(playerId => playerId !== id);
+  }
+  for (const [key, report] of Object.entries(db.reports)) {
+    if (report.from === id || report.to === id) delete db.reports[key];
+  }
   for (const [key, owner] of Object.entries(db.byDevice)) if (owner === id) delete db.byDevice[key];
   for (const [key, owner] of Object.entries(db.byCode)) if (owner === id) delete db.byCode[key];
   for (const [key, owner] of Object.entries(db.byToken)) if (owner === id) delete db.byToken[key];
@@ -90,10 +106,12 @@ function deleteAccount(player) {
   deletionKeys.delete(sha256('rt-delete:' + player.token));
 }
 
-function cleanName(value) {
-  if (typeof value !== 'string') return '';
-  const stripped = value.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, '').trim();
-  return Array.from(stripped).slice(0, MAX_NAME).join('').trim();
+function publicName(player) {
+  return 'RT-' + player.id.slice(0, 6).toUpperCase();
+}
+
+function blockedBetween(a, b) {
+  return Boolean((a.blocked || []).includes(b.id) || (b.blocked || []).includes(a.id));
 }
 
 function newCode() {
@@ -133,6 +151,7 @@ function prune() {
   for (const key of Object.keys(db.daily)) if (db.daily[key].day !== day) delete db.daily[key];
   const cutoff = Date.now() - GIFT_KEEP_DAYS * 86400000;
   for (const id of Object.keys(db.gifts)) if (Date.parse(db.gifts[id].sentUtc) < cutoff) delete db.gifts[id];
+  for (const [key, report] of Object.entries(db.reports)) if (Date.parse(report.sentUtc) < cutoff) delete db.reports[key];
   markDirty();
 }
 
@@ -232,7 +251,7 @@ const routes = {
     if (!player) {
       const id = crypto.randomBytes(8).toString('hex');
       const token = crypto.randomBytes(32).toString('hex');
-      player = { id, code: newCode(), token, name: cleanName(body.name), city: cleanName(body.city), created: nowIso(), lastSeen: nowIso(), friends: [] };
+      player = { id, code: newCode(), token, created: nowIso(), lastSeen: nowIso(), friends: [] };
       db.players[id] = player;
       db.byDevice[deviceHash] = id;
       db.byCode[player.code] = id;
@@ -241,7 +260,7 @@ const routes = {
     }
     player.lastSeen = nowIso();
     markDirty();
-    return { playerId: player.id, code: player.code, token: player.token, name: player.name, city: player.city };
+    return { playerId: player.id, code: player.code, token: player.token, name: publicName(player), city: '' };
   },
 
   'POST /v1/account/delete': (body, me) => {
@@ -251,10 +270,8 @@ const routes = {
   },
 
   'POST /v1/profile': (body, me) => {
-    me.name = cleanName(body.name);
-    me.city = cleanName(body.city);
-    markDirty();
-    return { ok: true, name: me.name, city: me.city };
+    // Compatibility for old clients. User-written profile names are not shared.
+    return { ok: true, name: publicName(me), city: '' };
   },
 
   'POST /v1/friends/add': (body, me) => {
@@ -263,19 +280,74 @@ const routes = {
     const other = db.players[db.byCode[code]];
     if (!other) fail(404, 'code_not_found');
     if (other.id === me.id) fail(400, 'self');
+    if (other.socialRestricted || blockedBetween(me, other)) fail(409, 'friend_unavailable');
     if (me.friends.includes(other.id)) fail(409, 'already_friends');
     if (me.friends.length >= MAX_FRIENDS) fail(409, 'friend_limit');
     if (other.friends.length >= MAX_FRIENDS) fail(409, 'their_friend_limit');
     me.friends.push(other.id);
     if (!other.friends.includes(me.id)) other.friends.push(me.id);
     markDirty();
-    return { ok: true, playerId: other.id, name: other.name, city: other.city };
+    return { ok: true, playerId: other.id, name: publicName(other), city: '' };
   },
 
   'POST /v1/friends/remove': (body, me) => {
     const other = db.players[body.playerId];
     if (!other) fail(404, 'not_found');
     unfriend(me, other);
+    markDirty();
+    return { ok: true };
+  },
+
+  'POST /v1/friends/block': (body, me) => {
+    const other = db.players[body.playerId];
+    if (!other || !me.friends.includes(other.id)) fail(404, 'not_friend');
+    const blocked = me.blocked || [];
+    if (blocked.length >= MAX_BLOCKS) fail(409, 'block_limit');
+    me.blocked = [...blocked, other.id];
+    unfriend(me, other);
+    markDirty();
+    return { ok: true };
+  },
+
+  'POST /v1/friends/unblock': (body, me) => {
+    me.blocked = (me.blocked || []).filter(id => id !== body.playerId);
+    markDirty();
+    return { ok: true };
+  },
+
+  'POST /v1/friends/report': (body, me) => {
+    const other = db.players[body.playerId];
+    if (!other || !me.friends.includes(other.id)) fail(404, 'not_friend');
+    if (body.reason !== 'unwanted_interaction' && body.reason !== 'other') fail(400, 'bad_reason');
+    const key = me.id + '|' + other.id;
+    if (!db.reports[key]) {
+      if (Object.values(db.reports).filter(row => row.from === me.id).length >= MAX_REPORTS_PER_PLAYER)
+        fail(429, 'report_limit');
+      db.reports[key] = { from: me.id, to: other.id, reason: body.reason, sentUtc: nowIso(), state: 'pending' };
+      markDirty();
+    }
+    return { ok: true };
+  },
+
+  'GET /v1/moderation/reports': () => ({
+    reports: Object.entries(db.reports).filter(([, row]) => row.state === 'pending')
+      .map(([id, row]) => ({ id, playerId: row.to, reason: row.reason, sentUtc: row.sentUtc })),
+  }),
+
+  'POST /v1/moderation/resolve': (body) => {
+    const report = db.reports[body.id];
+    if (!report || report.state !== 'pending') fail(404, 'not_found');
+    if (body.action !== 'dismiss' && body.action !== 'restrict') fail(400, 'bad_action');
+    if (body.action === 'restrict') {
+      const player = db.players[report.to];
+      if (player) {
+        player.socialRestricted = true;
+        for (const friendId of [...player.friends]) {
+          if (db.players[friendId]) unfriend(player, db.players[friendId]);
+        }
+      }
+    }
+    report.state = body.action;
     markDirty();
     return { ok: true };
   },
@@ -294,7 +366,7 @@ const routes = {
     const scores = [me.id, ...me.friends]
       .map((id) => db.players[id])
       .filter((p) => p && p.conveyorWeek === week && Number.isInteger(p.conveyorBest) && p.conveyorBest > 0)
-      .map((p) => ({ name: p.name, score: p.conveyorBest }))
+      .map((p) => ({ name: publicName(p), score: p.conveyorBest }))
       .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
     return { scores };
   },
@@ -302,11 +374,13 @@ const routes = {
   'GET /v1/friends': (body, me) => {
     const day = today();
     const friends = me.friends.map((id) => db.players[id]).filter(Boolean).map((p) => ({
-      playerId: p.id, name: p.name, city: p.city, lastSeenUtc: p.lastSeen, canGiftToday: db.sends[me.id + '|' + p.id] !== day,
+      playerId: p.id, name: publicName(p), city: '', lastSeenUtc: p.lastSeen, canGiftToday: db.sends[me.id + '|' + p.id] !== day,
     }));
     friends.sort((a, b) => (b.lastSeenUtc || '').localeCompare(a.lastSeenUtc || ''));
     const daily = dailyOf(me.id);
-    return { code: me.code, friends, sentToday: daily.count, bonusEarnedToday: daily.bonus, bonusThreshold: BONUS_THRESHOLD, pendingGifts: pendingFor(me.id).length };
+    const blocked = (me.blocked || []).map(id => db.players[id]).filter(Boolean)
+      .map(player => ({ playerId: player.id, name: publicName(player) }));
+    return { code: me.code, friends, blocked, sentToday: daily.count, bonusEarnedToday: daily.bonus, bonusThreshold: BONUS_THRESHOLD, pendingGifts: pendingFor(me.id).length };
   },
 
   'POST /v1/gifts/send': (body, me) => {
@@ -327,7 +401,7 @@ const routes = {
   },
 
   'GET /v1/gifts': (body, me) => ({
-    gifts: pendingFor(me.id).map((g) => ({ giftId: g.id, fromName: (db.players[g.from] || {}).name || '', sentUtc: g.sentUtc })),
+    gifts: pendingFor(me.id).map((g) => ({ giftId: g.id, fromName: db.players[g.from] ? publicName(db.players[g.from]) : '', sentUtc: g.sentUtc })),
   }),
 
   // max verilirse en eski max hediye alınır, kalanlar bekler.
@@ -404,8 +478,8 @@ async function handle(req, res) {
   let route = url.pathname;
   if (BASE_PATH && route.startsWith(BASE_PATH + '/')) route = route.slice(BASE_PATH.length);
   route = route.replace(/\/+$/, '');
-  if (req.method === 'GET' && route === '/privacy') {
-    const html = privacy.page(process.env.PRIVACY_CONTACT || '');
+  if (req.method === 'GET' && (route === '/privacy' || route === '/community-rules')) {
+    const html = route === '/community-rules' ? privacy.communityPage() : privacy.page(process.env.PRIVACY_CONTACT || '');
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Content-Length': Buffer.byteLength(html), 'Cache-Control': 'public, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
     res.end(html);
     return;
@@ -441,12 +515,20 @@ async function handle(req, res) {
   }
   prune();
   let me = null;
-  if (route !== '/v1/register' && route !== '/v1/health' && route !== '/v1/diag' && route !== '/v1/funnel') {
+  if (route.startsWith('/v1/moderation/')) {
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    const secret = process.env.MODERATION_ADMIN_TOKEN || '';
+    if (secret.length < 32) fail(404, 'not_found');
+    const supplied = req.headers.authorization || '';
+    if (!crypto.timingSafeEqual(Buffer.from(sha256(supplied)), Buffer.from(sha256('Bearer ' + secret))))
+      fail(401, 'bad_token');
+  } else if (route !== '/v1/register' && route !== '/v1/health' && route !== '/v1/diag' && route !== '/v1/funnel') {
     const header = req.headers.authorization || '';
     const bearer = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
     const token = route === '/v1/account/delete' ? bearer : body.token || url.searchParams.get('token') || bearer;
     me = authenticate(token);
     if (!me) fail(401, 'bad_token');
+    if (me.socialRestricted && route !== '/v1/account/delete') fail(403, 'friends_restricted');
   }
   send(res, 200, handler(body, me));
 }

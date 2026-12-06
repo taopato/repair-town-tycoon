@@ -12,6 +12,7 @@ process.env.DATA_FILE = path.join(dir, 'friends.json');
 process.env.BASE_PATH = '/repairtown/api';
 process.env.RATE_LIMIT = '1000';
 process.env.FUNNEL_ENABLED = '1';
+process.env.MODERATION_ADMIN_TOKEN = 'selftest-moderation-token-only-not-production';
 const { createServer, load, flush, funnelSummary } = require('./server');
 
 let port = 0;
@@ -79,9 +80,9 @@ async function main() {
     const again = await reg('device-test-0', 'x');
     assert.strictEqual(again.playerId, a.playerId, 'aynı cihaz aynı oyuncu');
     assert.strictEqual(again.token, a.token);
-    assert.ok(Array.from(again.name).length <= 16 && !again.name.includes('\u0007'), 'isim temizlenmeli');
+    assert.match(again.name, /^RT-[A-F0-9]{6}$/);
 
-    assert.strictEqual((await call('POST', '/v1/profile', { token: a.token, name: '  Usta Ali  ', city: 'Ege' })).body.name, 'Usta Ali');
+    assert.strictEqual((await call('POST', '/v1/profile', { token: a.token, name: '  Usta Ali  ', city: 'Ege' })).body.name, a.name);
     assert.strictEqual((await call('GET', '/v1/friends?token=' + 'f'.repeat(64))).status, 401);
     assert.strictEqual((await call('POST', '/v1/friends/add', { token: a.token, code: a.code })).body.error, 'self');
     assert.strictEqual((await call('POST', '/v1/friends/add', { token: a.token, code: 'ZZZZZZ' })).status, 404);
@@ -92,7 +93,8 @@ async function main() {
     assert.strictEqual(list.body.friends.length, 3);
     assert.ok(list.body.friends.every((f) => f.canGiftToday));
     const viaHeader = await call('GET', '/v1/friends', undefined, { Authorization: 'Bearer ' + b.token });
-    assert.strictEqual(viaHeader.body.friends[0].name, 'Usta Ali', 'karşılıklı arkadaşlık');
+    assert.strictEqual(viaHeader.body.friends[0].name, a.name, 'sistem etiketi');
+    assert.strictEqual(viaHeader.body.friends[0].city, '');
 
     const rank = (token, score) => call('POST', '/v1/conveyor/leaderboard', { token, score });
     assert.strictEqual((await rank('f'.repeat(64), 30)).status, 401);
@@ -117,7 +119,7 @@ async function main() {
 
     const pending = await call('GET', '/v1/gifts?token=' + b.token);
     assert.strictEqual(pending.body.gifts.length, 1);
-    assert.strictEqual(pending.body.gifts[0].fromName, 'Usta Ali');
+    assert.strictEqual(pending.body.gifts[0].fromName, a.name);
     assert.strictEqual((await call('POST', '/v1/gifts/claim', { token: b.token, max: 10 })).body.count, 1);
     assert.strictEqual((await call('POST', '/v1/gifts/claim', { token: b.token })).body.count, 0);
 
@@ -174,7 +176,14 @@ async function main() {
     assert.strictEqual((await webDelete(key, 'no')).status, 400);
     assert.strictEqual((await webDelete(a.code, 'yes')).status, 400);
     assert.strictEqual((await webDelete('f'.repeat(64), 'yes')).status, 404);
-    load(); // rebuild the web-key index from an existing on-disk database
+    afterDelete.players[b.playerId].name = 'legacy player label';
+    afterDelete.players[b.playerId].city = 'legacy town';
+    fs.writeFileSync(process.env.DATA_FILE, JSON.stringify(afterDelete));
+    load(); // rebuild the web-key index and scrub old profile fields
+    flush();
+    const migrated = JSON.parse(fs.readFileSync(process.env.DATA_FILE, 'utf8'));
+    assert.strictEqual(migrated.players[b.playerId].name, undefined);
+    assert.strictEqual(migrated.players[b.playerId].city, undefined);
     assert.strictEqual((await webDelete(key, 'yes')).status, 200);
     assert.strictEqual((await webDelete(key, 'yes')).status, 404);
     assert.strictEqual((await rank(b.token, 0)).status, 401);
@@ -182,6 +191,33 @@ async function main() {
     const newAccount = await reg('device-test-0', 'New account');
     assert.notStrictEqual(newAccount.playerId, a.playerId);
     assert.notStrictEqual(newAccount.token, a.token);
+    const add = (me, other) => call('POST', '/v1/friends/add', { token: me.token, code: other.code });
+    const friendAction = (action, me, other) =>
+      call('POST', '/v1/friends/' + action, { token: me.token, playerId: other.playerId, reason: 'unwanted_interaction' });
+    const friends = (player) => call('GET', '/v1/friends', undefined, { Authorization: 'Bearer ' + player.token });
+    const moderationHeaders = { Authorization: 'Bearer ' + process.env.MODERATION_ADMIN_TOKEN };
+    assert.strictEqual((await call('GET', '/community-rules')).status, 200);
+    assert.strictEqual((await add(newAccount, d)).status, 200);
+    assert.strictEqual((await friendAction('report', newAccount, d)).status, 200);
+    assert.strictEqual((await friendAction('report', newAccount, d)).status, 200);
+    assert.strictEqual((await call('GET', '/v1/moderation/reports', undefined, { Authorization: 'Bearer ' + newAccount.token })).status, 401);
+    const reports = await call('GET', '/v1/moderation/reports', undefined, moderationHeaders);
+    assert.strictEqual(reports.body.reports.length, 1);
+    assert.strictEqual(reports.body.reports[0].playerId, d.playerId);
+    assert.strictEqual((await friendAction('block', newAccount, d)).status, 200);
+    assert.strictEqual((await friends(newAccount)).body.blocked[0].playerId, d.playerId);
+    assert.strictEqual((await add(newAccount, d)).status, 409);
+    assert.strictEqual((await add(d, newAccount)).status, 409);
+    assert.strictEqual((await friendAction('unblock', newAccount, d)).status, 200);
+    assert.strictEqual((await add(d, newAccount)).status, 200);
+    assert.strictEqual((await call('POST', '/v1/moderation/resolve', { id: reports.body.reports[0].id, action: 'restrict' }, moderationHeaders)).status, 200);
+    assert.strictEqual((await friends(d)).body.error, 'friends_restricted');
+    assert.strictEqual((await friends(newAccount)).body.friends.length, 0);
+    assert.strictEqual((await remove(d.token, true)).status, 200);
+    flush();
+    const finalData = JSON.parse(fs.readFileSync(process.env.DATA_FILE, 'utf8'));
+    assert.ok(!Object.values(finalData.reports).some(row => row.from === d.playerId || row.to === d.playerId));
+    assert.ok(!JSON.stringify(finalData.players).includes('Usta Ali'));
     console.log('selftest: TAMAM');
   } finally {
     server.close();
