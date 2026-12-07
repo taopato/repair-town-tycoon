@@ -7,7 +7,7 @@ namespace RepairTown
     public static class MonetizationConfig
     {
         public const string AndroidRewardedId = "ca-app-pub-2540161740534897/5781120221";
-        public const string IosRewardedId = "";
+        public const string IosRewardedId = "ca-app-pub-2540161740534897/9072819353";
         public const string PrivacyPolicyUrl = "https://control.takosware.com/repairtown/api/privacy";
 
         private const string TestAndroidRewarded = "ca-app-pub-3940256099942544/5224354917";
