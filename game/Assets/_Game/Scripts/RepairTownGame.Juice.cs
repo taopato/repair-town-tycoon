@@ -140,6 +140,7 @@ namespace RepairTown
             Vector3 screen = gameCamera.WorldToScreenPoint(worldPosition);
             if (screen.z < 0f || screen.x < 0f || screen.y < 0f || screen.x > Screen.width || screen.y > Screen.height) return;
             nextCoinFlight = Time.unscaledTime + 0.25f;
+            PlaySound(coinSound);
             for (int k = 0; k < 3; k++)
             {
                 int i = nextFlyingCoin;

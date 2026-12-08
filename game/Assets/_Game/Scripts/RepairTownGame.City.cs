@@ -253,6 +253,7 @@ namespace RepairTown
 
         private void TickCity(float dt)
         {
+            TickAdBoardFlash();
             foreach (Transform rotor in windmillRotors) rotor.Rotate(0f, 0f, dt * 40f, Space.Self);
             foreach (AdSurface surface in adSurfaces)
                 if (surface.ours) surface.logo.transform.localScale = new Vector3(surface.height * 0.5f, surface.height * 0.5f, 0.05f) * (1f + 0.08f * Mathf.Sin(Time.time * 4f));

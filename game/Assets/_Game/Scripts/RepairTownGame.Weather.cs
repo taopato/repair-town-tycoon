@@ -91,6 +91,7 @@ namespace RepairTown
             weatherLevel = Mathf.MoveTowards(weatherLevel, target, dt * 0.25f);
             weatherShade = 1f - 0.3f * weatherLevel;
             TickWeatherVeil();
+            TickSnowCover(dt);
             Vector3 above = new Vector3(cameraController.TargetX, 26f, cameraController.TargetZ);
             rainFall.transform.position = above;
             snowFall.transform.position = above;

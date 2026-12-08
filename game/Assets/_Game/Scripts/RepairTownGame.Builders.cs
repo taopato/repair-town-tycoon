@@ -80,6 +80,7 @@ namespace RepairTown
                 builder.transform.position = stage.position - right * 0.72f;
                 mechanic.transform.position = stage.position + right * 0.72f;
                 builder.GetComponentInChildren<BuilderHelmetFollower>().SnapToHead();
+                gameCamera.orthographic = true;
                 gameCamera.orthographicSize = 1.85f;
                 gameCamera.transform.SetPositionAndRotation(target - angle * Vector3.forward * 7f, angle);
                 passed &= CaptureFrame(System.IO.Path.Combine(folder, (i + 1) + "-" + poses[i].ToLowerInvariant() + ".png"));

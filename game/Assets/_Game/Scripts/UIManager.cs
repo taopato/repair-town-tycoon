@@ -143,8 +143,7 @@ namespace RepairTown
             buttons["settingsEnglish"].GetComponent<Image>().color = save.language == "en" ? Teal : new Color(0.90f, 0.87f, 0.80f);
             labels["settingsTurkish"].color = save.language == "tr" ? Color.white : Navy;
             labels["settingsEnglish"].color = save.language == "en" ? Color.white : Navy;
-            labels["settingsSound"].text = T("soundSetting") + ": " + (save.soundEnabled ? T("on") : T("off"));
-            labels["settingsHaptics"].text = T("hapticsSetting") + ": " + (!save.hapticsOff ? T("on") : T("off"));
+            game.RefreshSettingsSwitches();
             // Only iPhones have the Taptic Engine plugin; elsewhere the row would do nothing.
             bool hapticsShown = Haptics.Supported || Application.isEditor;
             if (buttons["settingsHaptics"].gameObject.activeSelf != hapticsShown) buttons["settingsHaptics"].gameObject.SetActive(hapticsShown);

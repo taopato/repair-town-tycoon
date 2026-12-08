@@ -9,3 +9,7 @@ Files: maximize_006, confirmation_002.
 ## V35 özgün müzik döngüleri
 
 TownDay.wav, TownRush.wav ve TownNight.wav bu proje için üretilmiş özgün döngülerdir. Üçü de programatik sentezle üretildi. Harici melodi, ses kaydı veya örnek kullanılmadı. Oyunun mevcut satın alma ve onay seslerinin kaynakları bu çalışmada değişmedi.
+
+## V42 özgün ses efektleri
+
+SfxTap, SfxDoorBell, SfxCoin, SfxRepairDone, SfxMilestone, SfxChest ve SfxWhoosh `tools/GenerateSfx.py` ile sinüs kısmi tonları, süzülmüş gürültü ve zarflarla bu proje için üretildi. Harici örnek veya kayıt kullanılmadı.

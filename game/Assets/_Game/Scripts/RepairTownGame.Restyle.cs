@@ -24,6 +24,8 @@ namespace RepairTown
             if (UsePortraitLayout) RestyleBottomBar();
             RestyleSettings();
             EnlargeSmallText();
+            ExtendSettings();
+            BuildSupportPanel();
             SoftenWindows();
             FitWindowsToScreen();
         }
@@ -279,6 +281,16 @@ namespace RepairTown
                 Button row = buttons[key];
                 row.onClick.RemoveAllListeners();
                 row.onClick.AddListener(() => GoToResaleStore(store));
+            }
+            // Two-line row buttons: shrink to the row instead of spilling over its edges.
+            foreach (string key in new[] { "cityStoreOneUpgrade", "cityStoreTwoUpgrade", "cityFinal" })
+            {
+                if (!labels.ContainsKey(key)) continue;
+                labels[key].resizeTextMaxSize = Math.Min(labels[key].fontSize, 24);
+                labels[key].resizeTextMinSize = 16;
+                labels[key].resizeTextForBestFit = true;
+                labels[key].verticalOverflow = VerticalWrapMode.Truncate;
+                labels[key].lineSpacing = 0.9f;
             }
             foreach (string key in new[] { "cityStoreOne", "cityStoreTwo", "cityFinalHint", "nextCity", "cityRequirements" })
             {

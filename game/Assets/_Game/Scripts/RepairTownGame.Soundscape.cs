@@ -6,7 +6,7 @@ namespace RepairTown
     public sealed partial class RepairTownGame
     {
         private readonly AudioSource[] musicLoops = new AudioSource[3];
-        private AudioClip arrivalSound, timingSound, milestoneSound, chestSound, buttonSound;
+        private AudioClip arrivalSound, timingSound, milestoneSound, chestSound, buttonSound, coinSound, panelSound;
         private bool soundscapePaused, audioTestMode;
 
         private void BuildSoundscape()
@@ -25,11 +25,14 @@ namespace RepairTown
                 musicLoops[i] = source;
             }
 
-            arrivalSound = CreateTone("Workshop door bell", 880f, 740f, 0.16f);
-            timingSound = CreateTone("Perfect repair", 520f, 1050f, 0.22f);
-            milestoneSound = CreateTone("Workshop milestone", 440f, 880f, 0.32f);
-            chestSound = CreateTone("Chest opening", 370f, 740f, 0.24f);
-            buttonSound = CreateTone("Button tap", 420f, 350f, 0.045f);
+            // V42: original synthesised effects (tools/GenerateSfx.py); the old tones stay as a fallback.
+            arrivalSound = Resources.Load<AudioClip>("Audio/SfxDoorBell") ?? CreateTone("Workshop door bell", 880f, 740f, 0.16f);
+            timingSound = Resources.Load<AudioClip>("Audio/SfxRepairDone") ?? CreateTone("Perfect repair", 520f, 1050f, 0.22f);
+            milestoneSound = Resources.Load<AudioClip>("Audio/SfxMilestone") ?? CreateTone("Workshop milestone", 440f, 880f, 0.32f);
+            chestSound = Resources.Load<AudioClip>("Audio/SfxChest") ?? CreateTone("Chest opening", 370f, 740f, 0.24f);
+            buttonSound = Resources.Load<AudioClip>("Audio/SfxTap") ?? CreateTone("Button tap", 420f, 350f, 0.045f);
+            coinSound = Resources.Load<AudioClip>("Audio/SfxCoin");
+            panelSound = Resources.Load<AudioClip>("Audio/SfxWhoosh");
         }
 
         private bool CheckSoundscape()
@@ -48,7 +51,7 @@ namespace RepairTown
             int waiting = 0;
             foreach (ShopRuntime shop in shops) waiting += shop.queue.Count;
             int track = currentDaylight < 0.32f ? 2 : waiting >= 5 ? 1 : 0;
-            float volume = save.soundEnabled && !soundscapePaused ? Mathf.Clamp01(save.musicVolume) * 0.35f : 0f;
+            float volume = MusicOn && !soundscapePaused ? Mathf.Clamp01(save.musicVolume) * 0.35f : 0f;
             for (int i = 0; i < musicLoops.Length; i++)
             {
                 AudioSource source = musicLoops[i];

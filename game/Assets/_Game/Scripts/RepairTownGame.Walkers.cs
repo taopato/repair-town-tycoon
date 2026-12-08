@@ -534,7 +534,7 @@ namespace RepairTown
                     for (int j = 0; j < customers.Count; j++)
                     {
                         CustomerAgent customer = customers[j];
-                        if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
+                        if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf || customer.Ghost) continue;
                         Vector3 push = CrowdPush(walker.root.position, customer.body.transform.position, walker.id + j);
                         if (push == Vector3.zero) continue;
                         bool customerMoves = customer.phase != CustomerPhase.Queued &&
@@ -550,7 +550,7 @@ namespace RepairTown
                     for (int j = 0; j < customers.Count; j++)
                     {
                         CustomerAgent customer = customers[j];
-                        if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
+                        if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf || customer.Ghost) continue;
                         Vector3 push = CrowdPush(customer.body.transform.position, passenger.root.position, passenger.id + j);
                         if (push != Vector3.zero && customer.phase != CustomerPhase.ToStation &&
                             customer.phase != CustomerPhase.Leaving) customer.body.transform.position += push;
@@ -559,12 +559,17 @@ namespace RepairTown
                 for (int i = 0; i < customers.Count; i++)
                 {
                     CustomerAgent customer = customers[i];
-                    if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf) continue;
+                    if (customer.phase == CustomerPhase.Repairing || !customer.body.activeSelf || customer.Ghost) continue;
                     for (int j = i + 1; j < customers.Count; j++)
                     {
                         CustomerAgent other = customers[j];
-                        if (other.phase == CustomerPhase.Repairing || !other.body.activeSelf) continue;
+                        if (other.phase == CustomerPhase.Repairing || !other.body.activeSelf || other.Ghost) continue;
                         bool bothQueued = customer.phase == CustomerPhase.Queued && other.phase == CustomerPhase.Queued;
+                        // Two people both walking to a bench or out of the door follow the same lanes; pushing them
+                        // apart only makes the one behind walk backwards. They pass like real people do.
+                        bool bothWalkingPurposefully = (customer.phase == CustomerPhase.ToStation || customer.phase == CustomerPhase.Leaving)
+                            && (other.phase == CustomerPhase.ToStation || other.phase == CustomerPhase.Leaving);
+                        if (bothWalkingPurposefully) continue;
                         Vector3 push = CrowdPush(customer.body.transform.position, other.body.transform.position, i + j, bothQueued ? 1.65f : 1.45f);
                         if (push == Vector3.zero) continue;
                         // A customer heading for the bench or the exit is never pushed back by someone waiting in line,

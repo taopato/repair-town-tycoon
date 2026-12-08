@@ -37,6 +37,9 @@ namespace RepairTown
             // Watchdog: where the customer last made real progress, and for how long it has not.
             public Vector3 progressPoint;
             public float stuckSeconds;
+            // While set, crowd spacing leaves this customer alone so a jam unknots itself by walking through.
+            public float ghostUntil;
+            public bool Ghost => ghostUntil > Time.time;
             private readonly Queue<Vector3> route = new Queue<Vector3>();
             private bool paid;
             private float age;

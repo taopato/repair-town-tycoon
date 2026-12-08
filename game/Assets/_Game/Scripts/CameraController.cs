@@ -1,19 +1,25 @@
 using System;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
 
 namespace RepairTown
 {
-    // Tycoon-style isometric camera: fixed angle, drag to pan in any direction, pinch or wheel to zoom.
-    // It opens high over the town; tapping a shop glides down into it, the town button or a pinch goes back up.
+    // Tycoon-style camera: a narrow perspective lens at a fixed angle (depth like commercial idle tycoons),
+    // drag to pan in any direction, pinch or wheel to zoom. It opens high over the town; tapping a shop glides
+    // down into it, the town button or a pinch goes back up. "Size" keeps its orthographic meaning: half the
+    // height of the view, in metres, at the framed ground point.
     public sealed class CameraController
     {
-        public const float Pitch = 55f;
+        public const float Pitch = 50f;
         public const float Yaw = 45f;
+        // A long lens: enough perspective for depth, little distortion at the edges of a portrait screen.
+        public const float FieldOfView = 30f;
         // A workshop's floor centre sits this far behind its centre point; FocusOn frames the floor centre.
         public const float ShopFocusOffset = 0.9f;
-        // Far enough that 56 m towers stay in front of the near plane at any zoom.
-        private const float Distance = 50f;
+        // Shadows reach this far past the framed point so the whole view stays shaded.
+        private const float ShadowReach = 48f;
         // The town block: two rows of three plots plus the street in front and the park behind.
         public const float MinTargetX = -12f;
         public const float MaxTargetX = 22f;
@@ -34,6 +40,8 @@ namespace RepairTown
         private bool tapAllowed;
         private Vector2 glide;
         private float targetSize;
+        private float currentSize;
+        private float appliedShadowDistance = -1f;
         private float minSize;
         private float maxSize;
         private bool portraitLimits;
@@ -74,13 +82,12 @@ namespace RepairTown
 
         public void Configure(bool portrait)
         {
-            camera.orthographic = true;
-            camera.nearClipPlane = 0.3f;
-            camera.farClipPlane = 130f;
+            camera.orthographic = false;
+            camera.fieldOfView = FieldOfView;
             camera.transform.rotation = Quaternion.Euler(Pitch, Yaw, 0f);
             SetLimits(portrait);
             targetSize = portrait ? 21f : 15f;
-            camera.orthographicSize = targetSize;
+            currentSize = targetSize;
             Snap();
         }
 
@@ -108,7 +115,8 @@ namespace RepairTown
         public void Snap()
         {
             if (camera == null) return;
-            camera.orthographicSize = targetSize > 0f ? targetSize : camera.orthographicSize;
+            if (targetSize > 0f) currentSize = targetSize;
+            ApplyLens();
             camera.transform.position = DesiredPosition();
         }
 
@@ -122,7 +130,9 @@ namespace RepairTown
                 MoveTarget(glide * dt);
                 glide = Vector2.Lerp(glide, Vector2.zero, Mathf.Min(1f, dt * 4.5f));
             }
-            camera.orthographicSize = Mathf.Lerp(camera.orthographicSize, targetSize, Mathf.Min(1f, dt * 5f));
+            // Ease-out zoom: quick at first, settling softly.
+            currentSize = Mathf.Lerp(currentSize, targetSize, Mathf.Min(1f, dt * 5f));
+            ApplyLens();
             // A finger drag follows exactly; shop focus and glides ease in.
             float follow = dragging ? 1f : Mathf.Min(1f, dt * 6f);
             camera.transform.position = Vector3.Lerp(camera.transform.position, DesiredPosition(), follow);
@@ -144,6 +154,23 @@ namespace RepairTown
             targetSize = Mathf.Clamp(targetSize <= 0f ? (portrait ? 21f : 15f) : targetSize, minSize, maxSize);
         }
 
+        // Camera distance that shows `size` metres of half-height at the framed point.
+        private float ViewDistance { get { return Mathf.Max(1f, currentSize) / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad); } }
+
+        // Clip planes and shadow range follow the zoom: close-ups get crisp shadows, the overview keeps them all.
+        private void ApplyLens()
+        {
+            float distance = ViewDistance;
+            // Screen-space-camera canvases (captures, mini games) sit 1 unit in front, so the near plane stays closer.
+            camera.nearClipPlane = 0.6f;
+            camera.farClipPlane = distance + 140f;
+            float shadow = Mathf.Round(distance + ShadowReach);
+            // The pipeline asset is shared; in the Editor a change would be saved into the project file.
+            if (Application.isEditor || Mathf.Abs(shadow - appliedShadowDistance) < 2f) return;
+            appliedShadowDistance = shadow;
+            if (GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp) urp.shadowDistance = shadow;
+        }
+
         private Vector3 DesiredPosition()
         {
             Vector3 forward = camera.transform.forward;
@@ -151,7 +178,7 @@ namespace RepairTown
             // In portrait the bottom bar is taller than the top HUD; lift the framed point a little.
             Vector3 flatForward = new Vector3(forward.x, 0f, forward.z).normalized;
             ground -= flatForward * (portraitLimits ? 1.6f : 0.4f);
-            return ground - forward * Distance;
+            return ground - forward * ViewDistance;
         }
 
         private void ReadInput(float dt)
@@ -248,7 +275,7 @@ namespace RepairTown
         {
             float height = camera.pixelHeight > 0 ? camera.pixelHeight : Screen.height;
             if (height <= 0f) return Vector2.zero;
-            float unitsPerPixel = 2f * camera.orthographicSize / height;
+            float unitsPerPixel = 2f * currentSize / height;
             float yaw = Yaw * Mathf.Deg2Rad;
             Vector2 right = new Vector2(Mathf.Cos(yaw), -Mathf.Sin(yaw));
             Vector2 forward = new Vector2(Mathf.Sin(yaw), Mathf.Cos(yaw));
@@ -261,7 +288,8 @@ namespace RepairTown
             Vector2 offset = screenPoint - new Vector2(camera.pixelWidth * 0.5f, camera.pixelHeight * 0.5f);
             Vector2 before = ScreenToGround(offset);
             targetSize = newSize;
-            camera.orthographicSize = targetSize;
+            currentSize = targetSize;
+            ApplyLens();
             Vector2 after = ScreenToGround(offset);
             MoveTarget(before - after);
             camera.transform.position = DesiredPosition();

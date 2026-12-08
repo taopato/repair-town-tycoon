@@ -118,8 +118,14 @@ namespace RepairTown
             ChestPicture(buttons["shopBundle"].transform, BoxRules.Gold, wideRow: true);
             Text chestOdds = labels["shopBundleSub"];
             chestOdds.color = Navy;
-            chestOdds.fontSize = 24;
-            chestOdds.resizeTextForBestFit = false;
+            chestOdds.fontSize = 23;
+            chestOdds.resizeTextMaxSize = 23;
+            chestOdds.resizeTextMinSize = 17;
+            chestOdds.resizeTextForBestFit = true;
+            chestOdds.lineSpacing = 0.92f;
+            // Three lines of odds need the full lower half and a little more.
+            Stretch(chestOdds.rectTransform, 8f + 195f + 18f, 210f, 10f, 128f);
+            Stretch(labels["shopBundleTitle"].rectTransform, 8f + 195f + 18f, 210f, 142f, 62f);
             y -= 238f;
             y = SectionTitle("shopSectionGold", y);
             Tile("shopGoldSmall", new Vector2(-268f, y - 150f), new Vector2(256f, 300f), new Color(0.99f, 0.82f, 0.38f), CoinSprite(), 3, () => PurchaseService.Buy(MonetizationRules.GoldSmall));
@@ -131,9 +137,11 @@ namespace RepairTown
             y -= 126f;
             shopDiamondsY = -y;
             y = SectionTitle("shopSectionDiamonds", y);
-            Tile("shopGems50", new Vector2(-268f, y - 150f), new Vector2(256f, 300f), new Color(0.55f, 0.82f, 0.95f), GemSprite(), 1, () => PurchaseService.Buy(MonetizationRules.Gems50));
-            Tile("shopGems300", new Vector2(0f, y - 150f), new Vector2(256f, 300f), new Color(0.40f, 0.72f, 0.95f), GemSprite(), 3, () => PurchaseService.Buy(MonetizationRules.Gems300));
-            Tile("shopGems1000", new Vector2(268f, y - 150f), new Vector2(256f, 300f), new Color(0.32f, 0.56f, 0.92f), GemSprite(), 5, () => PurchaseService.Buy(MonetizationRules.Gems1000));
+            Tile("shopGems50", new Vector2(-268f, y - 150f), new Vector2(256f, 300f), new Color(0.80f, 0.92f, 0.99f), GemArtSprite(), 1, () => PurchaseService.Buy(MonetizationRules.Gems50));
+            Tile("shopGems300", new Vector2(0f, y - 150f), new Vector2(256f, 300f), new Color(0.70f, 0.86f, 0.99f), GemArtSprite(), 3, () => PurchaseService.Buy(MonetizationRules.Gems300));
+            Tile("shopGems1000", new Vector2(268f, y - 150f), new Vector2(256f, 300f), new Color(0.58f, 0.76f, 0.98f), GemArtSprite(), 5, () => PurchaseService.Buy(MonetizationRules.Gems1000));
+            foreach (string gemKey in new[] { "shopGems50", "shopGems300", "shopGems1000" })
+                UiPart("Gem glow", (RectTransform)buttons[gemKey].transform.Find("Tile top"), Vector2.zero, new Vector2(170f, 170f), SunburstSprite(), new Color(1f, 1f, 1f, 0.55f)).SetAsFirstSibling();
             Ribbon(buttons["shopGems300"].transform, "shopGems300Tag", new Color(0.86f, 0.25f, 0.30f));
             Ribbon(buttons["shopGems1000"].transform, "shopGems1000Tag", new Color(0.20f, 0.55f, 0.40f));
             y -= 318f;
@@ -351,7 +359,7 @@ namespace RepairTown
             RectTransform band = (RectTransform)tile.Find("Tile top");
             UiPart("Offer glow", band, Vector2.zero, new Vector2(230f, 230f), SunburstSprite(), new Color(1f, 0.95f, 0.70f, 0.45f));
             UiPart("Offer coins", band, new Vector2(-36f, -28f), new Vector2(96f, 96f), CoinSprite(), Color.white);
-            UiPart("Offer gem", band, new Vector2(38f, 22f), new Vector2(92f, 92f), GemSprite(), new Color(0.80f, 0.95f, 1f));
+            UiPart("Offer gem", band, new Vector2(38f, 22f), new Vector2(100f, 100f), GemArtSprite(), Color.white);
         }
 
         private void Ribbon(Transform tile, string key, Color color)
@@ -380,6 +388,65 @@ namespace RepairTown
                 return !table && !facetL && !facetR;
             });
             return gemSprite;
+        }
+
+        private static Sprite gemArtSprite;
+
+        // A shaded brilliant-cut gem for the store: dark outline, lit crown facets, shaded pavilion and a sparkle.
+        private static Sprite GemArtSprite()
+        {
+            if (gemArtSprite != null) return gemArtSprite;
+            const int size = 128;
+            Vector2[] outer = { new Vector2(33f, 108f), new Vector2(95f, 108f), new Vector2(123f, 82f), new Vector2(64f, 6f), new Vector2(5f, 82f) };
+            Vector2[] body = { new Vector2(36f, 103f), new Vector2(92f, 103f), new Vector2(116f, 81f), new Vector2(64f, 15f), new Vector2(12f, 81f) };
+            Vector2[][] facets =
+            {
+                new[] { new Vector2(36f, 103f), new Vector2(12f, 81f), new Vector2(42f, 81f) },                       // crown left
+                new[] { new Vector2(36f, 103f), new Vector2(92f, 103f), new Vector2(86f, 81f), new Vector2(42f, 81f) }, // table
+                new[] { new Vector2(92f, 103f), new Vector2(116f, 81f), new Vector2(86f, 81f) },                       // crown right
+                new[] { new Vector2(12f, 81f), new Vector2(42f, 81f), new Vector2(64f, 15f) },                         // pavilion left
+                new[] { new Vector2(42f, 81f), new Vector2(86f, 81f), new Vector2(64f, 15f) },                         // pavilion middle
+                new[] { new Vector2(86f, 81f), new Vector2(116f, 81f), new Vector2(64f, 15f) },                        // pavilion right
+            };
+            Color[] shades =
+            {
+                new Color(0.55f, 0.88f, 1f), new Color(0.80f, 0.97f, 1f), new Color(0.42f, 0.78f, 0.98f),
+                new Color(0.30f, 0.66f, 0.95f), new Color(0.50f, 0.84f, 1f), new Color(0.18f, 0.48f, 0.86f),
+            };
+            Color outline = new Color(0.10f, 0.25f, 0.52f);
+            Texture2D texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            Color32[] pixels = new Color32[size * size];
+            for (int y = 0; y < size; y++)
+            for (int x = 0; x < size; x++)
+            {
+                Color sum = Color.clear;
+                for (int sy = 0; sy < 3; sy++)
+                for (int sx = 0; sx < 3; sx++)
+                {
+                    float px = x + (sx + 0.5f) / 3f, py = y + (sy + 0.5f) / 3f;
+                    if (!InPolygon(outer, px, py)) continue;
+                    Color c = outline;
+                    if (InPolygon(body, px, py))
+                    {
+                        c = shades[1];
+                        for (int f = 0; f < facets.Length; f++) if (InPolygon(facets[f], px, py)) { c = shades[f]; break; }
+                        // Soft gloss across the upper left.
+                        float gloss = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(px, py), new Vector2(46f, 94f)) / 26f);
+                        c = Color.Lerp(c, Color.white, gloss * 0.45f);
+                    }
+                    sum += c;
+                }
+                Color pixel = sum / 9f;
+                // Sparkle on the table's top-left corner.
+                float sdx = Mathf.Abs(x - 40f), sdy = Mathf.Abs(y - 98f);
+                float star = Mathf.Clamp01(1f - Mathf.Min(sdx * 0.25f + sdy * 1.4f, sdx * 1.4f + sdy * 0.25f) / 3f);
+                if (star > 0f) pixel = Color.Lerp(pixel, new Color(1f, 1f, 1f, Mathf.Max(pixel.a, star)), star);
+                pixels[y * size + x] = pixel;
+            }
+            texture.SetPixels32(pixels);
+            texture.Apply();
+            gemArtSprite = Sprite.Create(texture, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+            return gemArtSprite;
         }
 
         // ---------- refresh ----------

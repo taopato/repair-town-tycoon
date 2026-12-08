@@ -37,6 +37,7 @@ namespace RepairTown
         {
             if (upgradesPanel != null) upgradesPanel.SetActive(false);
             campaignPanel.SetActive(true);
+            PlaySound(panelSound);
             RefreshAll();
         }
 

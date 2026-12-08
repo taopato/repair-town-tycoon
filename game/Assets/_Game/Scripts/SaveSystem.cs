@@ -102,6 +102,9 @@ namespace RepairTown
         public int rewardedAdCompletions;
         public bool shiftBenchEventStarted;
         public bool hapticsOff; // false = haptics on, also for saves written before this field
+        // V42: separate switches; false = on, also for older saves.
+        public bool musicOff;
+        public bool effectsOff;
         public int dayCycleMode;
         // 0 not asked, 1 asked once (later), 2 rated, 3 never again.
         public int ratePrompt;

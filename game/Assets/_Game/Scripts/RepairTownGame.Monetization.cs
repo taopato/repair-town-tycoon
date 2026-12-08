@@ -18,7 +18,7 @@ namespace RepairTown
         private void StartMonetization(bool instantForTests)
         {
             AdService.Create(instantForTests);
-            PurchaseService.Create(instantForTests, OnProductGranted, OnProductRestored, key => Notice(T(key)));
+            PurchaseService.Create(instantForTests, OnProductGranted, OnProductRestored, key => { Notice(T(key)); if (supportPanel != null && supportPanel.activeSelf) { supportStatus = T(key); RefreshSupportPanel(); } });
         }
 
         private void OnProductGranted(string productId, string orderId)
@@ -171,7 +171,7 @@ namespace RepairTown
             badgeRect.anchorMin = badgeRect.anchorMax = new Vector2(0f, 0f);
             badgeRect.pivot = new Vector2(0.5f, 0.5f);
             badgeRect.anchoredPosition = new Vector2(10f, 8f);
-            badgeRect.sizeDelta = new Vector2(24f, 24f);
+            badgeRect.sizeDelta = new Vector2(30f, 30f);
             Image badgeImage = badge.GetComponent<Image>();
             badgeImage.sprite = MobileIconFactory.Circle();
             badgeImage.color = Teal;
@@ -186,8 +186,11 @@ namespace RepairTown
             plusText.font = buttonFont;
             plusText.text = "+";
             plusText.raycastTarget = false;
-            plusText.fontSize = 22;
+            plusText.fontSize = 26;
             plusText.alignment = TextAnchor.MiddleCenter;
+            // A single glyph in a small disc: let the line box overflow so the font's tall line height never hides it.
+            plusText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            plusText.verticalOverflow = VerticalWrapMode.Overflow;
             plusText.color = Color.white;
             plusText.raycastTarget = false;
         }
@@ -249,7 +252,6 @@ namespace RepairTown
             int adsLeft = MonetizationRules.DiamondAdsLeft(save, now);
             labels["adDiamonds"].text = adsLeft > 0 ? T("adDiamonds") + "  (" + adsLeft + "/" + MonetizationRules.DiamondAdsPerDay + ")" : T("adDiamondsDone");
             buttons["adDiamonds"].interactable = adsLeft > 0 && RewardReady;
-            labels["settingsPrivacy"].text = save.language == "tr" ? "Gizlilik ve hesap" : "Privacy and account";
 
             labels["storeTitle"].text = T("storeTitle");
             labels["storeHint"].text = PurchaseService.Ready ? T("storeHint") : T("storeUnavailable");

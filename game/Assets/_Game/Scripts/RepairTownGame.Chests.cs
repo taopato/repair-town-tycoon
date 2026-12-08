@@ -103,6 +103,9 @@ namespace RepairTown
             shopTabBadge = badge.gameObject;
             shopTabBadgeText = UiText("Chest badge count", badge, Vector2.zero, new Vector2(34f, 30f), 20, Color.white);
             shopTabBadgeText.font = buttonFont;
+            shopTabBadgeText.resizeTextForBestFit = false;
+            shopTabBadgeText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            shopTabBadgeText.verticalOverflow = VerticalWrapMode.Overflow;
             shopTabBadge.SetActive(false);
         }
 

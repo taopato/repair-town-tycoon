@@ -270,6 +270,7 @@ namespace RepairTown
             purchaseSound = Resources.Load<AudioClip>("Audio/maximize_006") ?? CreateTone("purchase", 540f, 740f, 0.15f);
             rewardSound = Resources.Load<AudioClip>("Audio/confirmation_002") ?? CreateTone("reward", 620f, 940f, 0.18f);
             Load();
+            MigrateSoundSwitches();
             BuildSoundscape();
             if (renderMode && (ArgAfter("--language") == "tr" || ArgAfter("--language") == "en"))
                 save.language = ArgAfter("--language");
@@ -821,7 +822,7 @@ namespace RepairTown
             buttons[previousLanguage == "tr" ? "settingsEnglish" : "settingsTurkish"].onClick.Invoke();
             bool language = save.language != previousLanguage;
             buttons["settingsSound"].onClick.Invoke();
-            bool sound = !save.soundEnabled;
+            bool sound = save.musicOff;
             cityInput.text = "  Yeni Mahalle  ";
             nicknameInput.text = "  Usta 42  ";
             buttons["settingsProfile"].onClick.Invoke();
@@ -1025,6 +1026,7 @@ namespace RepairTown
                 File.WriteAllBytes(path, pixels.EncodeToPNG());
                 Debug.Log("PASS Unity render test: " + path);
                 passed = true;
+                AuditTextFit(ShotName() ?? Path.GetFileNameWithoutExtension(path));
             }
             catch (Exception error) { Debug.LogError("FAIL Unity render test: " + error); }
             finally
@@ -1329,6 +1331,7 @@ namespace RepairTown
             if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
             if (ArcadePanelOpen()) return;
             if (TryOpenCourierPackage(screenPosition) || TryRescueUrgentFromScreen(screenPosition) || TryOpenArcadeCorner(screenPosition)) return;
+            if (TryOpenAdBoard(screenPosition)) return;
             if (cameraController.ZoomedIn && selectedResaleStore < 0
                 && (TryTapActiveRepairFromScreen(shops[selectedShop], screenPosition)
                     || TryWelcomeCustomer(shops[selectedShop], screenPosition))) return;
@@ -1485,8 +1488,13 @@ namespace RepairTown
             {
                 repairPromptRing = UiPart("Repair touch prompt", safeRoot, Vector2.zero, new Vector2(126f, 126f), RingSprite(), Gold);
                 repairPromptRing.GetComponent<Image>().raycastTarget = false;
-                repairPromptLabel = UiText("Repair touch step", repairPromptRing, Vector2.zero, new Vector2(96f, 52f), 33, Color.white);
+                repairPromptLabel = UiText("Repair touch step", repairPromptRing, Vector2.zero, new Vector2(112f, 52f), 33, Color.white);
                 repairPromptLabel.raycastTarget = false;
+                // Words like "Selam" / "Söktür" must fit inside the ring: shrink rather than cut.
+                repairPromptLabel.horizontalOverflow = HorizontalWrapMode.Wrap;
+                repairPromptLabel.resizeTextForBestFit = true;
+                repairPromptLabel.resizeTextMinSize = 18;
+                repairPromptLabel.resizeTextMaxSize = 33;
                 var edge = repairPromptLabel.gameObject.AddComponent<Outline>();
                 edge.effectColor = Navy;
                 edge.effectDistance = new Vector2(2f, -2f);
@@ -1513,7 +1521,7 @@ namespace RepairTown
             rewardPopups?.Show(point + Vector3.up * 0.86f, label + "+" + coins);
             FlyCoins(point);
             AudioClip clip = timingSound ?? rewardSound;
-            if (save.soundEnabled && !soundscapePaused && !smokeMode && clip != null && save.effectsVolume > 0f)
+            if (EffectsOn && !soundscapePaused && !smokeMode && clip != null && save.effectsVolume > 0f)
             {
                 if (repairTouchSource == null) repairTouchSource = gameObject.AddComponent<AudioSource>();
                 repairTouchSource.pitch = 1f + pitchAdd;
@@ -1808,7 +1816,7 @@ namespace RepairTown
         private void Save()
         {
             saveDirty = false;
-            if (smokeMode || renderMode) return;
+            if (smokeMode || renderMode || progressWiped) return;
             try
             {
                 save.lastSavedUtcTicks = DateTime.UtcNow.Ticks;
@@ -2840,7 +2848,8 @@ namespace RepairTown
             }
         }
 
-        private const float StuckCustomerSeconds = 10f;
+        private const float StuckCustomerSeconds = 8f;
+        private const float UnknotSeconds = 2.5f;
         private int stuckCustomerRecoveries;
 
         // Walking customers always move unless they briefly give way (at most MaxYieldSeconds).
@@ -2859,6 +2868,8 @@ namespace RepairTown
                 return false;
             }
             customer.stuckSeconds += dt;
+            // First remedy: stop pushing this walker around for a few seconds so it simply walks on.
+            if (customer.stuckSeconds >= UnknotSeconds && !customer.Ghost) customer.ghostUntil = Time.time + 4f;
             return customer.stuckSeconds >= StuckCustomerSeconds;
         }
 
@@ -3309,7 +3320,7 @@ namespace RepairTown
         private void PlaySound(AudioClip clip)
         {
             if (clip != null && clip == purchaseSound && !smokeMode) Haptics.Purchase();
-            if (!save.soundEnabled || smokeMode || clip == null || soundSource == null) return;
+            if (!EffectsOn || smokeMode || clip == null || soundSource == null) return;
             if (!soundscapePaused) soundSource.PlayOneShot(clip, 0.25f * Mathf.Clamp01(save.effectsVolume));
         }
 
@@ -4103,7 +4114,7 @@ namespace RepairTown
             ModalLabel("settingsLanguageLabel", new Vector2(0, -67), new Vector2(580, 42), 23, Road, card.transform);
             MakeButton("settingsTurkish", "Türkçe", new Vector2(-147, -116), new Vector2(280, 66), () => SetLanguage("tr"), false, Teal, false, card.transform);
             MakeButton("settingsEnglish", "English", new Vector2(147, -116), new Vector2(280, 66), () => SetLanguage("en"), false, Navy, false, card.transform);
-            MakeButton("settingsSound", "", new Vector2(-147, -205), new Vector2(280, 66), ToggleSound, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
+            MakeButton("settingsSound", "", new Vector2(-147, -205), new Vector2(280, 66), ToggleMusic, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
             MakeButton("settingsDay", "", new Vector2(147, -205), new Vector2(280, 66), ToggleDayCycle, false, new Color(0.96f, 0.66f, 0.25f), false, card.transform);
             MakeButton("settingsPhoto", "", new Vector2(147, -280), new Vector2(280, 66), EnterPhotoMode, false, Coral, false, card.transform);
             MakeButton("settingsProfile", "", new Vector2(-147, -280), new Vector2(280, 66), ToggleProfile, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);

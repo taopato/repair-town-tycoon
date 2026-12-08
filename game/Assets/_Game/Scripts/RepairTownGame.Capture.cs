@@ -135,6 +135,9 @@ namespace RepairTown
                 case "upgrades": ToggleUpgrades(); break;
                 case "upgradesBusiness": ToggleUpgrades(); SelectUpgradePage(1); break;
                 case "settings": ToggleSettings(); break;
+                case "support": ToggleSettings(); OpenSupportPanel(); break;
+                case "supportWipe": ToggleSettings(); OpenSupportPanel(); RequestProgressWipe(); break;
+                case "campaigns": OpenCampaignPanel(); break;
                 case "goals": ToggleGoalsPanel(); break;
                 case "city": ToggleCityPanel(); break;
                 case "accountPrivacy": OpenPrivacy(); break;

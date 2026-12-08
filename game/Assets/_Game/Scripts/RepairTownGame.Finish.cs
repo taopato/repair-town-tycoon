@@ -87,7 +87,7 @@ namespace RepairTown
         {
             if (birdsLoop == null || Time.unscaledTime < nextAmbience) return;
             nextAmbience = Time.unscaledTime + 0.25f;
-            bool sound = save.soundEnabled && !soundscapePaused;
+            bool sound = EffectsOn && !soundscapePaused;
             float gain = Mathf.Clamp01(save.effectsVolume);
             float rain = weatherKind == WeatherKind.Rain ? weatherLevel : 0f;
             SetLoop(birdsLoop, sound ? gain * 0.16f * currentDaylight * (1f - rain) : 0f);
