@@ -355,7 +355,7 @@ namespace RepairTown
                 save.boostUntilUtcTicks = 0;
                 RefreshAll();
                 RefreshAll();
-                bool boostButton = buttons["adBoost"].gameObject.activeSelf && buttons["campaign2"].interactable;
+                bool boostButton = !buttons["adBoost"].gameObject.activeSelf && buttons.ContainsKey("campaignsLink") && buttons["campaign2"].interactable;
                 buttons["campaign2"].onClick.Invoke();
                 bool boost = MonetizationRules.BoostActive(save, DateTime.UtcNow) && MonetizationRules.BoostedReward(save, DateTime.UtcNow, 15) == 30;
                 for (int i = 0; i < 5; i++) buttons["campaign2"].onClick.Invoke();

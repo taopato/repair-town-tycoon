@@ -107,8 +107,10 @@ namespace RepairTown
             }
             Button hud = buttons["adBoost"];
             bool enabled = FeatureEnabled(Feature.Campaigns);
-            SetVisible(hud.gameObject, enabled);
+            // Promotions open from Manage and the ad boards; the HUD button stays hidden.
+            SetVisible(hud.gameObject, false);
             hud.interactable = enabled;
+            RefreshCampaignRow(active, soonest);
             labels["adBoost"].text = active > 0 ? T("campaignHud") + "  " + Clock(soonest) : T("campaignHud");
             labels["campaignTitle"].text = T("campaignTitle");
             double income = CampaignRules.IncomeMultiplier(save, now), demand = CampaignRules.DemandMultiplier(save, now);

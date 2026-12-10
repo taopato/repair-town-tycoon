@@ -64,12 +64,12 @@ namespace RepairTown
             SetFeatureButton("mobileGoals", mobile && goals);
             SetFeatureButton("mobileRewards", mobile && rewards);
             SetFeatureButton("rewards", !UsePortraitLayout && !photoMode && rewards);
-            SetFeatureButton("dailyRewardsLink", goals);
             SetFeatureButton("friendsLink", FeatureEnabled(Feature.Friends));
             SetFeatureButton("miniGameLink", FeatureEnabled(Feature.Arcade));
             SetFeatureButton("shiftGoals", FeatureEnabled(Feature.Shifts));
             if (reputationHud != null) SetVisible(reputationHud.gameObject, !photoMode && FeatureEnabled(Feature.Shifts));
             UpdateFeatureBadges(goals, rewards);
+            RefreshHub();
         }
 
         private void SetFeatureButton(string key, bool enabled)

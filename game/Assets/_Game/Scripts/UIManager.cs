@@ -136,7 +136,6 @@ namespace RepairTown
             labels["rewardsClose"].text = T("continue");
             labels["dailyDiamond"].text = save.applianceRenovation.level < BuildingInvestment.MaxLevel ? T("renovationRewardLink") : T("renovationRewardClaimed");
             buttons["dailyDiamond"].interactable = save.applianceRenovation.level < BuildingInvestment.MaxLevel;
-            labels["dailyRewardsLink"].text = T("dailyRewardsLink");
             labels["cityRewardsLink"].text = T("cityRewardsLink");
             labels["settingsLanguageLabel"].text = T("languageSetting");
             buttons["settingsTurkish"].GetComponent<Image>().color = save.language == "tr" ? Teal : new Color(0.90f, 0.87f, 0.80f);

@@ -412,6 +412,7 @@ namespace RepairTown
             BootStep("customize", BuildCustomize);
             BootStep("usta", BuildUsta);
             BootStep("upgradePager", BuildUpgradePager);
+            BootStep("hub", BuildHub);
             BootStep("packs", ClaimPendingPacks);
             BootMark("core:start");
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont, () => ShiftReportOpen);
@@ -874,10 +875,19 @@ namespace RepairTown
             buttons["dailyClaim2"].onClick.Invoke();
             bool all = save.dailyMissions.claimedMask == 7 && save.diamonds == 6 && save.coins == 320;
             bool nextDay = DailyMissions.EnsureCurrent(save, DateTime.UtcNow.AddDays(1)) && save.dailyMissions.claimedMask == 0 && DailyMissions.Progress(save, 0) == 0 && DailyMissions.Progress(save, 2) == 0;
+            // One rewards screen: the tabs switch between goals, daily rewards and the chest store.
+            buttons["goalsTabDaily"].onClick.Invoke();
+            bool tabs = rewardsPanel.activeSelf && !goalsPanel.activeSelf;
+            buttons["rewardsTabChests"].onClick.Invoke();
+            tabs &= ShopPanelOpen() && !rewardsPanel.activeSelf;
+            CloseShopPanel();
+            buttons["mobileRewards"].onClick.Invoke();
+            buttons["rewardsTabGoals"].onClick.Invoke();
+            tabs &= goalsPanel.activeSelf && !rewardsPanel.activeSelf;
             buttons["goalsClose"].onClick.Invoke();
             bool closed = !goalsPanel.activeSelf;
-            bool passed = opened && firstReady && first && noRepeat && all && nextDay && closed;
-            Debug.Log((passed ? "PASS" : "FAIL") + " Unity daily goals test: open=" + opened + ", first=" + first + ", once=" + noRepeat + ", all=" + all + ", reset=" + nextDay + ", close=" + closed);
+            bool passed = opened && firstReady && first && noRepeat && all && nextDay && tabs && closed;
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity daily goals test: open=" + opened + ", first=" + first + ", once=" + noRepeat + ", all=" + all + ", reset=" + nextDay + ", tabs=" + tabs + ", close=" + closed);
             Application.Quit(passed ? 0 : 1);
         }
 
@@ -3784,13 +3794,11 @@ namespace RepairTown
             StyleUpgradeRow("miniGameLink", 5, Coral);
             MakeButton("dailyDiamond", "", new Vector2(0, 110), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); SelectShop(0); OpenInvestmentPanel(); }, false, Teal, false, card.transform);
             MakeButton("adDiamonds", "", new Vector2(0, 10), new Vector2(570, 80), WatchDiamondAd, false, Gold, false, card.transform);
-            MakeButton("dailyRewardsLink", "", new Vector2(0, -90), new Vector2(570, 80), ToggleGoalsPanel, false, new Color(0.38f, 0.58f, 0.77f), false, card.transform);
             MakeButton("cityRewardsLink", "", new Vector2(0, -190), new Vector2(570, 80), ToggleCityPanel, false, new Color(0.50f, 0.48f, 0.72f), false, card.transform);
             MakeButton("friendsLink", "", new Vector2(0, -290), new Vector2(570, 80), () => { rewardsPanel.SetActive(false); OpenFriendsPanel(); }, false, new Color(0.62f, 0.42f, 0.82f), false, card.transform);
             StyleUpgradeRow("friendsLink", 2, new Color(0.62f, 0.42f, 0.82f));
             StyleUpgradeRow("dailyDiamond", 9, Teal);
             StyleUpgradeRow("adDiamonds", 9, Gold);
-            StyleUpgradeRow("dailyRewardsLink", 1, new Color(0.38f, 0.58f, 0.77f));
             StyleUpgradeRow("cityRewardsLink", 0, new Color(0.50f, 0.48f, 0.72f));
             MakeButton("rewardsClose", "", new Vector2(0, -400), new Vector2(570, 68), ToggleRewards, false, Coral, false, card.transform);
             rewardsPanel.SetActive(false);
@@ -4707,7 +4715,7 @@ namespace RepairTown
                 case "vipDiamond": return tr ? "VIP müşteri bahşiş bıraktı: +1 elmas" : "The VIP left a tip: +1 diamond";
                 case "nightShift": return tr ? "Gece mesaisi" : "Night shift";
                 case "nightOwned": return tr ? "Gece mesaisi açık" : "Night shift on";
-                case "nightBenefit": return tr ? "Akşamdan sonra tamirler %25 fazla kazandırır" : "Repairs pay 25% more after dark";
+                case "nightBenefit": return tr ? "Akşam tamirleri %25 daha kazançlı" : "Repairs pay 25% more after dark";
                 case "nightBought": return tr ? "Gece mesaisi başladı! Neon tabela yandı" : "Night shift started! The neon sign is on";
                 case "nightSign": return tr ? "24 SAAT" : "OPEN 24";
                 case "feastGreeting": return tr ? "İYİ BAYRAMLAR" : "HAPPY HOLIDAYS";
