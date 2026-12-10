@@ -28,8 +28,7 @@ namespace RepairTown
 
         private int ShopUnlockPrice(ShopRuntime shop)
         {
-            return shop.index == 1 && save.shiftReputation >= 12
-                ? Mathf.Max(1, (int)(shop.unlockCost * 0.8f)) : shop.unlockCost;
+            return NextStepRules.WorkshopOpeningCost(shop.index, shop.unlockCost, save.shiftReputation);
         }
 
         private long NextReputationMilestone()

@@ -771,15 +771,15 @@ namespace RepairTown
             bool first = CheckMissions() == 30 && save.mission == 1;
             save.appliances.stations = 2;
             bool second = CheckMissions() == 40 && save.mission == 2;
-            save.phones.unlocked = true;
+            save.appliances.speedLevel = 1;
             bool third = CheckMissions() == 60 && save.mission == 3;
-            save.phoneJobs = 5;
+            save.appliances.masteryLevel = 1;
             bool fourth = CheckMissions() == 80 && save.mission == 4;
-            save.phones.stations = 2;
+            save.phones.unlocked = true;
             bool fifth = CheckMissions() == 100 && save.mission == 5;
-            save.computers.unlocked = true;
+            save.phones.stations = 2;
             bool sixth = CheckMissions() == 150 && save.mission == 6;
-            save.computerJobs = 5;
+            save.phones.queueLevel = 1;
             bool seventh = CheckMissions() == 200 && save.mission == 7;
             bool noDoublePay = CheckMissions() == 0 && save.coins == 740;
             bool passed = first && second && third && fourth && fifth && sixth && seventh && noDoublePay;
@@ -923,7 +923,8 @@ namespace RepairTown
             if (smokeMode && !missionTestMode && !progressionTestMode) return 0;
             int totalReward = 0;
             bool contractChest = false;
-            while (save.mission < MissionRewards.Length && MissionComplete(save.mission))
+            int earnedMilestones = Mathf.Min(MissionRewards.Length, NextStepRules.Index(save));
+            while (save.mission < earnedMilestones)
             {
                 int reward = MissionRewards[save.mission];
                 PlayerProfileStats.CreditCoins(save, reward);
@@ -962,41 +963,41 @@ namespace RepairTown
         private static long ContractGoal(int tier) { return EconomyRules.ContractGoal(tier); }
         private static int ContractReward(int tier) { return EconomyRules.ContractReward(tier); }
 
-        private bool MissionComplete(int mission)
+        private NextStep CurrentNextStep()
         {
-            switch (mission)
+            EnsureOfflineTuning();
+            return NextStepRules.Current(save, offlineTuning);
+        }
+
+        private string NextStepTitle(NextStep step)
+        {
+            bool tr = save.language == "tr";
+            string workshop = T(shops[step.shop].titleKey);
+            switch (step.kind)
             {
-                case 0: return save.applianceJobs >= 3;
-                case 1: return save.appliances.stations >= 2;
-                case 2: return save.phones.unlocked;
-                case 3: return save.phoneJobs >= 5;
-                case 4: return save.phones.stations >= 2;
-                case 5: return save.computers.unlocked;
-                case 6: return save.computerJobs >= 5;
-                default: return false;
+                case StepKind.WaitRepairs: return tr ? "3 eşya tamir et" : "Repair 3 items";
+                case StepKind.BuyStation: return (tr ? "Tezgâh ekle · " : "Add a bench · ") + workshop;
+                case StepKind.BuySpeed: return (tr ? "Tamiri hızlandır · " : "Improve repair speed · ") + workshop;
+                case StepKind.BuyQueue: return (tr ? "Sırayı büyüt · " : "Expand the queue · ") + workshop;
+                case StepKind.HireHelper: return (tr ? "Yardımcı al · " : "Hire help · ") + workshop;
+                case StepKind.LevelUp: return (tr ? "Atölyeyi yenile · " : "Refit the workshop · ") + workshop;
+                case StepKind.OpenShop: return (tr ? "Dükkân aç · " : "Open shop · ") + workshop;
+                case StepKind.HireManager: return (tr ? "Yönetici al · " : "Hire a manager · ") + workshop;
+                case StepKind.OpenResale:
+                    return step.shop == 0 ? (tr ? "İkinci el elektroniği aç" : "Open used electronics")
+                        : (tr ? "İkinci el mobilyayı aç" : "Open used furniture");
+                default: return tr ? "Yeni şehre taşın" : "Move to the next city";
             }
         }
 
         private string MissionText()
         {
-            if (save.mission >= MissionRewards.Length)
-            {
-                long done = Math.Max(0, TotalSavedJobs() - save.contractStartJobs);
-                return T("contract") + " " + (save.contractTier + 1) + ": " + Math.Min(done, ContractGoal(save.contractTier)) + "/" + ContractGoal(save.contractTier) + "  +" + ContractReward(save.contractTier) + (save.bicycles.unlocked ? "" : "  |  " + T("unlockBike"));
-            }
-            string goal;
-            string progress;
-            switch (save.mission)
-            {
-                case 0: goal = T("missionAppliances"); progress = Mathf.Min(3, save.applianceJobs) + "/3"; break;
-                case 1: goal = T("missionSecondWorker"); progress = Mathf.Min(2, save.appliances.stations) + "/2"; break;
-                case 2: goal = T("missionPhones"); progress = (save.phones.unlocked ? "1" : "0") + "/1"; break;
-                case 3: goal = T("missionPhoneJobs"); progress = Mathf.Min(5, save.phoneJobs) + "/5"; break;
-                case 4: goal = T("missionPhoneWorker"); progress = Mathf.Min(2, save.phones.stations) + "/2"; break;
-                case 5: goal = T("missionComputers"); progress = (save.computers.unlocked ? "1" : "0") + "/1"; break;
-                default: goal = T("missionLaptopJobs"); progress = Mathf.Min(5, save.computerJobs) + "/5"; break;
-            }
-            return T("missionPrefix") + " " + goal + "  " + progress + "  +" + MissionRewards[save.mission];
+            NextStep step = CurrentNextStep();
+            string progress = step.kind == StepKind.WaitRepairs ? step.progress + "/" + step.target
+                : step.cost > 0 ? step.cost.ToString("N0") + " " + T("coins") : "";
+            int index = NextStepRules.Index(save);
+            string reward = index < MissionRewards.Length && save.mission <= index ? "  +" + MissionRewards[index] : "";
+            return NextStepTitle(step) + (progress.Length > 0 ? "  " + progress : "") + reward;
         }
 
         private IEnumerator RenderTest()
@@ -3039,6 +3040,7 @@ namespace RepairTown
             if (!ShopPurchaseSucceeded(ShopController.UpgradeMastery(save, shop.state, shop.index))) return;
             UpdateMasteryDetails(shop);
             StartConstruction(shop.index, BuildRules.LevelUp, BuildRules.LevelUpSeconds(shop.state.masteryLevel + 1));
+            CheckMissions();
             PlaySound(purchaseSound);
             Save(); RefreshAll();
         }
@@ -3048,6 +3050,7 @@ namespace RepairTown
             ShopRuntime shop = shops[selectedShop];
             if (!ShopPurchaseSucceeded(ShopController.UpgradeSpeed(save, shop.state, shop.speedCosts))) return;
             RefreshSpeedVisuals(shop);
+            CheckMissions();
             PlaySound(purchaseSound);
             Save(); RefreshAll();
         }
@@ -3058,6 +3061,7 @@ namespace RepairTown
             if (!ShopPurchaseSucceeded(ShopController.UpgradeQueue(save, shop.state, shop.queueCosts, MaxQueueLevel))) return;
             shop.queueLimit = shop.baseQueueLimit + shop.state.queueLevel * 2;
             if (shop.waitingShelter != null) shop.waitingShelter.SetActive(true);
+            CheckMissions();
             PlaySound(purchaseSound);
             Save(); RefreshAll();
         }
@@ -3213,7 +3217,7 @@ namespace RepairTown
         private void UpgradeResaleStore(int index)
         {
             ResaleStoreSave store = index == 0 ? save.city.electronics : save.city.furnishings;
-            int unlockCost = index == 0 ? 750 : 1400;
+            int unlockCost = NextStepRules.ResaleOpeningCost(index);
             bool justOpened = !store.unlocked;
             if (!store.unlocked)
             {
