@@ -129,7 +129,7 @@ namespace RepairTown
 
         private void OpenFriendsPanel()
         {
-            if (friendsPanel == null) return;
+            if (friendsPanel == null || !FeatureEnabled(Feature.Friends)) return;
             friendStatus = "";
             showBlockedFriends = false;
             friendPage = 0;

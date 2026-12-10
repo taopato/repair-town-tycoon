@@ -35,6 +35,7 @@ namespace RepairTown
 
         private void OpenCampaignPanel()
         {
+            if (!FeatureEnabled(Feature.Campaigns)) return;
             if (upgradesPanel != null) upgradesPanel.SetActive(false);
             campaignPanel.SetActive(true);
             PlaySound(panelSound);
@@ -105,8 +106,9 @@ namespace RepairTown
                 if (left > TimeSpan.Zero && left < soonest) soonest = left;
             }
             Button hud = buttons["adBoost"];
-            hud.gameObject.SetActive(true);
-            hud.interactable = true;
+            bool enabled = FeatureEnabled(Feature.Campaigns);
+            SetVisible(hud.gameObject, enabled);
+            hud.interactable = enabled;
             labels["adBoost"].text = active > 0 ? T("campaignHud") + "  " + Clock(soonest) : T("campaignHud");
             labels["campaignTitle"].text = T("campaignTitle");
             double income = CampaignRules.IncomeMultiplier(save, now), demand = CampaignRules.DemandMultiplier(save, now);

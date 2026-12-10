@@ -64,7 +64,7 @@ namespace RepairTown
 
         private bool TryOpenArcadeCorner(Vector2 screen)
         {
-            if (arcadeCornerModel == null || !arcadeCornerModel.activeInHierarchy || !cameraController.ZoomedIn || selectedShop != 0) return false;
+            if (!FeatureEnabled(Feature.Arcade) || arcadeCornerModel == null || !arcadeCornerModel.activeInHierarchy || !cameraController.ZoomedIn || selectedShop != 0) return false;
             Vector3 projected = gameCamera.WorldToScreenPoint(arcadeCornerSpot + Vector3.up * 0.70f);
             float hitRadius = Mathf.Max(28f, Screen.width * 0.067f);
             if (projected.z <= 0f || Vector2.Distance(projected, screen) > hitRadius) return false;
@@ -74,6 +74,7 @@ namespace RepairTown
 
         private void OpenArcadeCorner()
         {
+            if (!FeatureEnabled(Feature.Arcade)) return;
             if (rewardsPanel != null) rewardsPanel.SetActive(false);
             arcadeCornerPanel.SetActive(true);
             arcadeCornerPanel.transform.SetAsLastSibling();
@@ -83,6 +84,10 @@ namespace RepairTown
         private void TickArcadeCorner()
         {
             if (arcadeCornerSign == null) return;
+            bool enabled = FeatureEnabled(Feature.Arcade);
+            SetVisible(arcadeCornerModel, enabled);
+            SetVisible(arcadeCornerSign.gameObject, enabled);
+            if (!enabled) return;
             arcadeCornerSign.text = T("arcadeCorner");
             arcadeCornerSign.transform.rotation = gameCamera.transform.rotation;
             bool ready = ConveyorPlaysLeft(false) > 0 || MiniGameRules.FreePlaysLeft(save, DateTime.UtcNow) > 0;

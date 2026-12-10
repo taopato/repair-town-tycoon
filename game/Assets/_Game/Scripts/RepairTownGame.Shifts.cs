@@ -185,6 +185,7 @@ namespace RepairTown
 
         private void StartShift()
         {
+            if (!FeatureEnabled(Feature.Shifts)) return;
             if (shiftPanel == null || ShiftRunning || save.shiftChoicePending) return;
             shiftPanel.SetActive(false);
             save.shiftNumber = Mathf.Clamp(save.shiftNumber, 0, 999999) + 1;

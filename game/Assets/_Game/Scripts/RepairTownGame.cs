@@ -229,6 +229,7 @@ namespace RepairTown
             renderRenovationMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-test") >= 0;
             renderRenovationCompleteMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--render-renovation-complete-test") >= 0;
             tutorialTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--tutorial-test") >= 0;
+            featureGateTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--feature-gates-test") >= 0;
             shiftTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--shift-test") >= 0;
             eventTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--event-test") >= 0;
             tempoTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--tempo-test") >= 0;
@@ -242,8 +243,8 @@ namespace RepairTown
             phoneFeedbackTestMode = !Application.isMobilePlatform && ArgAfter("--open") == "phone-feedback-test";
             storeShowcaseMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--store-showcase") >= 0;
             funnelTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--funnel-test") >= 0;
-            if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode || menuTestMode || storeShowcaseMode || funnelTestMode) renderPortraitMode = true;
-            renderMode = ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
+            if (tutorialTestMode || featureGateTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode || menuTestMode || storeShowcaseMode || funnelTestMode) renderPortraitMode = true;
+            renderMode = featureGateTestMode || ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
             settingsTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--settings-test") >= 0;
@@ -256,6 +257,7 @@ namespace RepairTown
             routeTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--route-test") >= 0;
             smokeMode = economyMode || phoneSmokeMode || computerSmokeMode || saveWriteMode || saveReadMode || missionTestMode || progressionTestMode || settingsTestMode || dailyTestMode || offlineTestMode || cityTestMode || investmentTestMode || monetizationTestMode || routeTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--smoke-test") >= 0;
             smokeMode |= queueSoakMode;
+            ConfigureFeatureFixture();
             if (smokeMode)
             {
                 Time.timeScale = queueSoakMode ? 12f : 5f;
@@ -420,14 +422,12 @@ namespace RepairTown
                 StartCoroutine(ShowBrandSplash());
             }
             if (!smokeMode && !renderMode) StartMonetization(false);
-            if (!smokeMode && !renderMode && string.IsNullOrEmpty(save.companyName)) OpenCompanyPanel();
-            if (!smokeMode && !renderMode && MonetizationRules.OfflineDoubleOffered(offlineEarned)) ShowWelcomeBack();
+            if (!smokeMode && !renderMode && FeatureEnabled(Feature.Offers) && MonetizationRules.OfflineDoubleOffered(offlineEarned)) ShowWelcomeBack();
             if (!smokeMode && !renderMode && SaveSystem.LastQuarantinePath != null)
                 Notice(save.language == "tr" ? "Kayıt dosyası okunamadı; yeni oyun başladı. Eski dosyanın kopyası saklandı."
                     : "Your save could not be read, so a new game started. A copy of the old file was kept.");
             else if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
             if (!smokeMode && !renderMode && CityRules.FeaturedShop(save.cityIndex) >= 0) StartCoroutine(ShowDistrictSpecialty());
-            if (!smokeMode && !renderMode && loginPanel != null) StartCoroutine(ShowLoginWhenFree());
             if (!smokeMode && !renderMode && save.migratedTillCoins > 0) StartCoroutine(ShowMigratedTillCoins());
             if (renderSettingsMode) ToggleSettings();
             if (renderProfileMode) { ToggleSettings(); ToggleProfile(); }
@@ -455,6 +455,7 @@ namespace RepairTown
             if (storeShowcaseMode) { StartCoroutine(RunStoreShowcase()); return; }
             if (funnelTestMode) { StartCoroutine(RunFunnelTest()); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
+            if (featureGateTestMode) { StartCoroutine(RunFeatureGatesTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
             if (eventTestMode) { StartCoroutine(RunCourierTest()); return; }
             if (tempoTestMode) { StartCoroutine(RunTempoTest()); return; }
@@ -1227,6 +1228,7 @@ namespace RepairTown
             TickHints();
             TickQueuePatience();
             TickGuide();
+            TickFeatureGates();
             TickShop();
             TickCustomize(Time.unscaledDeltaTime);
             TickUsta(Time.deltaTime);
@@ -3174,6 +3176,7 @@ namespace RepairTown
         private void ToggleRewards()
         {
             bool opening = !rewardsPanel.activeSelf;
+            if (opening && !FeatureEnabled(Feature.Rewards)) return;
             if (goalsPanel != null) goalsPanel.SetActive(false);
             if (opening && upgradesPanel != null) upgradesPanel.SetActive(false);
             if (opening && workerPanel != null) workerPanel.SetActive(false);
@@ -3185,6 +3188,7 @@ namespace RepairTown
         private void ToggleGoalsPanel()
         {
             bool opening = !goalsPanel.activeSelf;
+            if (opening && !FeatureEnabled(Feature.Goals)) return;
             if (opening)
             {
                 upgradesPanel.SetActive(false);

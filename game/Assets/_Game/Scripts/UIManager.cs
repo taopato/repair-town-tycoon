@@ -284,7 +284,9 @@ namespace RepairTown
             if (mobileStatusPill != null) mobileStatusPill.SetActive(visible);
             labels["selected"].gameObject.SetActive(visible);
             labels["stats"].gameObject.SetActive(visible);
-            foreach (string key in new[] { "mobileMap", "mobileGoals", "mobileShop", "mobileRewards", "mobileManage" }) buttons[key].gameObject.SetActive(visible);
+            foreach (string key in new[] { "mobileMap", "mobileShop", "mobileManage" }) buttons[key].gameObject.SetActive(visible);
+            buttons["mobileGoals"].gameObject.SetActive(visible && game.FeatureEnabled(Feature.Goals));
+            buttons["mobileRewards"].gameObject.SetActive(visible && game.FeatureEnabled(Feature.Rewards));
             buttons["mobileInvest"].gameObject.SetActive(visible && selectedShop == 0 && selectedResaleStore < 0 && save.appliances.unlocked);
         }
 

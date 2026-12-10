@@ -219,9 +219,9 @@ namespace RepairTown
         private void TickHourglass()
         {
             if (hourglass == null || skipTray == null || hourglassIcon == null) return;
-            bool panelOpen = AnyPanelOpen();
-            if (hourglass.gameObject.activeSelf == panelOpen) hourglass.gameObject.SetActive(!panelOpen);
-            if (panelOpen && skipTray.activeSelf) skipTray.SetActive(false);
+            bool usable = FeatureEnabled(Feature.TimeSkip) && !AnyPanelOpen() && !TutorialActive;
+            SetVisible(hourglass.gameObject, usable);
+            if (!usable && skipTray.activeSelf) skipTray.SetActive(false);
             // The sand runs for four seconds, then the glass turns over.
             float t = Time.unscaledTime % 4f;
             float turn = t > 3.5f ? Mathf.SmoothStep(0f, 180f, (t - 3.5f) / 0.5f) : 0f;

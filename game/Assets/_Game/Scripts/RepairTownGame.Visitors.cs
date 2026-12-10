@@ -86,7 +86,7 @@ namespace RepairTown
         {
             TickCourierPackage();
             TickBenchStall();
-            if (limo == null || smokeMode || (renderMode && !visitorTimelineTestMode) || TutorialActive || AnyPanelOpen()) return;
+            if (limo == null || !FeatureEnabled(Feature.Shifts) || smokeMode || (renderMode && !visitorTimelineTestMode) || TutorialActive || AnyPanelOpen()) return;
             if (nextCityEventAt == 0f) nextCityEventAt = Time.time + 60f;
             if (Time.time < nextCityEventAt || Time.time < eventDelayUntil || stalledStation != null
                 || urgentCustomer != null || vipShop != null || (van != null && !van.parked)

@@ -108,6 +108,7 @@ namespace RepairTown
             {
                 case "feature": canvas.gameObject.SetActive(false); break;
                 case "shop": OpenShopPanel(); break;
+                case "featuresStore": OpenShopPanel(); break;
                 case "design": OpenDesign(selectedShop); break;
                 case "friends": OpenFriendsPanel(); break;
                 case "friendSafety":

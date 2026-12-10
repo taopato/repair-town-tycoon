@@ -225,6 +225,7 @@ namespace RepairTown
 
         private void OpenLoginCalendar()
         {
+            if (!FeatureEnabled(Feature.Rewards)) return;
             loginPanel.SetActive(true);
             loginPanel.transform.SetAsLastSibling();
             RefreshLoginCalendar();
@@ -300,7 +301,6 @@ namespace RepairTown
         {
             TickArcadeCorner();
             TickConveyor(dt);
-            TickShopTabBadge();
             if (miniGamePanel != null && miniGamePanel.activeSelf) DialTick();
         }
 

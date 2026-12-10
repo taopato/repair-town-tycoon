@@ -109,12 +109,5 @@ namespace RepairTown
             shopTabBadge.SetActive(false);
         }
 
-        private void TickShopTabBadge()
-        {
-            if (shopTabBadge == null || Time.frameCount % 30 != 0) return;
-            int waiting = ChestsWaiting();
-            if (shopTabBadge.activeSelf != waiting > 0) shopTabBadge.SetActive(waiting > 0);
-            shopTabBadgeText.text = waiting > 9 ? "9+" : waiting.ToString();
-        }
     }
 }

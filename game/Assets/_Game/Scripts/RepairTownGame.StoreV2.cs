@@ -17,6 +17,11 @@ namespace RepairTown
         private static Sprite bottomFadeSprite;
         private RectTransform shopContent;
         private float shopDiamondsY;
+        private float fullShopHeight, fullShopDiamondsY;
+        private Vector2[] fullShopPositions;
+        private int shopFeaturesLayout = -1;
+        private readonly System.Collections.Generic.List<(int start, int end, float height, Feature feature)> shopSections
+            = new System.Collections.Generic.List<(int, int, float, Feature)>();
         private static Sprite gemSprite;
 
         private string SV(string key)
@@ -101,6 +106,8 @@ namespace RepairTown
             Tile("shopOffer", new Vector2(0f, y - 110f), new Vector2(800f, 220f), new Color(0.98f, 0.60f, 0.20f), null, 0, () => PurchaseService.Buy(MonetizationRules.StarterPack), wide: true);
             OfferArt(buttons["shopOffer"].transform);
             y -= 244f;
+            int chestStart = shopContent.childCount;
+            float beforeChests = y;
             y = SectionTitle("shopSectionChests", y);
             // My chests: earned in the game (wood on a timer), opened here. Not sold for diamonds.
             Color[] chestTops = { new Color(0.55f, 0.75f, 0.52f), new Color(0.58f, 0.62f, 0.68f), new Color(0.98f, 0.74f, 0.30f), new Color(0.45f, 0.80f, 0.98f) };
@@ -114,6 +121,7 @@ namespace RepairTown
             Ribbon(buttons["shopDiamond"].transform, "shopDiamondTag", new Color(0.45f, 0.32f, 0.78f));
             ((RectTransform)buttons["shopDiamond"].transform.Find("Tile ribbon")).sizeDelta = new Vector2(166f, 36f);
             y -= 318f;
+            shopSections.Add((chestStart, shopContent.childCount, beforeChests - y, Feature.Rewards));
             Tile("shopBundle", new Vector2(0f, y - 110f), new Vector2(800f, 220f), new Color(0.90f, 0.55f, 0.20f), null, 0, () => PurchaseService.Buy(MonetizationRules.ChestBundle), wide: true, artWidth: 195f);
             ChestPicture(buttons["shopBundle"].transform, BoxRules.Gold, wideRow: true);
             Text chestOdds = labels["shopBundleSub"];
@@ -133,8 +141,10 @@ namespace RepairTown
             Tile("shopSkip", new Vector2(268f, y - 150f), new Vector2(256f, 300f), new Color(0.62f, 0.56f, 0.86f), HourglassSprite(), 1, SkipHourWithDiamonds);
             Ribbon(buttons["shopGoldBig"].transform, "shopGoldBigTag", new Color(0.86f, 0.25f, 0.30f));
             y -= 318f;
+            int skipAdStart = shopContent.childCount;
             Tile("shopSkipAd", new Vector2(0f, y - 54f), new Vector2(800f, 108f), new Color(0.99f, 0.78f, 0.30f), HourglassSprite(), 1, SkipWithAd, wide: true);
             y -= 126f;
+            shopSections.Add((skipAdStart, shopContent.childCount, 126f, Feature.TimeSkip));
             shopDiamondsY = -y;
             y = SectionTitle("shopSectionDiamonds", y);
             Tile("shopGems50", new Vector2(-268f, y - 150f), new Vector2(256f, 300f), new Color(0.80f, 0.92f, 0.99f), GemArtSprite(), 1, () => PurchaseService.Buy(MonetizationRules.Gems50));
@@ -146,18 +156,22 @@ namespace RepairTown
             Ribbon(buttons["shopGems1000"].transform, "shopGems1000Tag", new Color(0.20f, 0.55f, 0.40f));
             y -= 318f;
             y = SectionTitle("shopSectionMore", y);
+            int friendsStart = shopContent.childCount;
             Tile("shopFriends", new Vector2(0f, y - 54f), new Vector2(800f, 108f), new Color(0.50f, 0.48f, 0.72f), GiftSprite(), 1, () => { shopPanel.SetActive(false); OpenFriendsPanel(); }, wide: true);
             y -= 126f;
+            shopSections.Add((friendsStart, shopContent.childCount, 126f, Feature.Friends));
             MakeButton("shopRestore", "", new Vector2(0f, y - 36f), new Vector2(460f, 66f), PurchaseService.Restore, false, Navy, false, shopContent);
             TopAnchor(buttons["shopRestore"].GetComponent<RectTransform>(), new Vector2(0f, y - 36f));
             y -= 84f;
             Text legal = ContentText("shopLegal", new Vector2(0f, y - 30f), new Vector2(780f, 56f), 20, Road);
             legal.alignment = TextAnchor.MiddleCenter;
             y -= 72f;
-            MakeButton("shopClose", "", new Vector2(0f, y - 40f), new Vector2(560f, 76f), CloseShopPanel, false, Coral, false, shopContent);
-            TopAnchor(buttons["shopClose"].GetComponent<RectTransform>(), new Vector2(0f, y - 40f));
-            y -= 100f;
             shopContent.sizeDelta = new Vector2(820f, -y);
+            fullShopHeight = -y;
+            fullShopDiamondsY = shopDiamondsY;
+            fullShopPositions = new Vector2[shopContent.childCount];
+            for (int index = 0; index < fullShopPositions.Length; index++)
+                fullShopPositions[index] = ((RectTransform)shopContent.GetChild(index)).anchoredPosition;
             BuildShopScrollHint(card);
             BuildChestPanel();
         }
@@ -454,6 +468,7 @@ namespace RepairTown
         private void RefreshShopUiV2()
         {
             if (!shopPanel.activeSelf) return;
+            ApplyShopFeatureLayout();
             ResetShopDayIfNeeded();
             DateTime now = DateTime.UtcNow;
             labels["shopTitle"].text = ST("shopTitle");
@@ -465,7 +480,6 @@ namespace RepairTown
             labels["shopLegal"].text = T("storeLegal");
             labels["shopRestore"].text = T("storeRestore");
             buttons["shopRestore"].interactable = PurchaseService.Ready;
-            labels["shopClose"].text = ST("close");
 
             bool offer = !save.starterPackClaimed;
             if (buttons["shopOffer"].gameObject.activeSelf != offer) buttons["shopOffer"].gameObject.SetActive(offer);
@@ -498,6 +512,48 @@ namespace RepairTown
             labels["shopGems1000Tag"].text = SV("bestValue");
             string[] friends = ST("friendsLink").Split('\n');
             SetTile("shopFriends", friends[0], friends.Length > 1 ? friends[1] : "", ">", true, Navy);
+        }
+
+        private void ApplyShopFeatureLayout()
+        {
+            if (fullShopPositions == null) return;
+            bool timeSkip = FeatureEnabled(Feature.TimeSkip);
+            int layout = (FeatureEnabled(Feature.Rewards) ? 1 : 0) | (timeSkip ? 2 : 0)
+                | (FeatureEnabled(Feature.Friends) ? 4 : 0);
+            if (shopFeaturesLayout == layout) return;
+            shopFeaturesLayout = layout;
+            float offset = 0f;
+            float diamondOffset = 0f;
+            int sectionIndex = 0;
+            for (int index = 0; index < fullShopPositions.Length; index++)
+            {
+                if (sectionIndex < shopSections.Count && index == shopSections[sectionIndex].start)
+                {
+                    var section = shopSections[sectionIndex++];
+                    if (!FeatureEnabled(section.feature))
+                    {
+                        for (int child = section.start; child < section.end; child++)
+                            SetVisible(shopContent.GetChild(child).gameObject, false);
+                        offset += section.height;
+                        if (section.feature != Feature.Friends) diamondOffset += section.height;
+                        index = section.end - 1;
+                        continue;
+                    }
+                    for (int child = section.start; child < section.end; child++)
+                        SetVisible(shopContent.GetChild(child).gameObject, true);
+                }
+                ((RectTransform)shopContent.GetChild(index)).anchoredPosition = fullShopPositions[index] + Vector2.up * offset;
+            }
+            SetFeatureButton("shopSkip", timeSkip);
+            if (!timeSkip)
+            {
+                var small = (RectTransform)buttons["shopGoldSmall"].transform;
+                var big = (RectTransform)buttons["shopGoldBig"].transform;
+                small.anchoredPosition = new Vector2(-138f, small.anchoredPosition.y);
+                big.anchoredPosition = new Vector2(138f, big.anchoredPosition.y);
+            }
+            shopContent.sizeDelta = new Vector2(820f, fullShopHeight - offset);
+            shopDiamondsY = fullShopDiamondsY - diamondOffset;
         }
 
         // An earned chest: "Open (2)" while some wait, otherwise how to earn one (the tile stays tappable for the hint).

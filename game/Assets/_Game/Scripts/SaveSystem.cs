@@ -25,6 +25,8 @@ namespace RepairTown
     public sealed class GameSave
     {
         public int version = SaveSystem.CurrentVersion;
+        public int featureSeen;
+        public bool legacyFeatureAccess;
         public long coins = 80;
         public int diamonds = 5;
         public long totalEarned;
@@ -221,6 +223,7 @@ namespace RepairTown
                     loaded.migratedTillCoins = loaded.coins - before;
                     Array.Clear(loaded.tills, 0, loaded.tills.Length);
                 }
+                if (loaded.version < 14) loaded.legacyFeatureAccess = true;
                 loaded.playSeconds = Math.Max(0, loaded.playSeconds);
                 loaded.shiftSeconds = float.IsNaN(loaded.shiftSeconds) ? 0f : Mathf.Clamp(loaded.shiftSeconds, 0f, 225f);
                 loaded.shiftResultStars = Mathf.Clamp(loaded.shiftResultStars, 0, 3);

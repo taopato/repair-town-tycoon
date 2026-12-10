@@ -17,7 +17,7 @@ namespace RepairTown
         // A tap on an ad face (or its frame, a little larger) opens the campaigns; true when it took the tap.
         private bool TryOpenAdBoard(Vector2 screenPosition)
         {
-            if (adSurfaces == null || adSurfaces.Count == 0 || campaignPanel == null || gameCamera == null) return false;
+            if (!FeatureEnabled(Feature.Campaigns) || adSurfaces == null || adSurfaces.Count == 0 || campaignPanel == null || gameCamera == null) return false;
             Ray ray = gameCamera.ScreenPointToRay(screenPosition);
             AdSurface best = null;
             float bestDistance = float.MaxValue;

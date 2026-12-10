@@ -403,7 +403,7 @@ namespace RepairTown
 
                 OpenStore();
                 bool store = shopPanel != null ? shopPanel.activeSelf : storePanel.activeSelf;
-                buttons[shopPanel != null ? "shopClose" : "storeClose"].onClick.Invoke();
+                buttons[shopPanel != null ? "shopX" : "storeClose"].onClick.Invoke();
                 store &= !(shopPanel != null ? shopPanel.activeSelf : storePanel.activeSelf);
 
                 bool bubbles = true;
