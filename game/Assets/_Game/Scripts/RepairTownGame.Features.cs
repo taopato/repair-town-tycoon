@@ -153,15 +153,15 @@ namespace RepairTown
             save.buildKind[1] = BuildRules.Opening;
             bool campaignNeedsOpenShop = !FeatureEnabled(Feature.Campaigns);
             save.buildKind[1] = BuildRules.None;
+            save.appliances.queueLevel = 1;
+            save.appliances.speedLevel = 2;
             save.phones.stations = 2;
-            save.phones.queueLevel = 1;
             RefreshFeatureButtons();
             TickHourglass();
             bool middle = buttons["mobileRewards"].gameObject.activeSelf && FeatureEnabled(Feature.Campaigns)
                 && hourglass.gameObject.activeSelf && !FeatureEnabled(Feature.Friends);
 
             save.appliances.masteryLevel = 2;
-            save.appliances.workers = 3;
             save.computers.unlocked = true;
             save.playSeconds = 900;
             RefreshFeatureButtons();

@@ -243,7 +243,8 @@ namespace RepairTown
             phoneFeedbackTestMode = !Application.isMobilePlatform && ArgAfter("--open") == "phone-feedback-test";
             storeShowcaseMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--store-showcase") >= 0;
             funnelTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--funnel-test") >= 0;
-            if (tutorialTestMode || featureGateTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode || menuTestMode || storeShowcaseMode || funnelTestMode) renderPortraitMode = true;
+            ftueTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--ftue-test") >= 0;
+            if (tutorialTestMode || featureGateTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode || menuTestMode || storeShowcaseMode || funnelTestMode || ftueTestMode) renderPortraitMode = true;
             renderMode = featureGateTestMode || ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -454,6 +455,7 @@ namespace RepairTown
             }
             if (storeShowcaseMode) { StartCoroutine(RunStoreShowcase()); return; }
             if (funnelTestMode) { StartCoroutine(RunFunnelTest()); return; }
+            if (ftueTestMode) { StartCoroutine(RunFtueTest()); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (featureGateTestMode) { StartCoroutine(RunFeatureGatesTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
@@ -776,11 +778,11 @@ namespace RepairTown
             bool third = CheckMissions() == 60 && save.mission == 3;
             save.appliances.masteryLevel = 1;
             bool fourth = CheckMissions() == 80 && save.mission == 4;
-            save.phones.unlocked = true;
+            save.appliances.queueLevel = 1;
             bool fifth = CheckMissions() == 100 && save.mission == 5;
-            save.phones.stations = 2;
+            save.appliances.speedLevel = 2;
             bool sixth = CheckMissions() == 150 && save.mission == 6;
-            save.phones.queueLevel = 1;
+            save.phones.unlocked = true;
             bool seventh = CheckMissions() == 200 && save.mission == 7;
             bool noDoublePay = CheckMissions() == 0 && save.coins == 740;
             bool passed = first && second && third && fourth && fifth && sixth && seventh && noDoublePay;

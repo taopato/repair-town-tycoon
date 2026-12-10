@@ -23,11 +23,12 @@ namespace RepairTown
             (StepKind.BuyStation, 0, 2),
             (StepKind.BuySpeed, 0, 1),
             (StepKind.LevelUp, 0, 2),
+            // Two cheap appliance upgrades keep the wait for the phone shop under 90 seconds (--ftue-test).
+            (StepKind.BuyQueue, 0, 1),
+            (StepKind.BuySpeed, 0, 2),
             (StepKind.OpenShop, 1, 1),
             (StepKind.BuyStation, 1, 2),
-            (StepKind.BuyQueue, 1, 1),
             (StepKind.LevelUp, 0, 3),
-            (StepKind.HireHelper, 0, 3),
             (StepKind.OpenShop, 2, 1)
         };
 
@@ -47,7 +48,9 @@ namespace RepairTown
             if (index < Opening.Length)
             {
                 var step = Opening[index];
-                return Describe(save, tuning, step.kind, step.shop, step.target);
+                NextStep milestone = Describe(save, tuning, step.kind, step.shop, step.target);
+                // While the gold for a new workshop builds up, offer a cheap upgrade instead of a disabled button.
+                return step.kind == StepKind.OpenShop ? AffordableWorkshopImprovement(save, tuning, milestone) : milestone;
             }
             if (CityRules.CanMove(save)) return Describe(save, tuning, StepKind.MoveCity, 0, 1);
 
@@ -79,12 +82,15 @@ namespace RepairTown
             for (int index = 0; index < 4; index++)
             {
                 ShopSave shop = Workshop(save, index);
-                if (!shop.unlocked || shop.speedLevel >= 2) continue;
-                NextStep faster = Describe(save, tuning, StepKind.BuySpeed, index, shop.speedLevel + 1);
-                if (faster.cost < best.cost && faster.cost <= save.coins) best = faster;
+                if (!shop.unlocked) continue;
+                if (shop.speedLevel < 2) best = Cheaper(best, Describe(save, tuning, StepKind.BuySpeed, index, shop.speedLevel + 1), save.coins);
+                if (shop.queueLevel < 1) best = Cheaper(best, Describe(save, tuning, StepKind.BuyQueue, index, 1), save.coins);
             }
             return best;
         }
+
+        private static NextStep Cheaper(NextStep best, NextStep option, long coins) =>
+            option.cost < best.cost && option.cost <= coins ? option : best;
 
         private static NextStep Describe(GameSave save, ShopTuning[] tuning, StepKind kind, int index, int target)
         {

@@ -105,6 +105,7 @@ namespace RepairTown
                 guideCelebrateUntil = 0f;
                 displayedStep = step;
                 guideLoaded = true;
+                RecordNextStep(step);
             }
 
             bool tr = save.language == "tr";
