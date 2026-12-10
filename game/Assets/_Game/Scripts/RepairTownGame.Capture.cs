@@ -133,6 +133,17 @@ namespace RepairTown
                 case "rewards": ToggleRewards(); break;
                 case "store": OpenStore(); break;
                 case "upgrades": ToggleUpgrades(); break;
+                case "nextStepReady":
+                    save.applianceJobs = 3;
+                    save.coins = 110;
+                    break;
+                case "nextStepManage":
+                    save.applianceJobs = 3;
+                    save.appliances.stations = 2;
+                    save.appliances.speedLevel = 1;
+                    save.coins = 190;
+                    ToggleUpgrades();
+                    break;
                 case "upgradesBusiness": ToggleUpgrades(); SelectUpgradePage(1); break;
                 case "settings": ToggleSettings(); break;
                 case "support": ToggleSettings(); OpenSupportPanel(); break;

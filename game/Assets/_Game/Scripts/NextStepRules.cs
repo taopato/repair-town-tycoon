@@ -65,6 +65,8 @@ namespace RepairTown
 
         public static int ResaleOpeningCost(int store) => store == 0 ? 750 : 1400;
 
+        public static bool Completed(GameSave save, NextStep step) => Progress(save, step.kind, step.shop) >= step.target;
+
         public static int WorkshopOpeningCost(int index, int scaledCost, long reputation)
         {
             return index == 1 && reputation >= 12 ? Math.Max(1, (int)(scaledCost * 0.8f)) : scaledCost;

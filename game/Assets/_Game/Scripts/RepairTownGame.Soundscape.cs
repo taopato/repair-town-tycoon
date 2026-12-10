@@ -88,22 +88,30 @@ namespace RepairTown
             });
         }
 
+        private static RectTransform VolumeRect(string title, Transform parent)
+        {
+            RectTransform rect = new GameObject(title, typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
+            return rect;
+        }
+
         private void AddAudioVolumeControl(Transform parent, float x, string key, float value, UnityEngine.Events.UnityAction<float> update)
         {
             ModalLabel(key, new Vector2(x, 291), new Vector2(270, 42), 23, Navy, parent);
-            RectTransform root = TutorialRect(key + " slider", parent);
+            RectTransform root = VolumeRect(key + " slider", parent);
             root.anchoredPosition = new Vector2(x, 245);
             root.sizeDelta = new Vector2(240, 58);
             Slider slider = root.gameObject.AddComponent<Slider>();
 
-            RectTransform track = TutorialRect("Volume track", root);
+            RectTransform track = VolumeRect("Volume track", root);
             track.sizeDelta = new Vector2(240, 15);
             Image line = track.gameObject.AddComponent<Image>();
             line.sprite = RoundedUiSprite();
             line.color = new Color(0.22f, 0.34f, 0.42f);
             line.raycastTarget = false;
 
-            RectTransform handle = TutorialRect("Volume handle", root);
+            RectTransform handle = VolumeRect("Volume handle", root);
             handle.sizeDelta = new Vector2(44, 44);
             Image knob = handle.gameObject.AddComponent<Image>();
             knob.sprite = DiscSprite();

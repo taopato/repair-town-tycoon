@@ -1541,7 +1541,7 @@ namespace RepairTown
 
         private bool TryTapActiveRepair(ShopRuntime shop, Vector3 point)
         {
-            if ((!cameraController.ZoomedIn && !TutorialRepairReady) || !shop.state.unlocked) return false;
+            if (!cameraController.ZoomedIn || !shop.state.unlocked) return false;
             for (int i = 0; i < shop.state.stations; i++)
             {
                 StationController station = shop.stations[i];
@@ -1555,7 +1555,7 @@ namespace RepairTown
                     station.remaining = Mathf.Max(0.05f, station.remaining - 0.75f);
                     RewardRepairTouch(RepairPromptPosition(station), 2, 0.2f);
                 }
-                else if (!station.activeBoosted && (RepairPromptOpen(station) || TutorialRepairReady))
+                else if (!station.activeBoosted && RepairPromptOpen(station))
                 {
                     station.activeBoosted = true;
                     station.activeTip = true;
@@ -1723,7 +1723,6 @@ namespace RepairTown
         }
         private void OnDestroy()
         {
-            if (tutorialShade != null) Destroy(tutorialShade);
             // After a city move the new game object may already use the shared caches; only the last one frees them.
             if (current != null && current != this) return;
             foreach (Material material in materialCache.Values) if (material != null) Destroy(material);
@@ -2755,7 +2754,6 @@ namespace RepairTown
                 if (repairing) repairEffectFrames++;
                 else if (successVisible) successEffectFrames++;
                 if (station == stalledStation && Time.time < stallExpires) continue;
-                if (TutorialRepairReady && shop.index == 0 && repairing && !station.activeBoosted && station.remaining <= station.total * 0.5f) continue;
                 if (!station.AdvanceRepair(dt * BenchFactor(shop, i) * (Time.time < queueRushUntil[shop.index] ? 2.5f : 1f) * (station.activeBoosted ? 2f : 1f))) continue;
                 CustomerAgent customer = station.customer;
                 if (customer.TryMarkPaid())
