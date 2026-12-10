@@ -103,6 +103,26 @@ namespace RepairTown
             }
         }
 
+        private bool TryOpenStationPurchasePad(Vector2 point)
+        {
+            if (ustaShop < 0 || !cameraController.ZoomedIn || AnyPanelOpen()) return false;
+            int slot = shops[ustaShop].state.stations - 1;
+            if (slot < 0 || slot >= MaxStations - 1) return false;
+
+            GameObject pad = stationPurchasePads[ustaShop, slot];
+            if (pad == null || !pad.activeInHierarchy) return false;
+            Vector3 screen = gameCamera.WorldToScreenPoint(stationPurchasePoints[ustaShop, slot]);
+            Vector3 price = gameCamera.WorldToScreenPoint(stationPurchasePrices[ustaShop, slot].transform.position);
+            float hitRadius = Mathf.Clamp(Screen.width * 0.06f, 24f, 100f);
+            if (screen.z <= 0f || Mathf.Min(((Vector2)screen - point).sqrMagnitude, ((Vector2)price - point).sqrMagnitude) > hitRadius * hitRadius)
+                return false;
+
+            upgradesPanel.SetActive(true);
+            upgradePurchasesWhileOpen = 0;
+            RefreshAll();
+            return true;
+        }
+
         private void TickPaymentCoins()
         {
             for (int s = 0; s < 4; s++)

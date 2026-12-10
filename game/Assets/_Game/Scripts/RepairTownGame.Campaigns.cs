@@ -168,7 +168,7 @@ namespace RepairTown
             Notice(DistrictSpecialtyText(save.cityIndex));
         }
 
-        // "Seaside Boulevard specialty: Phones pays 50% more" - empty before the districts start.
+        // The destination's featured trade is shown before committing to the move.
         private string DistrictSpecialtyText(int cityIndex)
         {
             int featured = CityRules.FeaturedShop(cityIndex);

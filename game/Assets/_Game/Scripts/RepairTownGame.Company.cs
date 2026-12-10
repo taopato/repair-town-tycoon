@@ -47,9 +47,7 @@ namespace RepairTown
         // Keeps the trade name inside the facade board.
         private static void FitSign(TextMesh sign)
         {
-            int longest = 1;
-            foreach (string line in sign.text.Split('\n')) longest = Mathf.Max(longest, line.Length);
-            sign.characterSize = Mathf.Min(0.10f, 4.0f / (longest * 4.6f));
+            FitText(sign, 4.40f, 0.88f);
         }
 
         // Strings used only by the logo maker.

@@ -41,7 +41,6 @@ namespace RepairTown
 
         private void BuildCity()
         {
-            cityTier = CityRules.Tier(save.cityIndex);
             Transform staticRoot = new GameObject("City static").transform;
             Transform liveRoot = new GameObject("City live").transform;
             BuildNeighbourStores(staticRoot, liveRoot);
@@ -49,12 +48,67 @@ namespace RepairTown
             if (cityTier == 0) BuildCountryTown(staticRoot, liveRoot);
             else if (cityTier == 1) BuildHarbourTown(staticRoot, liveRoot);
             else BuildMetropolis(staticRoot, liveRoot);
+            if (cityTier > 0) BuildCityFrontage(staticRoot);
             StaticBatchingUtility.Combine(staticRoot.gameObject);
             cameraController.SetBounds(-26f, cityTier >= 2 ? 56f : 36f);
             RefreshAdSurfaces(true);
         }
 
         // ---------- shared pieces ----------
+
+        private static readonly Vector3 CityFrontageCenter = new Vector3(5.5f, 0f, -17.4f);
+        private static readonly Color[] DistrictPaving =
+        {
+            new Color(0.72f, 0.86f, 0.85f), new Color(0.78f, 0.84f, 0.66f),
+            new Color(0.67f, 0.76f, 0.87f), new Color(0.87f, 0.93f, 0.98f),
+            new Color(0.85f, 0.77f, 0.68f), new Color(0.82f, 0.77f, 0.64f)
+        };
+
+        private Color CityPaving()
+        {
+            int district = CityRules.District(save.cityIndex);
+            if (district >= 0) return DistrictPaving[district];
+            return cityTier == 0 ? Pavement : cityTier == 1 ? new Color(0.69f, 0.82f, 0.77f) : new Color(0.68f, 0.77f, 0.87f);
+        }
+
+        private Color CityAsphalt()
+        {
+            return cityTier == 0 ? Road : Color.Lerp(Road, CityPaving(), cityTier == 1 ? 0.21f : 0.10f);
+        }
+
+        private void BuildCityFrontage(Transform parent)
+        {
+            bool quay = cityTier == 1 || CityRules.District(save.cityIndex) == 0;
+            string modelName = quay ? "HarbourQuay" : "MetroTerminal";
+            GameObject model = Resources.Load<GameObject>("TownArt/" + modelName);
+            if (model == null)
+            {
+                Debug.LogError("Missing city frontage: " + modelName);
+                return;
+            }
+
+            GameObject frontage = Instantiate(model, CityFrontageCenter, Quaternion.identity, parent);
+            frontage.name = modelName;
+            Color paving = CityPaving();
+            foreach (MeshRenderer renderer in frontage.GetComponentsInChildren<MeshRenderer>())
+            {
+                Material[] materials = renderer.sharedMaterials;
+                for (int slot = 0; slot < materials.Length; slot++)
+                {
+                    Material source = materials[slot];
+                    if (source == null) continue;
+                    Color tint = source.name switch
+                    {
+                        "Quay" => paving,
+                        "Glass" => Color.Lerp(paving, Teal, 0.50f),
+                        "BoatRoof" when !quay => Color.Lerp(Teal, paving, 0.40f),
+                        _ => source.color
+                    };
+                    materials[slot] = MaterialFor(tint);
+                }
+                renderer.sharedMaterials = materials;
+            }
+        }
 
         private static Texture2D WindowTexture()
         {
@@ -442,8 +496,8 @@ namespace RepairTown
             AdBoard(new Vector3(9f, 10.5f, 30.3f), new Vector2(6.5f, 3.6f), staticRoot, liveRoot, CampaignKind.Television, CampaignKind.CityScreens);
             BuildHospital(new Vector3(-34f, 0f, 8f), staticRoot, liveRoot);
             BuildNewspaperOffice(new Vector3(44f, 0f, 7f), staticRoot, liveRoot);
-            for (int i = 0; i < 5; i++)
-                House(new Vector3(i == 0 ? -37f : -24f + i * 13f, 0f, -21f), new Vector3(7f, 4f, 5f), walls[i % walls.Length], new Color(0.62f, 0.30f, 0.25f), staticRoot);
+            House(new Vector3(-39f, 0f, -21f), new Vector3(7f, 4f, 5f), walls[0], new Color(0.62f, 0.30f, 0.25f), staticRoot);
+            House(new Vector3(44f, 0f, -21f), new Vector3(7f, 4f, 5f), walls[1], new Color(0.62f, 0.30f, 0.25f), staticRoot);
             BillboardOnPosts(new Vector3(20f, 10.2f, 31f), new Vector2(6f, 2.6f), 0.6f, staticRoot, liveRoot, CampaignKind.RoadBillboards, CampaignKind.CityScreens);
         }
 
@@ -481,8 +535,8 @@ namespace RepairTown
             }
             BuildHospital(new Vector3(-34f, 0f, 8f), staticRoot, liveRoot);
             BuildNewspaperOffice(new Vector3(44f, 0f, 7f), staticRoot, liveRoot);
-            for (int i = 0; i < 4; i++)
-                CityBlock(new Vector3(i == 0 ? -37f : -22f + i * 15f, 0f, -21f), new Vector3(10f, 5f, 6f), glass[i % glass.Length], 2.5f, staticRoot);
+            CityBlock(new Vector3(-37f, 0f, -21f), new Vector3(10f, 5f, 6f), glass[0], 2.5f, staticRoot);
+            CityBlock(new Vector3(46f, 0f, -21f), new Vector3(10f, 5f, 6f), glass[2], 2.5f, staticRoot);
             BuildAirport(new Vector3(58f, 0f, 24f), staticRoot, liveRoot);
             BillboardOnPosts(new Vector3(-12f, 0f, 29.5f), new Vector2(7f, 3f), 5f, staticRoot, liveRoot, CampaignKind.CityScreens, CampaignKind.RoadBillboards);
             BillboardOnPosts(new Vector3(20f, 0f, 29.5f), new Vector2(7f, 3f), 5f, staticRoot, liveRoot, CampaignKind.CityScreens, CampaignKind.Television);

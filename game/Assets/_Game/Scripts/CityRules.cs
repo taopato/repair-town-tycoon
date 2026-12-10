@@ -27,7 +27,13 @@ namespace RepairTown
         // 0 for the first visit of a district, 1 for the second round, ...
         public static int DistrictRound(int cityIndex) { return cityIndex < TierCount ? 0 : (cityIndex - TierCount) / DistrictCount; }
 
-        public static int FeaturedShop(int cityIndex) { int d = District(cityIndex); return d < 0 ? -1 : FeaturedByDistrict[d]; }
+        public static int FeaturedShop(int cityIndex)
+        {
+            if (cityIndex == 1) return 0; // The harbour specialises in appliance repairs.
+            if (cityIndex == 2) return 2; // The metropolis has more computer jobs.
+            int district = District(cityIndex);
+            return district < 0 ? -1 : FeaturedByDistrict[district];
+        }
 
         public static int DistrictWeather(int cityIndex) { int d = District(cityIndex); return d < 0 ? 0 : WeatherByDistrict[d]; }
 

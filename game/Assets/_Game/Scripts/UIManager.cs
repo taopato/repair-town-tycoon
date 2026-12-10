@@ -76,10 +76,10 @@ namespace RepairTown
             for (int i = 0; i < resaleSigns.Length; i++)
             {
                 if (resaleSigns[i] == null) continue;
-                string sign = i == 0 ? (save.language == "tr" ? "ELEKTRONİK" : "ELECTRONICS") : (save.language == "tr" ? "EV EŞYASI" : "FURNISHINGS");
+                string sign = i == 0 ? (save.language == "tr" ? "Elektronik" : "Electronics") : (save.language == "tr" ? "Ev Eşyası" : "Furnishings");
                 if (resaleSigns[i].text == sign) continue;
                 resaleSigns[i].text = sign;
-                FitText(resaleSigns[i], 5.4f, 0.78f);
+                FitSign(resaleSigns[i]);
             }
             ShopRuntime shop = shops[selectedShop];
             coinText.text = UsePortraitLayout ? CityRules.Compact(save.coins) : save.coins + " " + T("coins");

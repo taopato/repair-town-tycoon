@@ -24,11 +24,12 @@ namespace RepairTown.Tests
         [Test]
         public void City_DistrictsAfterTheMetropolisChangeTheFeaturedTrade()
         {
-            for (int city = 0; city < CityRules.TierCount; city++)
-            {
-                Assert.AreEqual(-1, CityRules.FeaturedShop(city));
-                Assert.AreEqual(1d, CityRules.ShopRewardFactor(city, 1), 1e-9);
-            }
+            Assert.AreEqual(-1, CityRules.FeaturedShop(0));
+            Assert.AreEqual(0, CityRules.FeaturedShop(1));
+            Assert.AreEqual(2, CityRules.FeaturedShop(2));
+            Assert.AreEqual(CityRules.FeaturedRewardFactor, CityRules.ShopRewardFactor(1, 0), 1e-9);
+            Assert.AreEqual(CityRules.FeaturedRewardFactor, CityRules.ShopRewardFactor(2, 2), 1e-9);
+            Assert.AreEqual(1d, CityRules.ShopRewardFactor(2, 0), 1e-9);
             var featured = new System.Collections.Generic.HashSet<int>();
             for (int city = CityRules.TierCount; city < CityRules.TierCount + CityRules.DistrictCount; city++)
                 featured.Add(CityRules.FeaturedShop(city));

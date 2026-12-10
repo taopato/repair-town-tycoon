@@ -81,7 +81,9 @@ namespace RepairTown
         {
             Vector3 door = DoorPoint(customer.shop) + Vector3.left * 1.2f;
             Vector3 outside = new Vector3(door.x, door.y, customer.body.transform.position.z);
-            customer.SetRoute(outside, door, spot);
+            float aisleZ = customer.shop.center.z + AisleOffset - 0.18f;
+            customer.SetRoute(outside, door, new Vector3(door.x, door.y, aisleZ),
+                new Vector3(spot.x, door.y, aisleZ), spot);
             customer.reservedQueuePoint = null;
         }
 
@@ -90,11 +92,13 @@ namespace RepairTown
             Vector3 door = DoorPoint(customer.shop) + Vector3.right * 1.2f;
             Vector3 exit = ShopExit(customer.shop);
             Vector3 position = customer.body.transform.position;
-            Vector3 aisle = new Vector3(door.x, position.y, customer.shop.center.z + AisleOffset);
+            float exitAisleZ = customer.shop.center.z - 1.55f;
+            Vector3 aisle = new Vector3(door.x, position.y, exitAisleZ);
             Vector3 pavement = OnWalkway(customer.shop, customer.shop.center.x + 3.7f) + Vector3.back * 0.65f;
             Vector3 exitLane = new Vector3(exit.x, pavement.y, pavement.z);
             customer.reservedQueuePoint = null;
-            if (position.z >= door.z) customer.SetRoute(aisle, door, door + Vector3.back * 0.7f, pavement, exitLane, DoorOutsidePoint(customer.shop, exit.x), exit);
+            if (position.z >= door.z) customer.SetRoute(new Vector3(position.x, position.y, Mathf.Min(position.z, exitAisleZ)),
+                aisle, door, door + Vector3.back * 0.7f, pavement, exitLane, DoorOutsidePoint(customer.shop, exit.x), exit);
             else customer.SetRoute(new Vector3(position.x, position.y, pavement.z), exitLane, DoorOutsidePoint(customer.shop, exit.x), exit);
         }
 
@@ -102,9 +106,9 @@ namespace RepairTown
         private void BuildBackLane(Transform ground)
         {
             float laneZ = 1.4f + RowSpacing - 6.1f;
-            Cube("Back lane", new Vector3(5.5f, 0.02f, laneZ), new Vector3(56.7f, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f), ground);
+            Cube("Back lane", new Vector3(5.5f, 0.02f, laneZ), new Vector3(56.7f, 0.08f, 3.25f), CityPaving(), ground);
             for (int i = -16; i <= 24; i++)
-                Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, laneZ), new Vector3(0.025f, 0.008f, 3.2f), new Color(0.76f, 0.67f, 0.54f), ground);
+                Cube("Paving joint", new Vector3(i * 1.4f, 0.067f, laneZ), new Vector3(0.025f, 0.008f, 3.2f), Color.Lerp(CityPaving(), Navy, 0.19f), ground);
             Cube("Lane verge", new Vector3(5.5f, 0.025f, 7.0f), new Vector3(53.5f, 0.025f, 1.6f), new Color(0.68f, 0.76f, 0.55f), ground);
             for (int i = 0; i <= 2; i++)
             {

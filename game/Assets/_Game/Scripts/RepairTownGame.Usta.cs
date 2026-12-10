@@ -9,6 +9,7 @@ namespace RepairTown
         private static readonly Color CardboardTape = new Color(0.93f, 0.82f, 0.55f);
 
         private GameObject usta;
+        private bool phoneFeedbackTestMode;
         private Animator ustaAnimator;
         private Vector3 ustaPosition;
         private int ustaShop = -1;
@@ -27,7 +28,7 @@ namespace RepairTown
             bool tr = save.language == "tr";
             switch (key)
             {
-                case "hint": return tr ? "Ustayı sürükle. Tezgâhta tamire yardım et, kasadan kazancı al." : "Drag your technician to help at a bench or collect the till.";
+                case "hint": return tr ? "Altınlara dokun. Yardım için ustayı sürükle." : "Tap the gold. Drag your technician to help.";
                 case "help": return tr ? "Usta yardımı ×2" : "Master's touch ×2";
                 case "apprenticeRow": return tr ? "Çırak al" : "Hire an apprentice";
                 case "apprenticeHint": return tr ? "İlk tezgâhta tamir hızı +%25" : "First bench repair speed +25%";
@@ -39,7 +40,7 @@ namespace RepairTown
         }
 
         private static Vector3 RackPoint(ShopRuntime shop) { return shop.center + new Vector3(3.45f, 0.06f, -3.3f); }
-        private static Vector3 CashPoint(ShopRuntime shop) { return shop.center + new Vector3(3.45f, 0.06f, -5.0f); }
+        private static Vector3 CashPoint(ShopRuntime shop) { return shop.center + new Vector3(0.15f, 0.06f, -4.22f); }
         private static Vector3 BenchFront(ShopRuntime shop, int bench) { return shop.stations[bench].position + new Vector3(0f, 0f, -1.15f); }
 
         // ================= build =================
@@ -108,8 +109,6 @@ namespace RepairTown
             GameObject root = new GameObject("Usta cash pad");
             root.transform.SetParent(shop.building.transform, false);
             root.transform.position = p;
-            Cylinder("Cash pad rim", p + new Vector3(0f, 0.02f, 0f), new Vector3(1.3f, 0.02f, 1.3f), new Color(0.98f, 0.70f, 0.20f), root.transform);
-            Cylinder("Cash pad", p + new Vector3(0f, 0.03f, 0f), new Vector3(1.1f, 0.02f, 1.1f), new Color(0.99f, 0.93f, 0.70f), root.transform);
             Transform pile = new GameObject("Coin pile").transform;
             pile.SetParent(root.transform, false);
             pile.position = p;
@@ -159,7 +158,7 @@ namespace RepairTown
         {
             if (cameraController == null || !cameraController.ZoomedIn || selectedResaleStore >= 0) return -1;
             if (selectedShop < 0 || selectedShop >= shops.Length || !shops[selectedShop].state.unlocked || ShopUnderConstruction(selectedShop)) return -1;
-            if (photoMode || renderMode) return -1;
+            if (photoMode || (renderMode && !phoneFeedbackTestMode)) return -1;
             return selectedShop;
         }
 
@@ -240,13 +239,36 @@ namespace RepairTown
             if (!helping && !moving) ustaHelpBench = ustaHelpBench >= 0 && shop.stations[ustaHelpBench].customer != null ? ustaHelpBench : -1;
             ustaActionClock -= dt;
             if (ustaActionClock > 0f) return;
-            EnsureTillArrays();
-            if (Flat(ustaPosition, CashPoint(shop)) < 1.2f && save.tills[shop.index] > 0)
-            {
-                CollectTill(shop.index);
-                RecordCombo(ComboAction.Till);
-                ustaActionClock = 0.5f;
-            }
+            if (Flat(ustaPosition, CashPoint(shop)) < 1.2f && CashPadHasCoins(shop))
+                CollectUstaTill(shop.index);
+        }
+
+        private bool CashPadHasCoins(ShopRuntime shop)
+        {
+            return shop.index == ustaShop && shop.state.unlocked && !ShopUnderConstruction(shop.index)
+                && !save.managers[shop.index] && save.tills[shop.index] > 0;
+        }
+
+        private bool TryCollectCashPad(Vector2 point)
+        {
+            if (ustaShop < 0 || !cameraController.ZoomedIn || AnyPanelOpen()) return false;
+            ShopRuntime shop = shops[ustaShop];
+            if (!CashPadHasCoins(shop)) return false;
+            Vector3 screen = gameCamera.WorldToScreenPoint(CashPoint(shop) + Vector3.up * 0.20f);
+            float hitRadius = Mathf.Clamp(Screen.width * 0.067f, 24f, 110f);
+            if (screen.z <= 0f || ((Vector2)screen - point).sqrMagnitude > hitRadius * hitRadius) return false;
+
+            CollectUstaTill(shop.index);
+            return true;
+        }
+
+        private void CollectUstaTill(int index)
+        {
+            CollectTill(index);
+            RecordCombo(ComboAction.Till);
+            ustaActionClock = 0.5f;
+            RefreshCoinPiles();
+            TickUstaGuide();
         }
 
         private void PushOut(Vector3 center, float radius)
@@ -267,7 +289,7 @@ namespace RepairTown
             EnsureTillArrays();
             for (int s = 0; s < shops.Length; s++)
             {
-                bool visible = shops[s].state.unlocked && !save.managers[s] && !ShopUnderConstruction(s);
+                bool visible = CashPadHasCoins(shops[s]);
                 if (cashPads[s].activeSelf != visible) cashPads[s].SetActive(visible);
                 if (!visible) continue;
                 long capacity = System.Math.Max(1, tillCapacity[s]);
@@ -299,15 +321,68 @@ namespace RepairTown
         private void SpawnApprentice(int shopIndex)
         {
             ShopRuntime shop = shops[shopIndex];
-            Vector3 position = shop.stations[0].position + new Vector3(0.9f, 0.15f, 1.35f);
+            Vector3 position = shop.stations[0].position + new Vector3(-1.28f, 0.21f, 0.5f);
             GameObject body = CreatePerson("Repair worker", position, new Color(0.35f, 0.65f, 0.95f),
                 shop.building.transform, out _, out _, out _, out _, 1);
             body.name = "Apprentice";
-            body.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
+            body.transform.rotation = Quaternion.LookRotation(Flatten(shop.stations[0].position - position));
             apprenticeAnimators[shopIndex] = body.GetComponentInChildren<Animator>();
         }
 
         // ================= Yönet row =================
+
+        private System.Collections.IEnumerator RunPhoneFeedbackTest()
+        {
+            ShopRuntime shop = shops[0];
+            save.tutorialStep = TutorialFinished;
+            save.ustaHintShown = true;
+            SelectShop(0);
+            cameraController.ZoomToShop(shop.center);
+            cameraController.Snap();
+            canvas.renderMode = RenderMode.ScreenSpaceCamera;
+            canvas.worldCamera = gameCamera;
+            canvas.planeDistance = 1f;
+            yield return null;
+
+            if (ustaShop != 0) EnterUstaShop(0);
+            save.coins = 2160;
+            save.tills[0] = 5536;
+            RefreshCoinPiles();
+            TickUstaGuide();
+            TickPurchasePads(0f);
+            Vector3 cash = gameCamera.WorldToScreenPoint(CashPoint(shop) + Vector3.up * 0.20f);
+            bool cashFits = cash.x > Screen.width * 0.08f && cash.x < Screen.width * 0.92f
+                && cash.y > Screen.height * 0.16f && cash.y < Screen.height * 0.92f;
+            bool shown = cashPads[0].activeSelf && actionPads[0, 1].activeSelf && currentGuide.kind == UstaGuideKind.Cash;
+            string frame = System.IO.Path.Combine(System.Environment.CurrentDirectory, "Artifacts", "Screenshots", "cash-pad.png");
+            System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(frame));
+            yield return new WaitForEndOfFrame();
+            bool captured = CaptureFrame(frame);
+
+            OnWorldTap(cash);
+            bool collected = save.tills[0] == 0 && save.coins == 7696 && !cashPads[0].activeSelf && !actionPads[0, 1].activeSelf;
+            bool repeatPaysNothing = !TryCollectCashPad(cash) && save.coins == 7696;
+            Vector3 price = gameCamera.WorldToScreenPoint(stationPurchasePrices[0, 0].transform.position);
+            OnWorldTap(price);
+            bool opensUpgrade = upgradesPanel.activeSelf && shop.state.stations == 1 && save.coins == 7696;
+
+            ResaleShopper shopper = resaleShoppers[1, 1];
+            Vector3 initial = shopper.body.position;
+            save.city.furnishings.unlocked = true;
+            save.city.furnishings.shelves = 3;
+            RefreshResaleStoreVisual(1);
+            shopper.clock = 2f;
+            TickResaleShoppers();
+            bool resaleMoves = Flat(initial, shopper.body.position) > 0.30f &&
+                Flat(resaleShoppers[1, 0].browsing, shopper.browsing) > 2.8f &&
+                Flat(resaleShoppers[1, 2].browsing, shopper.browsing) > 2.8f;
+            bool pass = cashFits && shown && collected && repeatPaysNothing && opensUpgrade && resaleMoves && captured;
+            Debug.Log((pass ? "PASS" : "FAIL") + " phone-feedback: cashFits=" + cashFits + " shown=" + shown
+                + " collected=" + collected + " repeatPaysNothing=" + repeatPaysNothing + " opensUpgrade=" + opensUpgrade
+                + " resaleMoves=" + resaleMoves + " captured=" + captured
+                + " cashAt=" + cash + " screen=" + Screen.width + "x" + Screen.height);
+            Application.Quit(pass ? 0 : 1);
+        }
 
         private void AddApprenticeRow()
         {

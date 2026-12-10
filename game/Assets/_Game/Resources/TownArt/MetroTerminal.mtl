@@ -1,0 +1,24 @@
+newmtl Quay
+Kd 0.690 0.820 0.770
+d 1.0
+illum 1
+
+newmtl LightStone
+Kd 0.950 0.900 0.760
+d 1.0
+illum 1
+
+newmtl Iron
+Kd 0.080 0.180 0.280
+d 1.0
+illum 1
+
+newmtl Glass
+Kd 0.380 0.650 0.730
+d 1.0
+illum 1
+
+newmtl BoatRoof
+Kd 0.280 0.570 0.720
+d 1.0
+illum 1

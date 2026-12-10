@@ -25,6 +25,20 @@ namespace RepairTown
         }
 
         // A primitive placed in the sign's plane; round ones are flat cylinders turned to face the camera.
+        private TextMesh BuildFacadeSign(Transform parent, Vector3 position, Color accent)
+        {
+            GameObject trim = GuideModel("FacadePlaque", parent, position, Color.Lerp(accent, Navy, 0.43f));
+            if (trim != null)
+            {
+                GameObject face = GuideModel("FacadePlaque", trim.transform, position + Vector3.back * 0.105f,
+                    Color.Lerp(accent, Navy, 0.79f));
+                if (face != null) face.transform.localScale = new Vector3(0.955f, 0.81f, 0.42f);
+            }
+            TextMesh sign = SignText(parent, parent.InverseTransformPoint(position + Vector3.back * 0.18f), Cream, parent, false);
+            sign.gameObject.name = "Facade lettering";
+            return sign;
+        }
+
         private static GameObject Board(string name, Transform root, Vector3 local, Vector3 size, Color color, Transform parent, bool round = false)
         {
             Vector3 at = root.TransformPoint(local);

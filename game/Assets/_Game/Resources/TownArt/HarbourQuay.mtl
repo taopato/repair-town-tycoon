@@ -1,0 +1,39 @@
+newmtl Water
+Kd 0.150 0.530 0.650
+d 1.0
+illum 1
+
+newmtl Quay
+Kd 0.690 0.820 0.770
+d 1.0
+illum 1
+
+newmtl LightStone
+Kd 0.950 0.900 0.760
+d 1.0
+illum 1
+
+newmtl Foam
+Kd 0.580 0.830 0.860
+d 1.0
+illum 1
+
+newmtl Timber
+Kd 0.600 0.390 0.240
+d 1.0
+illum 1
+
+newmtl Iron
+Kd 0.080 0.180 0.280
+d 1.0
+illum 1
+
+newmtl Hull
+Kd 0.160 0.350 0.430
+d 1.0
+illum 1
+
+newmtl BoatRoof
+Kd 0.840 0.330 0.250
+d 1.0
+illum 1

@@ -53,13 +53,13 @@ namespace RepairTown
         private readonly GameObject[] resaleLots = new GameObject[2];
         private readonly GameObject[,] resaleDetails = new GameObject[2, 3];
         // A clerk behind the till and up to three shoppers, so an open store visibly trades.
-        private readonly GameObject[,] resaleShoppers = new GameObject[2, 3];
+        private readonly ResaleShopper[,] resaleShoppers = new ResaleShopper[2, 3];
         private readonly Animator[] resaleClerks = new Animator[2];
         private readonly float[] resaleClerkBusy = new float[2];
         private readonly GameObject[] renovationMarkers = new GameObject[BuildingInvestment.PartCount];
         private readonly Vector3[] renovationMarkerPoints = new Vector3[BuildingInvestment.PartCount];
-        private static readonly string[] TurkishShopSigns = { "EV ALETLERİ", "TELEFON", "BİLGİSAYAR", "BİSİKLET" };
-        private static readonly string[] EnglishShopSigns = { "APPLIANCES", "PHONES", "COMPUTERS", "BIKES" };
+        private static readonly string[] TurkishShopSigns = { "Ev Aletleri", "Telefon", "Bilgisayar", "Bisiklet" };
+        private static readonly string[] EnglishShopSigns = { "Appliances", "Phones", "Computers", "Bicycles" };
         private Canvas canvas;
         private RectTransform safeRoot;
         private Rect lastSafeArea;
@@ -237,6 +237,7 @@ namespace RepairTown
             conveyorTestMode = !Application.isMobilePlatform &&
                 (Array.IndexOf(Environment.GetCommandLineArgs(), "--conveyor-test") >= 0 || Array.IndexOf(Environment.GetCommandLineArgs(), "--minigame-test") >= 0);
             menuTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--menu-test") >= 0;
+            phoneFeedbackTestMode = !Application.isMobilePlatform && ArgAfter("--open") == "phone-feedback-test";
             storeShowcaseMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--store-showcase") >= 0;
             funnelTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--funnel-test") >= 0;
             if (tutorialTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode || menuTestMode || storeShowcaseMode || funnelTestMode) renderPortraitMode = true;
@@ -367,6 +368,11 @@ namespace RepairTown
                     cameraController.ZoomToShop(shops[0].center);
                     cameraController.Snap();
                 }
+                else if (cityTier > 0)
+                {
+                    cameraController.FocusOn(new Vector3(1.5f, 0f, -9.5f));
+                    cameraController.Snap();
+                }
             }
             if (renderComputerMode) { selectedShop = 2; cameraController.ZoomToShop(ShopCenter(2)); cameraController.Snap(); }
             if (renderEndgameMode) { selectedShop = 1; cameraController.ZoomToShop(ShopCenter(1)); cameraController.Snap(); }
@@ -439,6 +445,11 @@ namespace RepairTown
             if (wheelTestMode) { StartCoroutine(RunWheelTest()); return; }
             if (conveyorTestMode) { StartCoroutine(RunConveyorTest()); return; }
             if (menuTestMode) { StartCoroutine(RunMenuTest()); return; }
+            if (phoneFeedbackTestMode)
+            {
+                StartCoroutine(RunPhoneFeedbackTest());
+                return;
+            }
             if (storeShowcaseMode) { StartCoroutine(RunStoreShowcase()); return; }
             if (funnelTestMode) { StartCoroutine(RunFunnelTest()); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
@@ -1151,6 +1162,7 @@ namespace RepairTown
             TickUrgent();
             if (!smokeMode)
             {
+                TickResaleShoppers();
                 resaleClock += dt;
                 for (int store = 0; store < resaleClerks.Length; store++)
                     if (resaleClerkBusy[store] > 0f && (resaleClerkBusy[store] -= dt) <= 0f) SetAnimation(resaleClerks[store], "Idle");
@@ -1330,6 +1342,7 @@ namespace RepairTown
             if (TutorialActive || ShiftReportOpen || photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
             if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
             if (ArcadePanelOpen()) return;
+            if (TryCollectCashPad(screenPosition) || TryOpenStationPurchasePad(screenPosition)) return;
             if (TryOpenCourierPackage(screenPosition) || TryRescueUrgentFromScreen(screenPosition) || TryOpenArcadeCorner(screenPosition)) return;
             if (TryOpenAdBoard(screenPosition)) return;
             if (cameraController.ZoomedIn && selectedResaleStore < 0
@@ -1880,21 +1893,22 @@ namespace RepairTown
             RenderSettings.ambientGroundColor = new Color(0.47f, 0.44f, 0.40f);
             // Keep the portrait camera over terrain even at its minimum zoom.
             // Flat ground pieces never move; they are static-batched into a few draw calls at the end of BuildWorld.
+            cityTier = CityRules.Tier(save.cityIndex);
             Transform ground = new GameObject("Static ground").transform;
             Cube("Ground", new Vector3(16.5f, -0.22f, 10f), new Vector3(230f, 0.4f, 160f), new Color(0.84f, 0.85f, 0.74f), ground);
             Cube("Foreground green", new Vector3(16.5f, 0.005f, -35f), new Vector3(230f, 0.03f, 50f), new Color(0.52f, 0.68f, 0.49f), ground);
-            Cube("South pavement", new Vector3(16.5f, 0.02f, SouthWalkZ), new Vector3(229f, 0.08f, SidewalkWidth), Pavement, ground);
+            Cube("South pavement", new Vector3(16.5f, 0.02f, SouthWalkZ), new Vector3(229f, 0.08f, SidewalkWidth), CityPaving(), ground);
             Cube("Neighbourhood park", new Vector3(16.5f, 0.005f, 25f), new Vector3(230f, 0.03f, 8f), new Color(0.52f, 0.68f, 0.49f), ground);
             Cube("Park walking path", new Vector3(16.5f, 0.027f, 22.6f), new Vector3(229f, 0.015f, 1.35f), new Color(0.91f, 0.82f, 0.66f), ground);
-            Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(229f, 0.07f, 3.9f), Road, ground);
+            Cube("Street", new Vector3(16.5f, 0.01f, -8.0f), new Vector3(229f, 0.07f, 3.9f), CityAsphalt(), ground);
             for (int i = -20; i <= 29; i++) Cube("Street marking", new Vector3(i * 4f, 0.06f, -8.0f), new Vector3(1.8f, 0.03f, 0.07f), Cream, ground);
-            Cube("Walkway", new Vector3(16.5f, 0.02f, -4.7f), new Vector3(229f, 0.08f, 3.25f), new Color(0.91f, 0.82f, 0.66f), ground);
+            Cube("Walkway", new Vector3(16.5f, 0.02f, -4.7f), new Vector3(229f, 0.08f, 3.25f), CityPaving(), ground);
             GameObject pavingJointAsset = Resources.Load<GameObject>("TownArt/PavingJoints");
             if (pavingJointAsset == null) throw new InvalidOperationException("Missing TownArt/PavingJoints model");
             GameObject pavingJoints = Instantiate(pavingJointAsset, Vector3.zero, Quaternion.identity, ground);
             pavingJoints.name = "Paving joints";
             foreach (MeshRenderer renderer in pavingJoints.GetComponentsInChildren<MeshRenderer>(true))
-                renderer.sharedMaterial = MaterialFor(new Color(0.76f, 0.67f, 0.54f));
+                renderer.sharedMaterial = MaterialFor(Color.Lerp(CityPaving(), Navy, 0.19f));
             for (int stripe = 0; stripe < 6; stripe++)
                 Cube("Workshop pedestrian crossing", new Vector3(-8.7f + stripe * 1.15f, 0.065f, -7.95f), new Vector3(0.58f, 0.012f, 2.8f), Cream, ground);
             BuildBackLane(ground);
@@ -2042,20 +2056,16 @@ namespace RepairTown
             Cube("Left low wall", c + new Vector3(-4.45f, 0.72f, 1.6f), new Vector3(0.28f, 1.4f, 5.7f), accent, root);
             Cube("Right low wall", c + new Vector3(4.45f, 0.72f, 1.6f), new Vector3(0.28f, 1.4f, 5.7f), accent, root);
             StripedAwning(c, accent, root);
-            // A tall fascia below the awning: the town camera sees this wall at 45°, so the letters need the height.
-            SoftCube("Store fascia", c + new Vector3(0, 2.6f, 3.98f), new Vector3(5.8f, 0.84f, 0.16f), Navy, root);
-            // SignText pairs the headline font with its own material; a custom font on the default
-            // TextMesh material rendered as stretched, unreadable glyphs.
-            TextMesh text = SignText(root, c + new Vector3(0, 2.6f, 3.86f), Color.white, root, false);
+            TextMesh text = BuildFacadeSign(root, c + new Vector3(0f, 2.64f, 3.98f), accent);
             text.gameObject.name = "Resale store sign";
             resaleSigns[index] = text;
             PlaceSizedModel("KenneyFurniture/bookcaseOpenLow", "Display shelving", c + new Vector3(-2.7f, 0.98f, 3.75f), new Vector3(2.1f, 1.5f, 0.72f), 0f, root);
             PlaceSizedModel(index == 0 ? "KenneyFurniture/televisionModern" : "KenneyFurniture/lampRoundFloor", "Featured secondhand item", c + new Vector3(1.2f, 0.76f, 2.5f), index == 0 ? new Vector3(1.8f, 1.15f, 0.65f) : new Vector3(0.7f, 1.6f, 0.7f), 0f, root);
-            PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Store checkout", c + new Vector3(3.2f, 0.64f, 0.35f), new Vector3(1.25f, 0.9f, 0.85f), 0f, root);
+            PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Store checkout", c + new Vector3(3.05f, 0.64f, 0.55f), new Vector3(1.25f, 0.9f, 0.85f), 0f, root);
             PlaceSizedModel(index == 0 ? "KenneyFurniture/bookcaseOpenLow" : "KenneyFurniture/bookcaseClosed", "Second display shelving", c + new Vector3(2.8f, 0.98f, 3.75f), new Vector3(2.1f, 1.5f, 0.72f), 0f, root);
             PlaceSizedModel("KenneyFurniture/sideTableDrawers", "Center display table", c + new Vector3(-0.65f, 0.62f, 1.95f), new Vector3(1.45f, 0.85f, 0.9f), 0f, root);
             PlaceSizedModel(index == 0 ? "KenneyFurniture/radio" : "KenneyFurniture/lampRoundFloor", "Center featured item", c + new Vector3(-0.65f, 1.26f, 1.95f), index == 0 ? new Vector3(0.95f, 0.5f, 0.48f) : new Vector3(0.55f, 1.25f, 0.55f), 18f, root);
-            PlaceSizedModel(index == 0 ? "KenneyFurniture/televisionVintage" : "KenneyFurniture/sideTableDrawers", "Side featured item", c + new Vector3(2.6f, 0.62f, 1.95f), index == 0 ? new Vector3(1.3f, 0.95f, 0.65f) : new Vector3(1.05f, 0.85f, 0.8f), -10f, root);
+            PlaceSizedModel(index == 0 ? "KenneyFurniture/televisionVintage" : "KenneyFurniture/sideTableDrawers", "Side featured item", c + new Vector3(-2.9f, 0.62f, 2.2f), index == 0 ? new Vector3(1.3f, 0.95f, 0.65f) : new Vector3(1.05f, 0.85f, 0.8f), -10f, root);
             PlaceSizedModel(index == 0 ? "KenneyFurniture/computerKeyboard" : "KenneyFurniture/books", "Small resale item", c + new Vector3(-0.65f, 1.43f, 1.76f), new Vector3(0.68f, 0.18f, 0.38f), 8f, root);
             PlaceSizedModel("KenneyFurniture/pottedPlant", "Resale shop greenery", c + new Vector3(-4.0f, 0.63f, -1.68f), new Vector3(0.65f, 1.2f, 0.65f), 0f, root);
             for (int paving = 0; paving < 4; paving++)
@@ -2072,17 +2082,23 @@ namespace RepairTown
                 SoftCube("Display plinth", plinth, new Vector3(1.05f, 0.24f, 0.75f), Color.Lerp(accent, Cream, 0.45f), detail.transform);
                 PlaceSizedModel(stage == 0 ? "KenneyFurniture/cardboardBoxClosed" : stage == 1 ? "KenneyFurniture/televisionVintage" : "KenneyFurniture/radio", "Resale inventory", plinth + new Vector3(0f, 0.445f, 0f), new Vector3(0.9f, 0.65f, 0.6f), stage * 12f, detail.transform);
             }
-            GameObject clerk = CreatePerson("Store clerk", c + new Vector3(3.2f, 0.2f, 1.15f), accent, root, out _, out _, out _, out _, 4 + index * 5);
+            GameObject clerk = CreatePerson("Store clerk", c + new Vector3(3.05f, 0.22f, 1.59f), accent, root, out _, out _, out _, out _, 4 + index * 5);
             clerk.transform.rotation = Quaternion.Euler(0f, 180f, 0f);
             resaleClerks[index] = clerk.GetComponentInChildren<Animator>();
-            // Shopper 0 pays at the till; the others browse the displays and the shelves.
-            Vector3[] shopperSpots = { new Vector3(3.0f, 0.2f, -0.75f), new Vector3(0.8f, 0.2f, -0.3f), new Vector3(-2.4f, 0.2f, 0.25f) };
-            float[] shopperTurns = { 10f, 340f, 50f };
-            for (int k = 0; k < shopperSpots.Length; k++)
+            // Each shopper browses a clear lane in front of the furniture and checkout.
+            for (int k = 0; k < resaleShoppers.GetLength(1); k++)
             {
-                GameObject shopper = CreatePerson("Shopper", c + shopperSpots[k], accent, root, out _, out _, out _, out _, 1 + index * 3 + k * 2);
-                shopper.transform.rotation = Quaternion.Euler(0f, shopperTurns[k], 0f);
-                resaleShoppers[index, k] = shopper;
+                Vector3 entrance = c + new Vector3(3.05f - k * 2.9f, 0.22f, -1.9f);
+                Vector3 browsing = entrance + Vector3.forward * (k == 1 ? 0.68f : 1.12f);
+                GameObject shopper = CreatePerson("Shopper", entrance, accent, root, out _, out _, out _, out _, 1 + index * 3 + k * 2);
+                resaleShoppers[index, k] = new ResaleShopper
+                {
+                    body = shopper.transform,
+                    animator = shopper.GetComponentInChildren<Animator>(),
+                    entrance = entrance,
+                    browsing = browsing,
+                    clock = k * 2.7f + index
+                };
             }
             GameObject lot = new GameObject("Locked resale lot");
             resaleLots[index] = lot;
@@ -2102,7 +2118,36 @@ namespace RepairTown
             // One shopper when the store opens, a second at level 3 and a third at level 6.
             int shoppers = Mathf.Clamp(1 + (store.shelves + store.storage + store.sales) / 3, 1, 3);
             for (int k = 0; k < 3; k++)
-                if (resaleShoppers[index, k] != null) resaleShoppers[index, k].SetActive(k < shoppers);
+                if (resaleShoppers[index, k] != null) resaleShoppers[index, k].body.gameObject.SetActive(k < shoppers);
+        }
+
+        private sealed class ResaleShopper
+        {
+            public Transform body;
+            public Animator animator;
+            public Vector3 entrance;
+            public Vector3 browsing;
+            public float clock;
+        }
+
+        private void TickResaleShoppers()
+        {
+            for (int store = 0; store < resaleShoppers.GetLength(0); store++)
+            for (int slot = 0; slot < resaleShoppers.GetLength(1); slot++)
+            {
+                ResaleShopper shopper = resaleShoppers[store, slot];
+                if (shopper == null || !shopper.body.gameObject.activeInHierarchy) continue;
+
+                shopper.clock = Mathf.Repeat(shopper.clock + Time.deltaTime, 9f);
+                float approach = Mathf.Clamp01((shopper.clock - 1f) / 1.25f);
+                float leave = Mathf.Clamp01((shopper.clock - 5.5f) / 1.25f);
+                bool leaving = leave > 0f && leave < 1f;
+                bool walking = leaving || (approach > 0f && approach < 1f);
+                shopper.body.position = Vector3.Lerp(shopper.entrance, shopper.browsing, approach - leave);
+                Quaternion facing = Quaternion.Euler(0f, leaving ? 180f : 0f, 0f);
+                shopper.body.rotation = Quaternion.Slerp(shopper.body.rotation, facing, Mathf.Min(1f, Time.deltaTime * 10f));
+                SetAnimation(shopper.animator, walking ? "Walk" : "Idle");
+            }
         }
 
         private long ResaleIncomeScaled(int index)
@@ -2114,7 +2159,7 @@ namespace RepairTown
         private void ShowResaleSale(int index, long amount)
         {
             if (amount <= 0 || resaleBuildings[index] == null || !resaleBuildings[index].activeInHierarchy) return;
-            Vector3 till = ResaleCenter(index) + new Vector3(3.2f, 1.3f, 0.35f);
+            Vector3 till = ResaleCenter(index) + new Vector3(3.05f, 1.3f, 0.55f);
             // The store panel sits low with the store in view above it, so the sale still shows.
             if (rewardPopups != null && (!AnyPanelOpen() || ResalePanelOpen())) rewardPopups.Show(till + new Vector3(0f, 1.7f, 0f), "+" + CityRules.Compact(amount));
             FlyCoins(till);
@@ -2185,10 +2230,10 @@ namespace RepairTown
                 Cube("Display window glass", c + new Vector3(x, 1.88f, 4.1f), new Vector3(1.42f, 1.28f, 0.06f), new Color(0.47f, 0.73f, 0.78f), shop.building.transform);
                 Cube("Window reflection", c + new Vector3(x - 0.34f, 1.9f, 4.045f), new Vector3(0.08f, 0.95f, 0.025f), new Color(0.79f, 0.91f, 0.9f), shop.building.transform);
             }
-            Color[] signColors = { new Color(1f, 0.87f, 0.42f), Coral, Teal, new Color(0.38f, 0.62f, 0.42f) };
-            SoftCube("Shop sign", c + new Vector3(0, 2.68f, 4.02f), new Vector3(3.6f, 0.9f, 0.18f), signColors[shop.index], shop.building.transform);
-            Sphere("Left sign fastener", c + new Vector3(-1.62f, 2.68f, 3.91f), new Vector3(0.08f, 0.08f, 0.05f), Cream, shop.building.transform);
-            Sphere("Right sign fastener", c + new Vector3(1.62f, 2.68f, 3.91f), new Vector3(0.08f, 0.08f, 0.05f), Cream, shop.building.transform);
+            TextMesh sign = BuildFacadeSign(shop.building.transform, c + new Vector3(0.14f, 2.68f, 4.02f), shop.color);
+            sign.text = ShopSignText(shop.index);
+            FitSign(sign);
+            shopSigns[shop.index] = sign;
             Sphere("Workshop emblem rim", c + new Vector3(-2.13f, 2.8f, 3.95f), new Vector3(0.68f, 0.68f, 0.12f), Navy, shop.building.transform);
             shop.emblem = Sphere("Workshop emblem enamel", c + new Vector3(-2.13f, 2.8f, 3.85f), new Vector3(0.53f, 0.53f, 0.08f), LogoColors[Mathf.Clamp(save.logoColor, 0, LogoColors.Length - 1)], shop.building.transform).GetComponentInChildren<Renderer>();
             Sphere("Workshop emblem gear", c + new Vector3(-2.13f, 2.8f, 3.77f), new Vector3(0.28f, 0.28f, 0.05f), Cream, shop.building.transform);
@@ -2206,18 +2251,6 @@ namespace RepairTown
                 Cylinder("Hanging light", c + new Vector3(x, 2.7f, 1.5f), new Vector3(0.27f, 0.12f, 0.27f), new Color(1f, 0.88f, 0.55f), shop.building.transform);
                 Cylinder("Light cord", c + new Vector3(x, 3.04f, 1.5f), new Vector3(0.025f, 0.30f, 0.025f), Navy, shop.building.transform);
             }
-            GameObject signNumber = new GameObject("Shop name", typeof(TextMesh));
-            signNumber.transform.SetParent(shop.building.transform, false);
-            signNumber.transform.position = c + new Vector3(0, 2.68f, 3.88f);
-            TextMesh number = signNumber.GetComponent<TextMesh>();
-            number.font = symbolFont;
-            number.text = ShopSignText(shop.index);
-            number.fontSize = 64;
-            FitSign(number);
-            number.anchor = TextAnchor.MiddleCenter;
-            number.alignment = TextAlignment.Center;
-            number.color = shop.index == 0 ? Navy : Color.white;
-            shopSigns[shop.index] = number;
             SoftCube("Tool shelf", c + new Vector3(2.9f, 1.55f, 3.85f), new Vector3(2.15f, 0.10f, 0.62f), Navy, shop.building.transform);
             for (int i = 0; i < 3; i++)
                 Cube("Workshop decor box", c + new Vector3(2.25f + i * 0.62f, 1.82f, 3.85f), new Vector3(0.44f, 0.45f, 0.43f), i == 1 ? Teal : Cream, shop.building.transform);

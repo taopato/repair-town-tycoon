@@ -61,7 +61,7 @@ namespace RepairTown
             {
                 GameObject pad = actionPads[s, slot];
                 if (pad == null) continue;
-                bool show = s == activeShop && (slot < 2 || slot - 2 < shops[s].state.stations);
+                bool show = s == activeShop && (slot == 1 ? CashPadHasCoins(shops[s]) : slot - 2 < shops[s].state.stations);
                 if (pad.activeSelf != show) pad.SetActive(show);
                 if (show)
                 {
@@ -74,7 +74,7 @@ namespace RepairTown
             if (!visible) { guidePointer.SetActive(false); currentGuide = new UstaGuideTarget { kind = UstaGuideKind.None, bench = -1 }; return; }
             ShopRuntime shop = shops[ustaShop];
             int activeBench = shop.stations.FindIndex(station => station.customer != null && station.customer.phase == CustomerPhase.Repairing);
-            currentGuide = UstaGuideRules.Choose(!save.managers[ustaShop] && save.tills[ustaShop] > 0, activeBench);
+            currentGuide = UstaGuideRules.Choose(CashPadHasCoins(shop), activeBench);
             if (currentGuide.kind == UstaGuideKind.None) { guidePointer.SetActive(false); return; }
             int targetSlot = currentGuide.kind == UstaGuideKind.Cash ? 1 : currentGuide.bench + 2;
             Vector3 point = actionPadPositions[ustaShop, targetSlot] + new Vector3(0f, 2.30f + 0.25f * Mathf.Sin(Time.time * Mathf.PI * 4f), 0f);
