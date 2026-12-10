@@ -54,7 +54,7 @@ namespace RepairTown
 
         private void TickUstaGuide()
         {
-            bool visible = ustaShop >= 0 && usta != null && usta.activeSelf && !AnyPanelOpen();
+            bool visible = UstaCanWork && !AnyPanelOpen();
             int activeShop = visible ? ustaShop : -1;
             for (int s = 0; s < shops.Length; s++)
             for (int slot = 0; slot < UstaRules.MaxBenches + 2; slot++)

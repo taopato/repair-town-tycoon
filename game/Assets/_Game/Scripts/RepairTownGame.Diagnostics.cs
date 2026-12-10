@@ -133,7 +133,7 @@ namespace RepairTown
                 if (shop.helperWorkers != null)
                     foreach (GameObject helper in shop.helperWorkers)
                         if (helper != null) staffOnWalkway |= StaffNearQueueLane(shop, helper.transform);
-                Animator apprentice = apprenticeAnimators[index];
+                GameObject apprentice = apprenticeBodies[index];
                 if (apprentice != null) staffOnWalkway |= StaffNearQueueLane(shop, apprentice.transform);
                 if (builderBots[index] != null)
                     foreach (BuilderBot builder in builderBots[index]) staffOnWalkway |= StaffNearQueueLane(shop, builder.body);

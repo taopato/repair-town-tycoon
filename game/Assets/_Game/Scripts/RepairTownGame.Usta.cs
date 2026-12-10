@@ -20,6 +20,7 @@ namespace RepairTown
         private float pipClock;
         private GameObject[] cashPads;
         private readonly Animator[] apprenticeAnimators = new Animator[UstaRules.Workshops];
+        private readonly GameObject[] apprenticeBodies = new GameObject[UstaRules.Workshops];
         private Transform[] coinPiles;
         private bool ustaBuilt;
 
@@ -134,7 +135,7 @@ namespace RepairTown
 
         private bool StickBegin(Vector2 screen)
         {
-            if (ustaShop < 0 || usta == null || !usta.activeSelf || AnyPanelOpen() || CustomizePanelOpen()) return false;
+            if (!UstaCanWork || AnyPanelOpen() || CustomizePanelOpen()) return false;
             // Panning is the default gesture. The optional character control only
             // claims a drag that starts on the technician himself.
             Vector3 avatar = gameCamera.WorldToScreenPoint(usta.transform.position + Vector3.up * 1.0f);
@@ -157,17 +158,33 @@ namespace RepairTown
         private int UstaTargetShop()
         {
             if (cameraController == null || !cameraController.ZoomedIn || selectedResaleStore >= 0) return -1;
-            if (selectedShop < 0 || selectedShop >= shops.Length || !shops[selectedShop].state.unlocked || ShopUnderConstruction(selectedShop)) return -1;
+            if (selectedShop < 0 || selectedShop >= shops.Length || !shops[selectedShop].state.unlocked) return -1;
+            if (ShopUnderConstruction(selectedShop) && (selectedShop != ustaShop || save.buildKind[selectedShop] != BuildRules.LevelUp)) return -1;
             if (photoMode || (renderMode && !phoneFeedbackTestMode)) return -1;
             return selectedShop;
         }
+
+        private bool UstaCanWork => ustaShop >= 0 && usta != null && usta.activeSelf && !ShopUnderConstruction(ustaShop);
+        private bool ustaResting;
 
         private void TickUsta(float dt)
         {
             if (!ustaBuilt || shops == null) return;
             int target = UstaTargetShop();
             if (target != ustaShop) EnterUstaShop(target);
-            if (ustaShop >= 0) MoveUsta(dt);
+            if (UstaCanWork)
+            {
+                if (ustaResting) EnterUstaShop(ustaShop);
+                MoveUsta(dt);
+            }
+            else if (ustaShop >= 0)
+            {
+                RestDuringRefit(shops[ustaShop], usta.transform, ustaAnimator, MaxWorkers + 1);
+                ustaResting = true;
+                ustaHelpBench = -1;
+                stickVector = Vector2.zero;
+                if (stickBase != null && stickBase.gameObject.activeSelf) stickBase.gameObject.SetActive(false);
+            }
             for (int i = 0; i < shops.Length; i++)
             {
                 if (apprenticeAnimators[i] == null) continue;
@@ -187,6 +204,7 @@ namespace RepairTown
             ustaShop = shop;
             ustaHelpBench = -1;
             stickVector = Vector2.zero;
+            ustaResting = false;
             if (shop < 0) { usta.SetActive(false); return; }
             ustaPosition = shops[shop].center + new Vector3(1.6f, 0.15f, -2.8f);
             usta.transform.position = ustaPosition;
@@ -326,7 +344,10 @@ namespace RepairTown
                 shop.building.transform, out _, out _, out _, out _, 1);
             body.name = "Apprentice";
             body.transform.rotation = Quaternion.LookRotation(Flatten(shop.stations[0].position - position));
+            apprenticeBodies[shopIndex] = body;
             apprenticeAnimators[shopIndex] = body.GetComponentInChildren<Animator>();
+            if (save.buildKind[shopIndex] == BuildRules.LevelUp && ShopUnderConstruction(shopIndex))
+                PositionRefitStaff(shop, body, apprenticeAnimators[shopIndex], MaxWorkers, true);
         }
 
         // ================= Yönet row =================

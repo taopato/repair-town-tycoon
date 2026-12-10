@@ -166,26 +166,34 @@ namespace RepairTown
             if (building) EvacuateShop(index);
             else EndEvacuation(index);
             if (buildScaffolds[index] != null) buildScaffolds[index].SetActive(refit);
-            // Our technicians wait beside the shop while builders work inside.
             for (int i = 0; i < shop.stations.Count; i++)
-            {
-                GameObject worker = shop.stations[i].workerBody;
-                if (worker == null) continue;
-                if (!workerRest.ContainsKey(worker)) workerRest[worker] = new Pose(worker.transform.localPosition, worker.transform.localRotation);
-                Pose rest = workerRest[worker];
-                if (refit)
-                {
-                    worker.transform.position = shop.center + new Vector3(5.2f, 0.08f, -1.8f + i * 1.0f);
-                    worker.transform.rotation = Quaternion.Euler(0f, 270f, 0f);
-                    SetAnimation(shop.stations[i].workerAnimator, "Idle");
-                }
-                else
-                {
-                    worker.transform.localPosition = rest.position;
-                    worker.transform.localRotation = rest.rotation;
-                }
-            }
+                PositionRefitStaff(shop, shop.stations[i].workerBody, shop.stations[i].workerAnimator, i, refit);
+            for (int i = 0; i < shop.helpers.Length; i++)
+                PositionRefitStaff(shop, shop.helpers[i].body, shop.helpers[i].animator, MaxStations + i, refit);
+            PositionRefitStaff(shop, apprenticeBodies[index], apprenticeAnimators[index], MaxWorkers, refit);
             if (!building && buildBubbles[index] != null) buildBubbles[index].gameObject.SetActive(false);
+        }
+
+        private void PositionRefitStaff(ShopRuntime shop, GameObject body, Animator animator, int slot, bool refit)
+        {
+            if (body == null) return;
+            Transform bodyTransform = body.transform;
+            if (refit)
+            {
+                if (!workerRest.ContainsKey(body)) workerRest.Add(body, new Pose(bodyTransform.localPosition, bodyTransform.localRotation));
+                RestDuringRefit(shop, bodyTransform, animator, slot);
+            }
+            else if (workerRest.TryGetValue(body, out Pose rest))
+            {
+                bodyTransform.SetLocalPositionAndRotation(rest.position, rest.rotation);
+                workerRest.Remove(body);
+            }
+        }
+
+        private static void RestDuringRefit(ShopRuntime shop, Transform body, Animator animator, int slot)
+        {
+            body.SetPositionAndRotation(shop.center + BuildRules.RefitRestOffset(slot), Quaternion.Euler(0f, 180f, 0f));
+            SetAnimation(animator, "Idle");
         }
 
         private void FinishBuildWithDiamonds(int index)

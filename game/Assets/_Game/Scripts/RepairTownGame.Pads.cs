@@ -64,7 +64,7 @@ namespace RepairTown
         {
             if (shops == null || !ustaBuilt) return;
             TickPaymentCoins();
-            bool canUse = ustaShop >= 0 && usta != null && usta.activeSelf && !AnyPanelOpen();
+            bool canUse = UstaCanWork && !AnyPanelOpen();
             for (int s = 0; s < shops.Length; s++)
             for (int slot = 0; slot < MaxStations - 1; slot++)
             {

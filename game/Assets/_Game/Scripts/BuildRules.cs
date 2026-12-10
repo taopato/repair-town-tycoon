@@ -1,4 +1,5 @@
 using System;
+using UnityEngine;
 
 namespace RepairTown
 {
@@ -15,5 +16,12 @@ namespace RepairTown
 
         // One diamond per started minute left.
         public static int SkipDiamonds(double secondsLeft) { return Math.Max(1, (int)Math.Ceiling(secondsLeft / 60d)); }
+
+        // Seven spaces along the rear wall, beyond the benches and builders' work area.
+        public static Vector3 RefitRestOffset(int slot)
+        {
+            const float spacing = 0.84f;
+            return new Vector3((slot - 3) * spacing, 0.24f, 3.62f);
+        }
     }
 }

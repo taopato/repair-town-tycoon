@@ -8,7 +8,7 @@ namespace RepairTown
     // Builders with one job each, so the site reads at a glance: a carrier walks out of the door to the material
     // pile and brings crates in (they stack up inside), a hammerer works at two spots in turn (dust puffs), and a
     // painter rolls paint up and down a wall. Nobody wanders. When a shop closes for building, the customers
-    // leave (the one at the bench is served first), the helpers wait outside with our technicians.
+    // leave (the one at the bench is served first), while technicians wait at the back.
     public sealed partial class RepairTownGame
     {
         private sealed class BuilderBot
@@ -118,9 +118,10 @@ namespace RepairTown
         {
             GameObject crew = new GameObject("Construction crew " + shop.index);
             Vector3 c = shop.center;
-            Vector3 door = DoorPoint(shop) + new Vector3(0f, -0.04f, 0f);
-            Vector3 outside = door + new Vector3(0f, 0f, -1.1f);
-            Vector3 pile = c + new Vector3(3.9f, 0.08f, DoorOffset - 1.8f);
+            // Use the service side of the storefront, clear of the customer entrance and pavement.
+            Vector3 door = DoorPoint(shop) + new Vector3(2.75f, -0.04f, 0f);
+            Vector3 outside = door + new Vector3(0f, 0f, -0.85f);
+            Vector3 pile = c + new Vector3(3.45f, 0.08f, DoorOffset - 1.40f);
             Color wood = new Color(0.78f, 0.58f, 0.34f), crate = new Color(0.66f, 0.46f, 0.26f);
             for (int i = 0; i < 3; i++) Cube("Pile plank", pile + new Vector3(0.6f, 0.08f + i * 0.12f, 0.2f), new Vector3(1.6f, 0.1f, 0.34f), Color.Lerp(wood, crate, i * 0.3f), crew.transform);
             Cube("Pile crate", pile + new Vector3(-0.5f, 0.28f, -0.1f), new Vector3(0.55f, 0.55f, 0.55f), crate, crew.transform);
@@ -129,7 +130,7 @@ namespace RepairTown
             Cube("Site sign", pile + new Vector3(-1.2f, 0.55f, 0.4f), new Vector3(0.7f, 0.5f, 0.06f), new Color(0.98f, 0.72f, 0.18f), crew.transform);
 
             // Crates brought in stack up just inside the door.
-            Vector3 drop = door + new Vector3(-1.3f, 0f, 1.3f);
+            Vector3 drop = door + new Vector3(-0.25f, 0f, 1.10f);
             crateStacks[shop.index] = new Transform[3];
             for (int i = 0; i < 3; i++)
             {
@@ -370,8 +371,6 @@ namespace RepairTown
                 customer.CompleteRepair();
                 station.FinishRepair(customer);
             }
-            if (shop.helperWorkers != null)
-                foreach (GameObject helper in shop.helperWorkers) helper.SetActive(false);
             RequestRefresh();
         }
 
