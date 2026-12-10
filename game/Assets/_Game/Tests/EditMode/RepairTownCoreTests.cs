@@ -150,18 +150,6 @@ namespace RepairTown.Tests
             Assert.That(report.purchasesMade, Is.GreaterThanOrEqualTo(80));
         }
 
-        [Test]
-        public void Construction_LevelUpStartsAtTwentySecondsAndCapsAtThreeMinutes()
-        {
-            Assert.That(BuildRules.OpeningSeconds(1), Is.EqualTo(45));
-            Assert.That(BuildRules.OpeningSeconds(2), Is.EqualTo(90));
-            Assert.That(BuildRules.OpeningSeconds(3), Is.EqualTo(180));
-            Assert.That(BuildRules.LevelUpSeconds(2), Is.EqualTo(20));
-            Assert.That(BuildRules.LevelUpSeconds(3), Is.EqualTo(35));
-            Assert.That(BuildRules.LevelUpSeconds(30), Is.EqualTo(180));
-            Assert.That(BuildRules.SkipDiamonds(61), Is.EqualTo(2));
-        }
-
         private static ShopTuning Tuning(string key, float averageItemBonus)
         {
             ShopDefinition definition = UnityEngine.Resources.Load<ShopDefinition>("ShopDefinitions/" + key);

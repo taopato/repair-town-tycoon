@@ -7,12 +7,12 @@ namespace RepairTown
     public static class BuildRules
     {
         public const int None = 0, Opening = 1, LevelUp = 2;
-        private static readonly int[] OpeningSecondsByShop = { 0, 45, 90, 180 };
+        private static readonly int[] OpeningSecondsByShop = { 0, 20, 45, 90 };
 
         public static int OpeningSeconds(int shopIndex) { return OpeningSecondsByShop[Math.Max(0, Math.Min(shopIndex, OpeningSecondsByShop.Length - 1))]; }
 
         // newLevel: the shop level being reached (2, 3, ...).
-        public static int LevelUpSeconds(int newLevel) { return Math.Min(180, 20 + 15 * Math.Max(0, newLevel - 2)); }
+        public static int LevelUpSeconds(int newLevel) => (int)Math.Min(180L, 20L + 15L * Math.Max(0L, newLevel - 3L));
 
         // One diamond per started minute left.
         public static int SkipDiamonds(double secondsLeft) { return Math.Max(1, (int)Math.Ceiling(secondsLeft / 60d)); }
