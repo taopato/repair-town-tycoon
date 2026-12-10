@@ -1,6 +1,6 @@
 namespace RepairTown
 {
-    public enum Feature { Goals, Rewards, Campaigns, TimeSkip, Shifts, Arcade, Friends, Company, Offers }
+    public enum Feature { Goals, Rewards, Campaigns, TimeSkip, Shifts, Arcade, Friends, Company, Offers, Bazaar }
 
     public static class FeatureGate
     {
@@ -12,7 +12,8 @@ namespace RepairTown
             {
                 case Feature.Goals: return step >= 4;
                 case Feature.Rewards: return step >= 5;
-                case Feature.Campaigns: return WorkshopOpen(save, 1, save.phones);
+                case Feature.Campaigns:
+                case Feature.Bazaar: return WorkshopOpen(save, 1, save.phones);
                 case Feature.TimeSkip: return step >= 7;
                 case Feature.Shifts: return step >= 9;
                 case Feature.Arcade: return WorkshopOpen(save, 2, save.computers);

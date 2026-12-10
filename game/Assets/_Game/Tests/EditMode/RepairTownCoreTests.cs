@@ -45,7 +45,7 @@ namespace RepairTown.Tests
             GameSave loaded = SaveSystem.Load(savePath, 3, 5, 7);
 
             Assert.That(loaded, Is.Not.Null);
-            Assert.That(loaded.version, Is.EqualTo(14));
+            Assert.That(loaded.version, Is.EqualTo(SaveSystem.CurrentVersion));
             Assert.That(loaded.coins, Is.EqualTo(321));
             Assert.That(loaded.appliances.stations, Is.EqualTo(2));
             Assert.That(loaded.appliances.workers, Is.EqualTo(2));
@@ -58,7 +58,7 @@ namespace RepairTown.Tests
         {
             File.WriteAllText(savePath, "{\"version\":13,\"coins\":100,\"totalEarned\":250,\"appliances\":{\"unlocked\":true},\"phones\":{},\"tills\":[50,25,0,10],\"managers\":[true]}");
             GameSave loaded = SaveSystem.Load(savePath, 3, 5, 7);
-            Assert.That(loaded.version, Is.EqualTo(14));
+            Assert.That(loaded.version, Is.EqualTo(SaveSystem.CurrentVersion));
             Assert.That(loaded.coins, Is.EqualTo(185));
             Assert.That(loaded.totalEarned, Is.EqualTo(335));
             Assert.That(loaded.migratedTillCoins, Is.EqualTo(85));

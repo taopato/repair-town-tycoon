@@ -151,11 +151,13 @@ namespace RepairTown
         public int[] benchParts = new int[0];
         public bool[] apprentices = new bool[0];
         public bool ustaHintShown;
+        // v15 Açık Çarşı: food stall, tables, decor and paths on the park strip (BazaarRules).
+        public BazaarSave bazaar = new BazaarSave();
     }
 
     public static class SaveSystem
     {
-        public const int CurrentVersion = 14;
+        public const int CurrentVersion = 15;
         // Set when both the save and its backup were unreadable: the broken files were kept under this name
         // (the next autosave would otherwise overwrite them) so support can still recover the progress.
         public static string LastQuarantinePath;
@@ -236,6 +238,8 @@ namespace RepairTown
                 CampaignRules.Normalize(loaded);
                 CustomizeRules.Normalize(loaded);
                 UstaRules.Normalize(loaded);
+                if (loaded.bazaar == null) loaded.bazaar = new BazaarSave();
+                BazaarRules.Normalize(loaded.bazaar);
                 foreach (ShopSave state in new[] { loaded.appliances, loaded.phones, loaded.computers, loaded.bicycles })
                     PurchasePadRules.Normalize(state);
                 loaded.adDiamondsToday = Mathf.Clamp(loaded.adDiamondsToday, 0, MonetizationRules.DiamondAdsPerDay);
