@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace RepairTown
@@ -39,22 +40,148 @@ namespace RepairTown
 
         private static Vector3 DoorPoint(ShopRuntime shop) { return shop.center + new Vector3(0f, 0.12f, DoorOffset); }
 
-        // Customers step out of a neighbour shop on their row (the west one is nearer for the west workshops)
-        // and leave into one, so nobody pops up on the pavement. Inside points are hidden under the neighbour's roof.
-        private static readonly float[] NeighbourDoorX = { -13.9f, 30.1f };
-
-        private static float PickNeighbourDoor(ShopRuntime shop)
+        private readonly struct TownDoor
         {
-            return UnityEngine.Random.value < (shop.center.x < 0f ? 0.75f : 0.5f) ? NeighbourDoorX[0] : NeighbourDoorX[1];
+            public readonly Vector3 inside, outside;
+            public readonly int row;
+            public readonly bool enters, covered;
+
+            public TownDoor(Vector3 inside, Vector3 outside, int row, bool enters, bool covered)
+            {
+                this.inside = inside;
+                this.outside = outside;
+                this.row = row;
+                this.enters = enters;
+                this.covered = covered;
+            }
         }
 
-        private static Vector3 DoorInsidePoint(ShopRuntime shop, float x) { return new Vector3(x, 0.12f, shop.center.z + 0.4f); }
+        private static readonly List<TownDoor> TownDoors = BuildTownDoors();
+        private readonly float[] doorBusyUntil = new float[TownDoors.Count];
+        private const float EntranceInterval = 1.2f;
 
-        private static Vector3 DoorOutsidePoint(ShopRuntime shop, float x) { return new Vector3(x, 0.12f, shop.center.z - 2.0f); }
+        private static List<TownDoor> BuildTownDoors()
+        {
+            var doors = new List<TownDoor>();
+            for (int row = 0; row < 2; row++)
+            {
+                float z = 1.4f + row * RowSpacing;
+                AddTownDoorPair(doors, row, -13.9f, z + 0.4f, z - 2.0f, 0.8f, true);
+                AddTownDoorPair(doors, row, 30.1f, z + 0.4f, z - 2.0f, 0.8f, true);
+                // These passage mouths are between plots; narrower than the storefronts.
+                AddTownDoorPair(doors, row, 0f, z - 0.10f, z - 2.7f, 0.40f, false);
+                AddTownDoorPair(doors, row, 11f, z - 0.10f, z - 2.7f, 0.40f, false);
+            }
+            doors.Add(new TownDoor(new Vector3(BusStopX - 0.85f, 0.12f, -3.55f),
+                new Vector3(BusStopX - 1.55f, 0.12f, -4.2f), 0, true, true));
+            AddTownDoorPair(doors, 1, 22f, 17.2f, 12.7f, 0.30f, false);
+            return doors;
+        }
 
-        private static Vector3 ShopEntrance(ShopRuntime shop) { return DoorInsidePoint(shop, PickNeighbourDoor(shop)); }
+        private static void AddTownDoorPair(List<TownDoor> doors, int row, float x, float insideZ, float outsideZ,
+            float laneOffset, bool covered)
+        {
+            doors.Add(new TownDoor(new Vector3(x - laneOffset, 0.12f, insideZ), new Vector3(x - laneOffset, 0.12f, outsideZ), row, true, covered));
+            doors.Add(new TownDoor(new Vector3(x + laneOffset, 0.12f, insideZ), new Vector3(x + laneOffset, 0.12f, outsideZ), row, false, covered));
+        }
 
-        private static Vector3 ShopExit(ShopRuntime shop) { return DoorInsidePoint(shop, PickNeighbourDoor(shop)); }
+        private int SelectTownEntrance(ShopRuntime shop, bool respectCooldown)
+        {
+            int row = shop.center.z > RowSpacing ? 1 : 0;
+            int closest = -1, next = -1;
+            float distance = float.PositiveInfinity, nextDistance = float.PositiveInfinity;
+            for (int i = 0; i < TownDoors.Count; i++)
+            {
+                TownDoor door = TownDoors[i];
+                if (!door.enters || door.row != row) continue;
+                float walk = Flat(door.inside, door.outside) + Mathf.Abs(door.outside.x - shop.center.x);
+                if (walk < distance)
+                {
+                    next = closest;
+                    nextDistance = distance;
+                    closest = i;
+                    distance = walk;
+                }
+                else if (walk < nextDistance)
+                {
+                    next = i;
+                    nextDistance = walk;
+                }
+            }
+            int first = doorBusyUntil[closest] <= doorBusyUntil[next] ? closest : next;
+            int second = first == closest ? next : closest;
+            if (respectCooldown)
+            {
+                if (!TownEntranceAvailable(first)) first = second;
+                if (!TownEntranceAvailable(first)) return -1;
+            }
+            doorBusyUntil[first] = Mathf.Max(doorBusyUntil[first], Time.time) + EntranceInterval;
+            return first;
+        }
+
+        private bool TownEntranceAvailable(int index)
+        {
+            if (doorBusyUntil[index] > Time.time) return false;
+            Vector3 point = TownDoors[index].inside;
+            return DoorCrowd(point) < 3;
+        }
+
+        private int DoorCrowd(Vector3 point)
+        {
+            int count = 0;
+            foreach (CustomerAgent customer in customers)
+                if (customer.body.activeInHierarchy && Flat(customer.body.transform.position, point) <= 1.5f) count++;
+            foreach (Walker walker in walkers)
+                if (walker.root.gameObject.activeInHierarchy && Flat(walker.root.position, point) <= 1.5f) count++;
+            return count;
+        }
+
+        private static int SelectTownExit(CustomerAgent customer)
+        {
+            Vector3 center = customer.shop.center;
+            int row = center.z > RowSpacing ? 1 : 0;
+            float entryOffset = customer.entryDoor < 0 ? 0f : TownDoors[customer.entryDoor].outside.x - center.x;
+            int best = -1;
+            float distance = float.PositiveInfinity;
+            for (int i = 0; i < TownDoors.Count; i++)
+            {
+                TownDoor door = TownDoors[i];
+                if (door.enters || door.row != row) continue;
+                float offset = door.outside.x - center.x;
+                float walk = Flat(door.inside, door.outside) + Mathf.Abs(offset);
+                if (offset * entryOffset > 0f) walk += 14f;
+                if (walk >= distance) continue;
+                distance = walk;
+                best = i;
+            }
+            return best;
+        }
+
+        private static bool SpaceCustomersAtTownDoor(CustomerAgent customer, CustomerAgent other, int pair)
+        {
+            int first = customer.phase == CustomerPhase.Arriving ? customer.entryDoor
+                : customer.phase == CustomerPhase.Leaving ? customer.exitDoor : -1;
+            int second = other.phase == CustomerPhase.Arriving ? other.entryDoor
+                : other.phase == CustomerPhase.Leaving ? other.exitDoor : -1;
+            if (first < 0 || second < 0) return false;
+            Vector3 position = customer.body.transform.position;
+            Vector3 otherPosition = other.body.transform.position;
+            if (Flat(position, otherPosition) > 1.45f) return false;
+            TownDoor door = TownDoors[first];
+            TownDoor otherDoor = TownDoors[second];
+            if (Flat(position, door.inside) > 1.5f && Flat(position, door.outside) > 1.5f) return false;
+            if (Flat(otherPosition, otherDoor.inside) > 1.5f && Flat(otherPosition, otherDoor.outside) > 1.5f) return false;
+
+            Vector3 forward = Flatten(customer.target - position).normalized;
+            Vector3 otherForward = Flatten(other.target - otherPosition).normalized;
+            if (Vector3.Dot(forward, otherForward) < -0.25f)
+            {
+                float push = Mathf.Min(0.08f, CrowdPush(position, otherPosition, pair).magnitude * 0.5f);
+                customer.body.transform.position += Vector3.Cross(Vector3.up, forward) * push;
+                other.body.transform.position += Vector3.Cross(Vector3.up, otherForward) * push;
+            }
+            return true;
+        }
 
         private static Vector3 OnWalkway(ShopRuntime shop, float x) { return new Vector3(x, 0.12f, WalkwayZ(shop.center)); }
 
@@ -68,8 +195,12 @@ namespace RepairTown
             Vector3 p = customer.body.transform.position;
             bool besideShop = Mathf.Abs(p.x - customer.shop.center.x) > 4.7f;
             // Still in (or at) a neighbour's doorway: out of the door first, then along the pavement.
-            if (besideShop && p.z > customer.shop.center.z - 2.1f)
-                customer.SetRoute(DoorOutsidePoint(customer.shop, p.x), OnWalkway(customer.shop, p.x), OnWalkway(customer.shop, slot.x), slot);
+            if (customer.entryDoor >= 0 && customer.phase == CustomerPhase.Arriving
+                && p.z > TownDoors[customer.entryDoor].outside.z - 0.3f)
+            {
+                Vector3 outside = TownDoors[customer.entryDoor].outside;
+                customer.SetRoute(outside, OnWalkway(customer.shop, outside.x), OnWalkway(customer.shop, slot.x), slot);
+            }
             else if (besideShop)
                 customer.SetRoute(OnWalkway(customer.shop, p.x), OnWalkway(customer.shop, slot.x), slot);
             else if (NearWalkway(customer.shop, p))
@@ -90,16 +221,17 @@ namespace RepairTown
         private static void RouteOut(CustomerAgent customer)
         {
             Vector3 door = DoorPoint(customer.shop) + Vector3.right * 1.2f;
-            Vector3 exit = ShopExit(customer.shop);
+            customer.exitDoor = SelectTownExit(customer);
+            TownDoor exit = TownDoors[customer.exitDoor];
             Vector3 position = customer.body.transform.position;
             float exitAisleZ = customer.shop.center.z - 1.55f;
             Vector3 aisle = new Vector3(door.x, position.y, exitAisleZ);
             Vector3 pavement = OnWalkway(customer.shop, customer.shop.center.x + 3.7f) + Vector3.back * 0.65f;
-            Vector3 exitLane = new Vector3(exit.x, pavement.y, pavement.z);
+            Vector3 exitLane = new Vector3(exit.outside.x, pavement.y, pavement.z);
             customer.reservedQueuePoint = null;
             if (position.z >= door.z) customer.SetRoute(new Vector3(position.x, position.y, Mathf.Min(position.z, exitAisleZ)),
-                aisle, door, door + Vector3.back * 0.7f, pavement, exitLane, DoorOutsidePoint(customer.shop, exit.x), exit);
-            else customer.SetRoute(new Vector3(position.x, position.y, pavement.z), exitLane, DoorOutsidePoint(customer.shop, exit.x), exit);
+                aisle, door, door + Vector3.back * 0.7f, pavement, exitLane, exit.outside, exit.inside);
+            else customer.SetRoute(new Vector3(position.x, position.y, pavement.z), exitLane, exit.outside, exit.inside);
         }
 
         // Second-row pavement, verge and lamps; the park now sits behind the second row.

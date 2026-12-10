@@ -564,6 +564,7 @@ namespace RepairTown
                     {
                         CustomerAgent other = customers[j];
                         if (other.phase == CustomerPhase.Repairing || !other.body.activeSelf || other.Ghost) continue;
+                        if (SpaceCustomersAtTownDoor(customer, other, i + j)) continue;
                         bool bothQueued = customer.phase == CustomerPhase.Queued && other.phase == CustomerPhase.Queued;
                         // Two people both walking to a bench or out of the door follow the same lanes; pushing them
                         // apart only makes the one behind walk backwards. They pass like real people do.

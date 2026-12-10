@@ -309,7 +309,7 @@ namespace RepairTown
             }
             if (phoneSmokeMode) save.phones.unlocked = true;
             // --queue-soak-test --all-shops: four busy shops share the 30-customer cap (the case that once stalled).
-            if (queueSoakMode && Array.IndexOf(Environment.GetCommandLineArgs(), "--all-shops") >= 0)
+            if ((queueSoakMode || renderMode) && Array.IndexOf(Environment.GetCommandLineArgs(), "--all-shops") >= 0)
             {
                 foreach (ShopSave shopSave in new[] { save.appliances, save.phones, save.computers, save.bicycles })
                 {
@@ -1149,11 +1149,7 @@ namespace RepairTown
                 if (shop.index == 0 && ShiftRushActive) arrivalInterval *= 0.75f;
                 if (CityRules.FeaturedShop(save.cityIndex) == shop.index) arrivalInterval /= CityRules.FeaturedArrivalFactor;
                 if (shop.index == 0 && ShiftRunning && save.shiftChoice == 3) arrivalInterval *= 0.85f;
-                if (shop.arrivalClock >= arrivalInterval)
-                {
-                    shop.arrivalClock = 0f;
-                    Spawn(shop);
-                }
+                if (shop.arrivalClock >= arrivalInterval && Spawn(shop, true)) shop.arrivalClock = 0f;
                 UpdateStations(shop, dt);
                 UpdateHelpers(shop, dt);
                 AssignStations(shop);
@@ -2608,7 +2604,7 @@ namespace RepairTown
             stationRoot.SetActive(index < shop.state.stations);
         }
 
-        private void Spawn(ShopRuntime shop)
+        private bool Spawn(ShopRuntime shop, bool respectDoorCooldown = false)
         {
             if (!CustomerQueuePolicy.CanAccept(customers.Count, MaxCustomers, shop.queue.Count, shop.queueLimit, shop.queuePoints.Count))
             {
@@ -2620,19 +2616,25 @@ namespace RepairTown
                     shop.lastQueueNotice = Time.time;
                 }
                 RequestRefresh();
-                return;
+                return true;
             }
-            Vector3 start = ShopEntrance(shop);
+            int entrance = SelectTownEntrance(shop, respectDoorCooldown);
+            if (entrance < 0) return false;
+            TownDoor door = TownDoors[entrance];
+            Vector3 start = door.inside;
             CustomerBody person = TakeCustomerBody(start);
             ItemKind itemKind = MaybeTelevision(shop.index, PickItem(shop.index));
             PooledItem item = TakeItem(itemKind, person.root.transform);
             CustomerAgent customer = new CustomerAgent { baseScale=person.baseScale, body=person.root, carriedItem=item.root, itemStatus=item.status, itemKind=itemKind, reward=CityRules.ScaleReward(RewardForShop(shop) + ItemBonus(itemKind), save.cityIndex), repairSeconds=RepairSecondsForItem(shop, itemKind), leftArm=person.leftArm, rightArm=person.rightArm, leftLeg=person.leftLeg, rightLeg=person.rightLeg, animator=person.animator, shop=shop, phase=CustomerPhase.Arriving };
+            customer.entryDoor = entrance;
+            if (!door.covered) person.root.transform.localScale = Vector3.zero;
             customerBodies[customer] = person;
             if (selectedShop == shop.index && cameraController.ZoomedIn && !AnyPanelOpen()) PlaySound(arrivalSound);
             customers.Add(customer);
             shop.queue.Enqueue(customer);
             RouteToQueue(customer, shop.queuePoints[shop.queue.Count - 1]);
             RequestRefresh();
+            return true;
         }
 
         // Customers and their items are reused instead of instantiated and destroyed for every visit.

@@ -33,6 +33,7 @@ namespace RepairTown
             public bool vip;
             public bool lucky;
             public bool urgentSaved;
+            public int entryDoor = -1, exitDoor = -1;
             public Vector3 baseScale = Vector3.one;
             // Watchdog: where the customer last made real progress, and for how long it has not.
             public Vector3 progressPoint;
@@ -104,6 +105,10 @@ namespace RepairTown
             public bool Tick(float dt, GameSave save, float repairTurbo, bool waitAtWaypoint)
             {
                 age += dt;
+                if (phase == CustomerPhase.Arriving && entryDoor >= 0 && !TownDoors[entryDoor].covered && age <= 0.65f + dt)
+                    body.transform.localScale = baseScale * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(age / 0.65f));
+                if (phase == CustomerPhase.Leaving && exitDoor >= 0 && !TownDoors[exitDoor].covered && route.Count == 0)
+                    body.transform.localScale = baseScale * Mathf.Clamp01(Flat(body.transform.position, target));
                 if (phase != CustomerPhase.Arriving && phase != CustomerPhase.Queued &&
                     phase != CustomerPhase.ToStation && phase != CustomerPhase.Leaving) return false;
 

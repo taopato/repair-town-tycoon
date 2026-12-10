@@ -142,18 +142,8 @@ namespace RepairTown
             if (staffOnWalkway) soakStaffOnWalkway++;
             if (refitStaffOutside) soakRefitStaffOutside++;
 
-            for (int row = 0; row < 2; row++)
-            foreach (float x in NeighbourDoorX)
-            {
-                Vector3 door = PlotCenter(row * 3) + new Vector3(0f, 0.12f, 0.4f);
-                door.x = x;
-                int crowd = 0;
-                foreach (CustomerAgent customer in customers)
-                    if (customer.body.activeInHierarchy && Flat(customer.body.transform.position, door) <= 1.5f) crowd++;
-                foreach (Walker walker in walkers)
-                    if (walker.root.gameObject.activeInHierarchy && Flat(walker.root.position, door) <= 1.5f) crowd++;
-                soakDoorCrowdMax = Math.Max(soakDoorCrowdMax, crowd);
-            }
+            foreach (TownDoor door in TownDoors)
+                soakDoorCrowdMax = Math.Max(soakDoorCrowdMax, DoorCrowd(door.inside));
         }
 
         private static bool StaffNearQueueLane(ShopRuntime shop, Transform body)
@@ -162,8 +152,8 @@ namespace RepairTown
             Vector3 p = body.position;
             if (Mathf.Abs(p.x - shop.center.x) <= 6.5f && Mathf.Abs(p.z - WalkwayZ(shop.center)) <= 1.2f) return true;
             if (Flat(p, DoorPoint(shop)) <= 1.2f) return true;
-            foreach (float x in NeighbourDoorX)
-                if (Flat(p, DoorInsidePoint(shop, x)) <= 1.2f || Flat(p, DoorOutsidePoint(shop, x)) <= 1.2f) return true;
+            foreach (TownDoor door in TownDoors)
+                if (Flat(p, door.inside) <= 1.2f || Flat(p, door.outside) <= 1.2f) return true;
             return false;
         }
 
