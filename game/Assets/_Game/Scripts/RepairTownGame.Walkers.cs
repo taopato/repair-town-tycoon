@@ -357,7 +357,7 @@ namespace RepairTown
                 walker.path.Add(door);
                 walker.after = AfterPath.BoardBus;
             }
-            int alight = Random.Range(1, 4);
+            int alight = Random.Range(1, 4) * (soakBusHeavy ? 2 : 1);
             for (int i = 0; i < alight; i++)
             {
                 Walker rider = ReserveOffstageWalker();

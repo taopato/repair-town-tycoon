@@ -208,6 +208,7 @@ namespace RepairTown
             if (Debug.isDebugBuild && Application.isMobilePlatform) gameObject.AddComponent<DebugFpsOverlay>();
             economyMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--economy-test") >= 0;
             queueSoakMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--queue-soak-test") >= 0;
+            ConfigureQueueSoak();
             phoneSmokeMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--phone-smoke-test") >= 0;
             computerSmokeMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--computer-smoke-test") >= 0;
             saveWriteMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--save-write-test") >= 0;
@@ -1193,20 +1194,7 @@ namespace RepairTown
             SafeTick("Süsler", tickSeasons, dt);
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
             if (noticeToast != null && noticeToast.activeSelf && Time.time > noticeUntil) noticeToast.SetActive(false);
-            if (queueSoakMode)
-            {
-                queueSoakElapsed += dt;
-                if (queueSoakElapsed >= 1800f)
-                {
-                    float longestGap = Mathf.Max(queueSoakLongestGap, queueSoakElapsed - queueSoakLastRepair);
-                    bool passed = completedJobs >= 60 && longestGap <= 85f
-                        && shops[0].queue.Count <= shops[0].queueLimit && stuckCustomerRecoveries <= 10;
-                    Debug.Log((passed ? "PASS" : "FAIL") + " Unity queue soak: seconds=" + queueSoakElapsed.ToString("F0")
-                        + " repairs=" + completedJobs + " longestGap=" + longestGap.ToString("F1")
-                        + " lost=" + shops[0].lostCustomers + " customers=" + customers.Count + " stuckRecovered=" + stuckCustomerRecoveries);
-                    Application.Quit(passed ? 0 : 1);
-                }
-            }
+            if (queueSoakMode) TickQueueSoak(dt);
             if (smokeMode && !queueSoakMode && !smokeChecked && Time.realtimeSinceStartup - smokeStartedAt >= 45f)
             {
                 smokeChecked = true;
@@ -2870,6 +2858,7 @@ namespace RepairTown
                     // A walker that has not moved for a long time would hold a queue slot or the
                     // 30-customer cap forever and stop every shop; finish its walk instead.
                     stuckCustomerRecoveries++;
+                    if (queueSoakMode) RecordQueueSoakStall(customer);
                     if (stuckCustomerRecoveries <= 20)
                         Debug.LogWarning("[Queue] Stuck customer recovered: shop=" + customer.shop.index + " phase=" + customer.phase
                             + " pos=" + customer.body.transform.position.ToString("F2") + " target=" + customer.target.ToString("F2")

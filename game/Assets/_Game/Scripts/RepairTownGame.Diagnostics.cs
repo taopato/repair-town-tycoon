@@ -13,6 +13,160 @@ namespace RepairTown
     // An exception inside a step is caught and logged, so one broken system no longer stops the whole start-up.
     public sealed partial class RepairTownGame
     {
+        private bool soakWithConstruction, soakBusHeavy;
+        private DateTime soakClockOrigin;
+        private float soakNextRefit = 60f, soakNextSample = 1f;
+        private int soakNextShop, soakRefits, soakOpenings, soakStaffOnWalkway, soakDoorCrowdMax, soakRefitStaffOutside;
+        private bool soakOpeningChecked;
+        private readonly List<(Vector3 position, CustomerPhase phase, int shop)> soakStalls =
+            new List<(Vector3 position, CustomerPhase phase, int shop)>();
+
+        // Only construction fixtures run from simulated time. Saves and normal play keep UTC.
+        private DateTime ConstructionUtcNow => soakWithConstruction
+            ? soakClockOrigin.AddSeconds(queueSoakElapsed) : DateTime.UtcNow;
+
+        private void ConfigureQueueSoak()
+        {
+            if (!queueSoakMode) return;
+            string[] args = Environment.GetCommandLineArgs();
+            soakWithConstruction = Array.IndexOf(args, "--build-during-soak") >= 0;
+            soakBusHeavy = Array.IndexOf(args, "--bus-heavy") >= 0;
+            soakClockOrigin = DateTime.UtcNow;
+        }
+
+        private void TickQueueSoak(float dt)
+        {
+            queueSoakElapsed += dt;
+            if (soakWithConstruction) ScheduleSoakConstruction();
+            if (queueSoakElapsed >= soakNextSample)
+            {
+                soakNextSample += 1f;
+                SampleQueueSoak();
+            }
+            if (queueSoakElapsed < 1800f) return;
+
+            float longestGap = Mathf.Max(queueSoakLongestGap, queueSoakElapsed - queueSoakLastRepair);
+            bool passed = completedJobs >= 60 && longestGap <= 85f
+                && shops[0].queue.Count <= shops[0].queueLimit && stuckCustomerRecoveries <= 10
+                && (!soakWithConstruction || soakRefits > 0);
+            Debug.Log((passed ? "PASS" : "FAIL") + " Unity queue soak: seconds=" + queueSoakElapsed.ToString("F0")
+                + " repairs=" + completedJobs + " longestGap=" + longestGap.ToString("F1")
+                + " lost=" + shops[0].lostCustomers + " customers=" + customers.Count + " stuckRecovered=" + stuckCustomerRecoveries
+                + " stuckHotspots=" + QueueSoakHotspots() + " staffOnWalkway=" + soakStaffOnWalkway
+                + " doorCrowdMax=" + soakDoorCrowdMax + " refitStaffOutside=" + soakRefitStaffOutside
+                + " refits=" + soakRefits + " openings=" + soakOpenings);
+            Application.Quit(passed ? 0 : 1);
+        }
+
+        private void ScheduleSoakConstruction()
+        {
+            if (!soakOpeningChecked && queueSoakElapsed >= 900f)
+            {
+                soakOpeningChecked = true;
+                int index = Array.FindIndex(shops, shop => !shop.state.unlocked);
+                if (index >= 0)
+                {
+                    shops[index].state.unlocked = true;
+                    StartConstruction(index, BuildRules.Opening, BuildRules.OpeningSeconds(index));
+                    soakOpenings++;
+                }
+            }
+            if (queueSoakElapsed < soakNextRefit) return;
+            soakNextRefit += 150f;
+            for (int attempt = 0; attempt < shops.Length; attempt++)
+            {
+                int index = soakNextShop;
+                soakNextShop = (soakNextShop + 1) % shops.Length;
+                if (!shops[index].state.unlocked || ShopUnderConstruction(index)) continue;
+                StartConstruction(index, BuildRules.LevelUp, BuildRules.LevelUpSeconds(shops[index].state.masteryLevel + 2));
+                soakRefits++;
+                break;
+            }
+        }
+
+        private void RecordQueueSoakStall(CustomerAgent customer)
+        {
+            Vector3 position = customer.body.transform.position;
+            soakStalls.Add((position, customer.phase, customer.shop.index));
+            Debug.Log("[Soak stall] shop=" + customer.shop.index + " phase=" + customer.phase + " position=" + position.ToString("F2"));
+        }
+
+        private string QueueSoakHotspots()
+        {
+            var counts = new Dictionary<Vector2Int, int>();
+            foreach (var stall in soakStalls)
+            {
+                var cell = new Vector2Int(Mathf.FloorToInt(stall.position.x / 2f) * 2, Mathf.FloorToInt(stall.position.z / 2f) * 2);
+                counts.TryGetValue(cell, out int count);
+                counts[cell] = count + 1;
+            }
+            var cells = new List<Vector2Int>(counts.Keys);
+            cells.Sort((a, b) => {
+                int byCount = counts[b].CompareTo(counts[a]);
+                if (byCount != 0) return byCount;
+                int byX = a.x.CompareTo(b.x);
+                return byX != 0 ? byX : a.y.CompareTo(b.y);
+            });
+            var output = new List<string>(5);
+            for (int i = 0; i < Math.Min(5, cells.Count); i++)
+            {
+                Vector2Int cell = cells[i];
+                output.Add(cell.x + "," + cell.y + ":" + counts[cell]);
+            }
+            return output.Count == 0 ? "none" : string.Join("|", output);
+        }
+
+        private void SampleQueueSoak()
+        {
+            bool staffOnWalkway = false, refitStaffOutside = false;
+            foreach (ShopRuntime shop in shops)
+            {
+                int index = shop.index;
+                foreach (StationController station in shop.stations)
+                {
+                    if (station.workerBody == null || !station.workerBody.activeInHierarchy) continue;
+                    Vector3 position = station.workerBody.transform.position;
+                    staffOnWalkway |= StaffNearQueueLane(shop, station.workerBody.transform);
+                    refitStaffOutside |= save.buildKind[index] == BuildRules.LevelUp && ShopUnderConstruction(index)
+                        && (Mathf.Abs(position.x - shop.center.x) >= 4.75f || position.z <= DoorPoint(shop).z);
+                }
+                if (shop.helperWorkers != null)
+                    foreach (GameObject helper in shop.helperWorkers)
+                        if (helper != null) staffOnWalkway |= StaffNearQueueLane(shop, helper.transform);
+                Animator apprentice = apprenticeAnimators[index];
+                if (apprentice != null) staffOnWalkway |= StaffNearQueueLane(shop, apprentice.transform);
+                if (builderBots[index] != null)
+                    foreach (BuilderBot builder in builderBots[index]) staffOnWalkway |= StaffNearQueueLane(shop, builder.body);
+                if (ustaShop == index && usta != null) staffOnWalkway |= StaffNearQueueLane(shop, usta.transform);
+            }
+            if (staffOnWalkway) soakStaffOnWalkway++;
+            if (refitStaffOutside) soakRefitStaffOutside++;
+
+            for (int row = 0; row < 2; row++)
+            foreach (float x in NeighbourDoorX)
+            {
+                Vector3 door = PlotCenter(row * 3) + new Vector3(0f, 0.12f, 0.4f);
+                door.x = x;
+                int crowd = 0;
+                foreach (CustomerAgent customer in customers)
+                    if (customer.body.activeInHierarchy && Flat(customer.body.transform.position, door) <= 1.5f) crowd++;
+                foreach (Walker walker in walkers)
+                    if (walker.root.gameObject.activeInHierarchy && Flat(walker.root.position, door) <= 1.5f) crowd++;
+                soakDoorCrowdMax = Math.Max(soakDoorCrowdMax, crowd);
+            }
+        }
+
+        private static bool StaffNearQueueLane(ShopRuntime shop, Transform body)
+        {
+            if (body == null || !body.gameObject.activeInHierarchy) return false;
+            Vector3 p = body.position;
+            if (Mathf.Abs(p.x - shop.center.x) <= 6.5f && Mathf.Abs(p.z - WalkwayZ(shop.center)) <= 1.2f) return true;
+            if (Flat(p, DoorPoint(shop)) <= 1.2f) return true;
+            foreach (float x in NeighbourDoorX)
+                if (Flat(p, DoorInsidePoint(shop, x)) <= 1.2f || Flat(p, DoorOutsidePoint(shop, x)) <= 1.2f) return true;
+            return false;
+        }
+
         private const string BootStepKey = "rt_boot_step";
         private const string BootBuildKey = "rt_boot_build";
         private const string LogTailKey = "rt_log_tail";

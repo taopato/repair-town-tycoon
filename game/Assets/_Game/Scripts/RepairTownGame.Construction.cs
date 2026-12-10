@@ -51,14 +51,14 @@ namespace RepairTown
         private bool ShopUnderConstruction(int index)
         {
             if (save.buildUntilUtcTicks == null || index >= save.buildUntilUtcTicks.Length) return false;
-            long now = DateTime.UtcNow.Ticks, longest = now + TimeSpan.FromSeconds(MaxBuildSeconds).Ticks;
+            long now = ConstructionUtcNow.Ticks, longest = now + TimeSpan.FromSeconds(MaxBuildSeconds).Ticks;
             if (save.buildUntilUtcTicks[index] > longest) save.buildUntilUtcTicks[index] = longest;
             return save.buildUntilUtcTicks[index] > now;
         }
 
         private double BuildSecondsLeft(int index)
         {
-            return Math.Max(0d, (save.buildUntilUtcTicks[index] - DateTime.UtcNow.Ticks) / (double)TimeSpan.TicksPerSecond);
+            return Math.Max(0d, (save.buildUntilUtcTicks[index] - ConstructionUtcNow.Ticks) / (double)TimeSpan.TicksPerSecond);
         }
 
         private void BuildConstructionUi()
@@ -128,7 +128,7 @@ namespace RepairTown
         private void StartConstruction(int index, int kind, int seconds)
         {
             EnsureBuildArrays();
-            save.buildUntilUtcTicks[index] = DateTime.UtcNow.AddSeconds(seconds).Ticks;
+            save.buildUntilUtcTicks[index] = ConstructionUtcNow.AddSeconds(seconds).Ticks;
             save.buildKind[index] = kind;
             save.buildAdUsed[index] = 0;
             Debug.Log("[İnşaat] Dükkân " + index + " " + (kind == BuildRules.Opening ? "açılış" : "yenileme") + " " + seconds + " sn");
