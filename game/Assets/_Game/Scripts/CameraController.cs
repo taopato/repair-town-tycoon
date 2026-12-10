@@ -25,7 +25,7 @@ namespace RepairTown
         public const float MaxTargetX = 22f;
         // Low enough to look at the district south of the main street.
         public const float MinTargetZ = -34f;
-        public const float MaxTargetZ = 26f;
+        public const float MaxTargetZ = 31f; // V43-C: room to look over the bazaar behind the park path
         private const float TapSlop = 25f;
         private const float MaxGlideSpeed = 40f;
 

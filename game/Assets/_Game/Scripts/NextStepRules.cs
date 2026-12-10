@@ -2,7 +2,7 @@ using System;
 
 namespace RepairTown
 {
-    public enum StepKind { WaitRepairs, BuyStation, BuySpeed, BuyQueue, HireHelper, LevelUp, OpenShop, HireManager, OpenResale, MoveCity }
+    public enum StepKind { WaitRepairs, BuyStation, BuySpeed, BuyQueue, HireHelper, LevelUp, OpenShop, HireManager, OpenResale, MoveCity, BuildFoodStall, BuildFoodTable }
 
     public struct NextStep
     {
@@ -51,6 +51,12 @@ namespace RepairTown
                 NextStep milestone = Describe(save, tuning, step.kind, step.shop, step.target);
                 // While the gold for a new workshop builds up, offer a cheap upgrade instead of a disabled button.
                 return step.kind == StepKind.OpenShop ? AffordableWorkshopImprovement(save, tuning, milestone) : milestone;
+            }
+            // V43-C: right after the opening, one tap sets up the tea stall and then its first table.
+            if (save.bazaar != null)
+            {
+                if (BazaarRules.Count(save.bazaar, BazaarKind.TeaStall) == 0) return Describe(save, tuning, StepKind.BuildFoodStall, 0, 1);
+                if (BazaarRules.Count(save.bazaar, BazaarKind.Table) == 0) return Describe(save, tuning, StepKind.BuildFoodTable, 0, 1);
             }
             if (CityRules.CanMove(save)) return Describe(save, tuning, StepKind.MoveCity, 0, 1);
 
@@ -130,6 +136,8 @@ namespace RepairTown
                 case StepKind.OpenShop: return shop.unlocked ? 1 : 0;
                 case StepKind.HireManager: return save.managers[index] ? 1 : 0;
                 case StepKind.OpenResale: return (index == 0 ? save.city.electronics.unlocked : save.city.furnishings.unlocked) ? 1 : 0;
+                case StepKind.BuildFoodStall: return save.bazaar != null && BazaarRules.Count(save.bazaar, BazaarKind.TeaStall) > 0 ? 1 : 0;
+                case StepKind.BuildFoodTable: return save.bazaar != null && BazaarRules.Count(save.bazaar, BazaarKind.Table) > 0 ? 1 : 0;
                 default: return 0;
             }
         }
@@ -140,6 +148,8 @@ namespace RepairTown
             if (kind == StepKind.LevelUp) return ShopController.MasteryCost(index, shop.masteryLevel);
             if (kind == StepKind.HireManager) return RegisterRules.ManagerPrice(index, save.cityIndex);
             if (kind == StepKind.OpenResale) return ResaleOpeningCost(index);
+            if (kind == StepKind.BuildFoodStall) return BazaarRules.Price(BazaarKind.TeaStall, save.cityIndex);
+            if (kind == StepKind.BuildFoodTable) return BazaarRules.Price(BazaarKind.Table, save.cityIndex);
             if (tuning == null) return 0;
             ShopTuning price = tuning[index];
             switch (kind)

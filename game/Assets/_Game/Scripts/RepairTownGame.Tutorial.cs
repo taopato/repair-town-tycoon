@@ -150,6 +150,8 @@ namespace RepairTown
                 case StepKind.OpenShop:
                 case StepKind.OpenResale: return 7;
                 case StepKind.MoveCity: return 0;
+                case StepKind.BuildFoodStall:
+                case StepKind.BuildFoodTable: return 3;
                 default: return 2;
             }
         }
@@ -166,11 +168,14 @@ namespace RepairTown
         }
 
         private static bool StepNeedsOpenWorkshop(NextStep step) =>
-            step.kind != StepKind.OpenResale && step.kind != StepKind.MoveCity;
+            step.kind != StepKind.OpenResale && step.kind != StepKind.MoveCity && !BazaarStep(step.kind);
+
+        private static bool BazaarStep(StepKind kind) => kind == StepKind.BuildFoodStall || kind == StepKind.BuildFoodTable;
 
         private void UpdateStepArrow(bool shown)
         {
-            Vector3 world = displayedStep.kind == StepKind.OpenResale ? ResaleCenter(displayedStep.shop)
+            Vector3 world = BazaarStep(displayedStep.kind) ? BazaarSuggestedSpot(displayedStep.kind)
+                : displayedStep.kind == StepKind.OpenResale ? ResaleCenter(displayedStep.shop)
                 : displayedStep.kind == StepKind.WaitRepairs ? shops[0].stations[0].position
                 : displayedStep.kind == StepKind.BuyStation ? shops[displayedStep.shop].stations[displayedStep.target - 1].position
                 : shops[displayedStep.shop].center;
@@ -221,6 +226,12 @@ namespace RepairTown
             if (step.kind == StepKind.OpenResale)
             {
                 UpgradeResaleStore(step.shop);
+                return;
+            }
+            if (BazaarStep(step.kind))
+            {
+                QuickBuildBazaar(step.kind == StepKind.BuildFoodStall ? BazaarKind.TeaStall : BazaarKind.Table);
+                UpdateStepCard();
                 return;
             }
             SelectShop(step.shop);

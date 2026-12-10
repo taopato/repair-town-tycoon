@@ -210,7 +210,7 @@ namespace RepairTown
         private static readonly string[] BootSteps =
         {
             "city", "district", "nightSigns", "farScenery", "walkers", "traffic", "visitors", "sky", "weather", "seasons",
-            "ambience", "weatherVeil", "occlusion", "photo", "rate", "shop", "friends", "sideGames", "guide", "menuIcon", "construction", "language", "hourglass", "resale", "manager", "restyle", "packs", "arcade", "screwRush", "wireConnect", "loginCalendar", "dial", "chestBadge", "hub"
+            "ambience", "weatherVeil", "occlusion", "photo", "rate", "shop", "friends", "sideGames", "guide", "menuIcon", "construction", "language", "hourglass", "resale", "manager", "restyle", "packs", "arcade", "screwRush", "wireConnect", "loginCalendar", "dial", "chestBadge", "hub", "bazaar"
         };
 
         // Runs one optional start-up step: recorded, skipped in safe mode, and an exception does not stop start-up.

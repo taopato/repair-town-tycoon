@@ -70,6 +70,7 @@ namespace RepairTown
             if (reputationHud != null) SetVisible(reputationHud.gameObject, !photoMode && FeatureEnabled(Feature.Shifts));
             UpdateFeatureBadges(goals, rewards);
             RefreshHub();
+            RefreshBazaarButton();
         }
 
         private void SetFeatureButton(string key, bool enabled)

@@ -32,6 +32,10 @@ namespace RepairTown.Tests
                 milestones[i].finish();
             }
             Assert.That(NextStepRules.Index(save), Is.EqualTo(milestones.Length));
+            Assert.That(NextStepRules.Current(save).kind, Is.EqualTo(StepKind.BuildFoodStall));
+            save.bazaar.buildings.Add(new PlacedBuilding { type = (int)BazaarKind.TeaStall, id = 1 });
+            Assert.That(NextStepRules.Current(save).kind, Is.EqualTo(StepKind.BuildFoodTable));
+            save.bazaar.buildings.Add(new PlacedBuilding { type = (int)BazaarKind.Table, id = 2 });
             Assert.That(NextStepRules.Current(save).shop, Is.EqualTo(2));
             Assert.That(NextStepRules.Current(save).kind, Is.EqualTo(StepKind.BuyStation));
             save.computers.stations = 2;

@@ -244,7 +244,8 @@ namespace RepairTown
             storeShowcaseMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--store-showcase") >= 0;
             funnelTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--funnel-test") >= 0;
             ftueTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--ftue-test") >= 0;
-            if (tutorialTestMode || featureGateTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode || menuTestMode || storeShowcaseMode || funnelTestMode || ftueTestMode) renderPortraitMode = true;
+            bazaarTestMode = !Application.isMobilePlatform && Array.IndexOf(Environment.GetCommandLineArgs(), "--bazaar-test") >= 0;
+            if (tutorialTestMode || featureGateTestMode || shiftTestMode || eventTestMode || tempoTestMode || visitorTimelineTestMode || helmetTestMode || themeTestMode || wheelTestMode || conveyorTestMode || menuTestMode || storeShowcaseMode || funnelTestMode || ftueTestMode || bazaarTestMode) renderPortraitMode = true;
             renderMode = featureGateTestMode || ScreenshotFlags() || renderComputerMode || renderSafeAreaMode || renderSettingsMode || renderProfileMode || renderGoalsMode || renderUpgradesMode || renderEndgameMode || renderPortraitMode || renderResaleMode || renderCelebrationMode || renderRenovationMode || renderRenovationCompleteMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--render-test") >= 0;
             missionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--mission-test") >= 0;
             progressionTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--progression-test") >= 0;
@@ -413,6 +414,7 @@ namespace RepairTown
             BootStep("usta", BuildUsta);
             BootStep("upgradePager", BuildUpgradePager);
             BootStep("hub", BuildHub);
+            BootStep("bazaar", BuildBazaar);
             BootStep("packs", ClaimPendingPacks);
             BootMark("core:start");
             rewardPopups = new RewardPopups(canvas.GetComponent<RectTransform>(), gameCamera, headlineFont, () => ShiftReportOpen);
@@ -457,6 +459,7 @@ namespace RepairTown
             if (storeShowcaseMode) { StartCoroutine(RunStoreShowcase()); return; }
             if (funnelTestMode) { StartCoroutine(RunFunnelTest()); return; }
             if (ftueTestMode) { StartCoroutine(RunFtueTest()); return; }
+            if (bazaarTestMode) { StartCoroutine(RunBazaarTest()); return; }
             if (tutorialTestMode) { StartCoroutine(RunTutorialTest()); return; }
             if (featureGateTestMode) { StartCoroutine(RunFeatureGatesTest()); return; }
             if (shiftTestMode) { StartCoroutine(RunShiftTest()); return; }
@@ -999,6 +1002,8 @@ namespace RepairTown
                 case StepKind.OpenResale:
                     return step.shop == 0 ? (tr ? "İkinci el elektroniği aç" : "Open used electronics")
                         : (tr ? "İkinci el mobilyayı aç" : "Open used furniture");
+                case StepKind.BuildFoodStall: return tr ? "Çarşıya çay ocağı kur" : "Set up a tea stall";
+                case StepKind.BuildFoodTable: return tr ? "Çay ocağına masa koy" : "Add a table by the stall";
                 default: return tr ? "Yeni şehre taşın" : "Move to the next city";
             }
         }
@@ -1152,7 +1157,7 @@ namespace RepairTown
             {
                 if (!shop.state.unlocked || ShopUnderConstruction(shop.index)) continue;
                 shop.arrivalClock += dt;
-                float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / StyleArrivalFactor(shop) / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f) / (float)CampaignRules.DemandMultiplier(save, DateTime.UtcNow);
+                float arrivalInterval = shop.arrivalInterval / EconomyRules.DemandFactor(shop.state) / StyleArrivalFactor(shop) / BazaarArrivalFactor() / (shop.index == 0 ? BuildingInvestment.ArrivalFactor(save.applianceRenovation) : 1f) / (float)CampaignRules.DemandMultiplier(save, DateTime.UtcNow);
                 if (shop.index == 0 && ShiftRushActive) arrivalInterval *= 0.75f;
                 if (CityRules.FeaturedShop(save.cityIndex) == shop.index) arrivalInterval /= CityRules.FeaturedArrivalFactor;
                 if (shop.index == 0 && ShiftRunning && save.shiftChoice == 3) arrivalInterval *= 0.85f;
@@ -1194,6 +1199,7 @@ namespace RepairTown
             SafeTick("Gökyüzü", tickSky, dt);
             SafeTick("Hava", tickWeather, dt);
             SafeTick("Ziyaretçiler", tickVisitors, dt);
+            SafeTick("Çarşı", TickBazaar, dt);
             SafeTick("Süsler", tickSeasons, dt);
             if (noticeText != null && Time.time > noticeUntil) noticeText.text = "";
             if (noticeToast != null && noticeToast.activeSelf && Time.time > noticeUntil) noticeToast.SetActive(false);
@@ -1330,6 +1336,7 @@ namespace RepairTown
 
         private void OnWorldTap(Vector2 screenPosition)
         {
+            if (TryBazaarTap(screenPosition)) return;
             if (TutorialActive || ShiftReportOpen || photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
             if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
             if (ArcadePanelOpen()) return;
@@ -2792,6 +2799,7 @@ namespace RepairTown
                     completedJobIncome += reward;
                     PlaySound(rewardSound);
                     completedJobs++;
+                    BazaarAfterRepair();
                     if (queueSoakMode)
                     {
                         queueSoakLongestGap = Mathf.Max(queueSoakLongestGap, queueSoakElapsed - queueSoakLastRepair);
