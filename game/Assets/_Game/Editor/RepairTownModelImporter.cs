@@ -10,7 +10,7 @@ namespace RepairTown.EditorTools
         public static void ReimportKenneyPalette()
         {
             int count = 0;
-            foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/_Game/Resources/KenneyNature", "Assets/_Game/Resources/KenneyCars", "Assets/_Game/Resources/KenneyFurniture" }))
+            foreach (string guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/_Game/Resources/KenneyNature", "Assets/_Game/Resources/KenneyCars", "Assets/_Game/Resources/KenneyFurniture", "Assets/_Game/Resources/KenneyFood" }))
             {
                 AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(guid), ImportAssetOptions.ForceUpdate);
                 count++;
@@ -23,7 +23,8 @@ namespace RepairTown.EditorTools
                                     assetPath.StartsWith("Assets/_Game/Resources/OriginalModels/") ||
                                     assetPath.StartsWith("Assets/_Game/Resources/MiniCharacters/") ||
                                     assetPath.StartsWith("Assets/_Game/Resources/KenneyNature/") ||
-                                    assetPath.StartsWith("Assets/_Game/Resources/KenneyCars/");
+                                    assetPath.StartsWith("Assets/_Game/Resources/KenneyCars/") ||
+                                    assetPath.StartsWith("Assets/_Game/Resources/KenneyFood/");
 
         // Kenney emote balloons are loaded as sprites for the customers' speech bubbles.
         private void OnPreprocessTexture()
