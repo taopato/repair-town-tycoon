@@ -5,8 +5,8 @@ namespace RepairTown
     public sealed partial class RepairTownGame
     {
         private GameObject guidePointer;
-        private readonly GameObject[,] actionPads = new GameObject[4, UstaRules.MaxBenches + 2];
-        private readonly Vector3[,] actionPadPositions = new Vector3[4, UstaRules.MaxBenches + 2];
+        private readonly GameObject[,] actionPads = new GameObject[4, UstaRules.MaxBenches];
+        private readonly Vector3[,] actionPadPositions = new Vector3[4, UstaRules.MaxBenches];
         private UstaGuideTarget currentGuide;
 
         private GameObject GuideModel(string asset, Transform parent, Vector3 position, Color color)
@@ -31,9 +31,8 @@ namespace RepairTown
             }
             foreach (ShopRuntime shop in shops)
             {
-                PutActionPad(shop, 1, CashPoint(shop), "GuideCoin", new Color(1f, 0.73f, 0.20f));
                 for (int i = 0; i < UstaRules.MaxBenches && i < shop.stations.Count; i++)
-                    PutActionPad(shop, i + 2, BenchFront(shop, i), "GuideTool", new Color(0.25f, 0.72f, 0.91f));
+                    PutActionPad(shop, i, BenchFront(shop, i), "GuideTool", new Color(0.25f, 0.72f, 0.91f));
             }
         }
 
@@ -57,11 +56,11 @@ namespace RepairTown
             bool visible = UstaCanWork && !AnyPanelOpen();
             int activeShop = visible ? ustaShop : -1;
             for (int s = 0; s < shops.Length; s++)
-            for (int slot = 0; slot < UstaRules.MaxBenches + 2; slot++)
+            for (int slot = 0; slot < UstaRules.MaxBenches; slot++)
             {
                 GameObject pad = actionPads[s, slot];
                 if (pad == null) continue;
-                bool show = s == activeShop && (slot == 1 ? CashPadHasCoins(shops[s]) : slot - 2 < shops[s].state.stations);
+                bool show = s == activeShop && slot < shops[s].state.stations;
                 if (pad.activeSelf != show) pad.SetActive(show);
                 if (show)
                 {
@@ -74,10 +73,9 @@ namespace RepairTown
             if (!visible) { guidePointer.SetActive(false); currentGuide = new UstaGuideTarget { kind = UstaGuideKind.None, bench = -1 }; return; }
             ShopRuntime shop = shops[ustaShop];
             int activeBench = shop.stations.FindIndex(station => station.customer != null && station.customer.phase == CustomerPhase.Repairing);
-            currentGuide = UstaGuideRules.Choose(CashPadHasCoins(shop), activeBench);
+            currentGuide = UstaGuideRules.Choose(activeBench);
             if (currentGuide.kind == UstaGuideKind.None) { guidePointer.SetActive(false); return; }
-            int targetSlot = currentGuide.kind == UstaGuideKind.Cash ? 1 : currentGuide.bench + 2;
-            Vector3 point = actionPadPositions[ustaShop, targetSlot] + new Vector3(0f, 2.30f + 0.25f * Mathf.Sin(Time.time * Mathf.PI * 4f), 0f);
+            Vector3 point = actionPadPositions[ustaShop, currentGuide.bench] + new Vector3(0f, 2.30f + 0.25f * Mathf.Sin(Time.time * Mathf.PI * 4f), 0f);
             guidePointer.transform.position = point;
             Camera sceneCamera = Camera.main;
             if (sceneCamera != null) guidePointer.transform.rotation = Quaternion.LookRotation(sceneCamera.transform.position - point);

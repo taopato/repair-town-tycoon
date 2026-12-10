@@ -149,12 +149,14 @@ namespace RepairTown
             yield return new WaitForSecondsRealtime(2f);
             bool entered = ustaShop == 0 && usta.activeSelf;
             ShopRuntime shop = shops[0];
-            save.tills[0] = System.Math.Max(save.tills[0], 500);
+            Vector3 bench = BenchFront(shop, 0);
+            yield return WalkUstaTo(bench, 8f, () => Flat(ustaPosition, bench) < 0.85f);
+            bool reachedBench = Flat(ustaPosition, bench) < 0.85f;
             long coinsBefore = save.coins;
-            yield return WalkUstaTo(CashPoint(shop), 8f, () => save.tills[0] == 0);
-            yield return new WaitForSecondsRealtime(0.8f);
-            bool cashed = save.tills[0] == 0 && save.coins > coinsBefore;
-            yield return Shot("u04-cash-collected");
+            const long payment = 500;
+            bool autoPaid = PayIntoShop(payment, shop.stations[0].position) == payment
+                && save.coins == coinsBefore + payment;
+            yield return Shot("u04-auto-income");
             selectedShop = 0;
             save.apprentices[0] = false;
             HireApprentice();
@@ -164,8 +166,8 @@ namespace RepairTown
             yield return new WaitForSecondsRealtime(1.5f);
             bool hidden = !usta.activeSelf;
             yield return Shot("u06-town");
-            bool pass = entered && cashed && apprentice && hidden;
-            Debug.Log((pass ? "PASS" : "FAIL") + " Usta tour: entered=" + entered + " cash=" + cashed + " apprentice=" + apprentice + " hidden=" + hidden);
+            bool pass = entered && reachedBench && autoPaid && apprentice && hidden;
+            Debug.Log((pass ? "PASS" : "FAIL") + " Usta tour: entered=" + entered + " bench=" + reachedBench + " autoPaid=" + autoPaid + " apprentice=" + apprentice + " hidden=" + hidden);
             File.Delete(TourFlag);
         }
 
@@ -200,11 +202,13 @@ namespace RepairTown
             cameraController.ZoomToShop(shops[0].center);
             yield return new WaitForSecondsRealtime(2f);
             TourClosePanels();
-            save.tills[0] = 100;
+            StationController bench = shops[0].stations[0];
+            float deadline = Time.realtimeSinceStartup + 15f;
+            while ((bench.customer == null || bench.customer.phase != CustomerPhase.Repairing) && Time.realtimeSinceStartup < deadline)
+                yield return null;
             TickUstaGuide();
-            bool cash = currentGuide.kind == UstaGuideKind.Cash;
-            bool noRack = actionPads[0, 0] == null;
-            Debug.Log((cash && noRack ? "PASS" : "FAIL") + " guide tour: cash=" + cash + " noRack=" + noRack);
+            bool pointsAtBench = currentGuide.kind == UstaGuideKind.Bench && currentGuide.bench == 0;
+            Debug.Log((pointsAtBench ? "PASS" : "FAIL") + " guide tour: bench=" + pointsAtBench);
             File.Delete(TourFlag);
         }
 
@@ -306,14 +310,11 @@ namespace RepairTown
             fireUntil = 0f;
             RecordCombo(ComboAction.Box);
             RecordCombo(ComboAction.Repair);
-            RecordCombo(ComboAction.Till);
-            bool accumulated = Mathf.Abs(comboValue - 0.73f) < 0.001f;
+            RecordCombo(ComboAction.Repair);
+            bool accumulated = Mathf.Abs(comboValue - 0.78f) < 0.001f;
             RecordCombo(ComboAction.Repair);
             TickCombo(0.1f);
-            bool previousManager = save.managers[0];
-            save.managers[0] = true;
-            long paidDuringFire = PayIntoShop(shops[0], 100, shops[0].center);
-            save.managers[0] = previousManager;
+            long paidDuringFire = PayIntoShop(100, shops[0].center);
             bool started = FireActive && comboHud.activeSelf && comboFill.fillAmount >= 0.99f
                 && comboText.text.Contains("2") && paidDuringFire == 200;
             fireUntil = Time.time - 0.01f;

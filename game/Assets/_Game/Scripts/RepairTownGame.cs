@@ -207,7 +207,8 @@ namespace RepairTown
             CacheTicks();
             if (Debug.isDebugBuild && Application.isMobilePlatform) gameObject.AddComponent<DebugFpsOverlay>();
             economyMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--economy-test") >= 0;
-            queueSoakMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--queue-soak-test") >= 0;
+            autoIncomeTestMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--auto-income-test") >= 0;
+            queueSoakMode = autoIncomeTestMode || Array.IndexOf(Environment.GetCommandLineArgs(), "--queue-soak-test") >= 0;
             ConfigureQueueSoak();
             phoneSmokeMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--phone-smoke-test") >= 0;
             computerSmokeMode = Array.IndexOf(Environment.GetCommandLineArgs(), "--computer-smoke-test") >= 0;
@@ -397,7 +398,6 @@ namespace RepairTown
             BuildQueuePatience();
             BuildShiftUi();
             BootStep("language", BuildLanguageToggle);
-            BootStep("tills", BuildTills);
             BootStep("hourglass", BuildHourglass);
             BootStep("resale", BuildResalePanel);
             BootStep("manager", AddManagerRow);
@@ -428,6 +428,7 @@ namespace RepairTown
             else if (offlineEarned > 0) Notice(T("offlineEarned") + " +" + offlineEarned + " " + T("coins"));
             if (!smokeMode && !renderMode && CityRules.FeaturedShop(save.cityIndex) >= 0) StartCoroutine(ShowDistrictSpecialty());
             if (!smokeMode && !renderMode && loginPanel != null) StartCoroutine(ShowLoginWhenFree());
+            if (!smokeMode && !renderMode && save.migratedTillCoins > 0) StartCoroutine(ShowMigratedTillCoins());
             if (renderSettingsMode) ToggleSettings();
             if (renderProfileMode) { ToggleSettings(); ToggleProfile(); }
             if (renderGoalsMode) ToggleGoalsPanel();
@@ -585,26 +586,26 @@ namespace RepairTown
                 else
                 {
                     GameSave current = ReadValidSave(path);
-                    bool currentPassed = current != null && current.version == 13 && current.city != null && current.applianceRenovation != null && current.coins == 456 && current.appliances.stations == 2 && current.appliances.speedLevel == 1 && current.appliances.queueLevel == 2 && current.phones.unlocked && current.computers.unlocked && current.bicycles.unlocked && current.bicycles.stations == 2 && current.bicycleJobs == 4 && current.cityName == "Tamir Vadisi" && current.nickname == "Usta 42" && current.totalEarned == 1200 && current.playSeconds == 3660 && current.dailyMissions != null && current.dailyMissions.claimedMask == 3 && current.dailyMissions.repairsAtStart == 8 && current.lastDailyDiamondUtcTicks > 0 && current.mission == 4 && current.applianceJobs == 9 && current.phoneJobs == 5 && current.language == "tr" && !current.soundEnabled && current.lastSavedUtcTicks > 0;
+                    bool currentPassed = current != null && current.version == SaveSystem.CurrentVersion && current.city != null && current.applianceRenovation != null && current.coins == 456 && current.appliances.stations == 2 && current.appliances.speedLevel == 1 && current.appliances.queueLevel == 2 && current.phones.unlocked && current.computers.unlocked && current.bicycles.unlocked && current.bicycles.stations == 2 && current.bicycleJobs == 4 && current.cityName == "Tamir Vadisi" && current.nickname == "Usta 42" && current.totalEarned == 1200 && current.playSeconds == 3660 && current.dailyMissions != null && current.dailyMissions.claimedMask == 3 && current.dailyMissions.repairsAtStart == 8 && current.lastDailyDiamondUtcTicks > 0 && current.mission == 4 && current.applianceJobs == 9 && current.phoneJobs == 5 && current.language == "tr" && !current.soundEnabled && current.lastSavedUtcTicks > 0;
                     File.WriteAllText(path, "{broken-json");
                     GameSave backup = ReadValidSave(path);
                     bool backupPassed = backup != null && backup.coins == 123;
                     string legacyPath = path + ".legacy";
                     File.WriteAllText(legacyPath, "{\"version\":1,\"coins\":321,\"language\":\"en\",\"appliances\":{\"unlocked\":true,\"stations\":2,\"speedLevel\":1},\"phones\":{\"unlocked\":true,\"stations\":1,\"speedLevel\":0}}");
                     GameSave legacy = ReadValidSave(legacyPath);
-                    bool migrationPassed = legacy != null && legacy.version == 13 && legacy.city != null && legacy.applianceRenovation != null && legacy.coins == 321 && legacy.totalEarned == 0 && legacy.playSeconds == 0 && legacy.appliances.stations == 2 && legacy.appliances.workers == 2 && legacy.phones.unlocked && legacy.computers != null && !legacy.computers.unlocked && legacy.mission == 0 && legacy.soundEnabled && legacy.appliances.queueLevel == 0 && legacy.lastSavedUtcTicks == 0;
+                    bool migrationPassed = legacy != null && legacy.version == SaveSystem.CurrentVersion && legacy.city != null && legacy.applianceRenovation != null && legacy.coins == 321 && legacy.totalEarned == 0 && legacy.playSeconds == 0 && legacy.appliances.stations == 2 && legacy.appliances.workers == 2 && legacy.phones.unlocked && legacy.computers != null && !legacy.computers.unlocked && legacy.mission == 0 && legacy.soundEnabled && legacy.appliances.queueLevel == 0 && legacy.lastSavedUtcTicks == 0;
                     string v5Path = path + ".v5";
                     File.WriteAllText(v5Path, "{\"version\":5,\"coins\":999,\"mission\":7,\"applianceJobs\":20,\"phoneJobs\":10,\"computerJobs\":5,\"appliances\":{\"unlocked\":true,\"stations\":3},\"phones\":{\"unlocked\":true,\"stations\":3},\"computers\":{\"unlocked\":true,\"stations\":3}}");
                     GameSave v5 = ReadValidSave(v5Path);
-                    bool v5MigrationPassed = v5 != null && v5.version == 13 && v5.contractStartJobs == 35 && v5.contractTier == 0 && v5.appliances.workers == 3;
+                    bool v5MigrationPassed = v5 != null && v5.version == SaveSystem.CurrentVersion && v5.contractStartJobs == 35 && v5.contractTier == 0 && v5.appliances.workers == 3;
                     string v7Path = path + ".v7";
                     File.WriteAllText(v7Path, "{\"version\":7,\"coins\":200,\"diamonds\":7,\"appliances\":{\"unlocked\":true,\"stations\":2,\"workerSkills\":[2,1,0]},\"phones\":{\"unlocked\":true},\"computers\":{\"unlocked\":true}}");
                     GameSave v7 = ReadValidSave(v7Path);
-                    bool v7MigrationPassed = v7 != null && v7.version == 13 && v7.diamonds == 7 && v7.appliances.workerSkills[0] == 2 && v7.bicycles != null && !v7.bicycles.unlocked && v7.city != null;
+                    bool v7MigrationPassed = v7 != null && v7.version == SaveSystem.CurrentVersion && v7.diamonds == 7 && v7.appliances.workerSkills[0] == 2 && v7.bicycles != null && !v7.bicycles.unlocked && v7.city != null;
                     string v10Path = path + ".v10";
                     File.WriteAllText(v10Path, "{\"version\":10,\"coins\":200,\"appliances\":{\"unlocked\":true},\"phones\":{\"unlocked\":false}}");
                     GameSave v10 = ReadValidSave(v10Path);
-                    bool v10MigrationPassed = v10 != null && v10.version == 13 && v10.coins == 200 && v10.totalEarned == 0 && v10.playSeconds == 0 && v10.dailyMissions != null && v10.dailyMissions.claimedMask == 0;
+                    bool v10MigrationPassed = v10 != null && v10.version == SaveSystem.CurrentVersion && v10.coins == 200 && v10.totalEarned == 0 && v10.playSeconds == 0 && v10.dailyMissions != null && v10.dailyMissions.claimedMask == 0;
                     bool passed = currentPassed && backupPassed && migrationPassed && v5MigrationPassed && v7MigrationPassed && v10MigrationPassed;
                     Debug.Log((passed ? "PASS" : "FAIL") + " Unity save read test: roundtrip=" + currentPassed + ", backup=" + backupPassed + ", v1Migration=" + migrationPassed + ", v5Migration=" + v5MigrationPassed + ", v7Migration=" + v7MigrationPassed + ", v10Migration=" + v10MigrationPassed);
                     Application.Quit(passed ? 0 : 1);
@@ -734,7 +735,7 @@ namespace RepairTown
                 string legacyPath = path + ".old";
                 File.WriteAllText(legacyPath, JsonUtility.ToJson(oldSave));
                 GameSave migrated = ReadValidSave(legacyPath);
-                bool migration = migrated != null && migrated.version == 13 && migrated.applianceRenovation != null && migrated.applianceRenovation.level == 1;
+                bool migration = migrated != null && migrated.version == SaveSystem.CurrentVersion && migrated.applianceRenovation != null && migrated.applianceRenovation.level == 1;
                 save.coins = 250;
                 selectedRenovationPart = RenovationPart.Shelves;
                 buttons["investSmall"].onClick.Invoke();
@@ -881,19 +882,19 @@ namespace RepairTown
         {
             DateTime now = new DateTime(2026, 10, 10, 12, 0, 0, DateTimeKind.Utc);
             GameSave sample = new GameSave { lastSavedUtcTicks = now.AddHours(-1).Ticks };
-            long firstHour = CalculateOfflineReward(sample, now);
+            long firstHour = SplitOfflineIncome(sample, now);
             sample.lastSavedUtcTicks = now.AddDays(-1).Ticks;
-            long capped = CalculateOfflineReward(sample, now);
+            long capped = SplitOfflineIncome(sample, now);
             sample.lastSavedUtcTicks = now.Ticks;
-            long repeated = CalculateOfflineReward(sample, now);
+            long repeated = SplitOfflineIncome(sample, now);
             sample.lastSavedUtcTicks = now.AddMinutes(10).Ticks;
-            long clockBackwards = CalculateOfflineReward(sample, now);
+            long clockBackwards = SplitOfflineIncome(sample, now);
             sample.lastSavedUtcTicks = now.AddHours(-1).Ticks;
             sample.appliances.stations = 3;
             sample.appliances.workers = 1;
-            long oneWorker = CalculateOfflineReward(sample, now);
+            long oneWorker = SplitOfflineIncome(sample, now);
             sample.appliances.workers = 3;
-            long threeWorkers = CalculateOfflineReward(sample, now);
+            long threeWorkers = SplitOfflineIncome(sample, now);
             // Extra benches draw more customers (DemandFactor), but without staff they stay idle: income must grow with workers.
             bool staffBound = oneWorker >= firstHour && threeWorkers > oneWorker;
             bool passed = firstHour > 0 && Math.Abs(capped - 2 * firstHour) <= 1 && repeated == 0 && clockBackwards == 0 && staffBound;
@@ -902,14 +903,6 @@ namespace RepairTown
         }
 
         // Offline income uses the same shop data and rules as live play, at EconomyRules.OfflineEfficiency.
-        private static long CalculateOfflineReward(GameSave data, DateTime nowUtc)
-        {
-            if (data.lastSavedUtcTicks <= 0 || data.lastSavedUtcTicks > nowUtc.Ticks) return 0;
-            EnsureOfflineTuning();
-            double seconds = (nowUtc.Ticks - data.lastSavedUtcTicks) / (double)TimeSpan.TicksPerSecond;
-            return CityRules.ScaleReward(EconomyRules.OfflineReward(new[] { data.appliances, data.phones, data.computers, data.bicycles }, offlineTuning, seconds), data.cityIndex);
-        }
-
         private static void EnsureOfflineTuning()
         {
             if (offlineTuning == null)
@@ -1246,7 +1239,6 @@ namespace RepairTown
             SafeTick("Ses", tickAmbience, Time.unscaledDeltaTime);
             TickSoundscape();
             if (tickV20 == null) { tickV20 = dt => TickHourglass(); tickBuilders = dt => TickBuilders(dt); }
-            if (tickTills != null) SafeTick("Kasa", tickTills, Time.unscaledDeltaTime);
             SafeTick("Kum saati", tickV20, Time.unscaledDeltaTime);
             SafeTick("İnşaatçılar", tickBuilders, Time.unscaledDeltaTime);
             if (tickArcade == null) tickArcade = dt => TickArcade(dt);
@@ -1326,7 +1318,7 @@ namespace RepairTown
             if (TutorialActive || ShiftReportOpen || photoMode || (ratePanel != null && ratePanel.activeSelf)) return;
             if (CustomizePanelOpen() || settingsPanel.activeSelf || goalsPanel.activeSelf || upgradesPanel.activeSelf || workerPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf || MonetizationPanelOpen()) return;
             if (ArcadePanelOpen()) return;
-            if (TryCollectCashPad(screenPosition) || TryOpenStationPurchasePad(screenPosition)) return;
+            if (TryOpenStationPurchasePad(screenPosition)) return;
             if (TryOpenCourierPackage(screenPosition) || TryRescueUrgentFromScreen(screenPosition) || TryOpenArcadeCorner(screenPosition)) return;
             if (TryOpenAdBoard(screenPosition)) return;
             if (cameraController.ZoomedIn && selectedResaleStore < 0
@@ -1646,12 +1638,6 @@ namespace RepairTown
                     if (upgradesPanel.activeSelf) ToggleUpgrades();
                     if (shop.state.stations == 2) firstUpgrade = Time.time - now;
                 }
-                if (save.tills[0] > 0)
-                {
-                    CollectTill(0);
-                    longestGap = Mathf.Max(longestGap, Time.time - lastAction);
-                    lastAction = Time.time;
-                }
             }
             longestGap = Mathf.Max(longestGap, Time.time - lastAction);
             bool pass = firstGold >= 0f && firstGold <= 15f && firstRepair >= 0f && firstRepair <= 15f
@@ -1802,8 +1788,7 @@ namespace RepairTown
             if (save.language != "tr" && save.language != "en") save.language = Application.systemLanguage == SystemLanguage.Turkish ? "tr" : "en";
             if (hadSave)
             {
-                // Shops with a manager earned while away; the others only filled their till.
-                offlineEarned = SplitOfflineIncome(DateTime.UtcNow);
+                offlineEarned = SplitOfflineIncome(save, DateTime.UtcNow);
                 if (offlineEarned > 0) PlayerProfileStats.CreditCoins(save, offlineEarned);
             }
             DailyMissions.EnsureCurrent(save, DateTime.UtcNow);
@@ -2769,12 +2754,6 @@ namespace RepairTown
                 if (repairing) repairEffectFrames++;
                 else if (successVisible) successEffectFrames++;
                 if (station == stalledStation && Time.time < stallExpires) continue;
-                if (repairing && ManagerHired(shop.index) && !station.activeBoosted && !(TutorialRepairReady && shop.index == 0))
-                {
-                    station.activeBoosted = true;
-                    station.activePromptShown = true;
-                    station.followUpTapped = true;
-                }
                 if (TutorialRepairReady && shop.index == 0 && repairing && !station.activeBoosted && station.remaining <= station.total * 0.5f) continue;
                 if (!station.AdvanceRepair(dt * BenchFactor(shop, i) * (Time.time < queueRushUntil[shop.index] ? 2.5f : 1f) * (station.activeBoosted ? 2f : 1f))) continue;
                 CustomerAgent customer = station.customer;
@@ -2784,8 +2763,7 @@ namespace RepairTown
                     if (shop.index == 0 && ShiftRushActive) reward += Math.Max(1L, reward * 3 / 10);
                     if (shop.index == 0 && ShiftRunning && save.shiftChoice == 1) reward += Math.Max(1L, reward / 5);
                     if (station.activeTip) reward += Math.Max(1L, (long)Math.Round(reward * (10 + 10 * station.activeTipTier) / 100.0));
-                    // Into the shop's till (or straight to the player when a manager runs the shop).
-                    reward = PayIntoShop(shop, reward, station.position);
+                    reward = PayIntoShop(reward, station.position);
                     if (customer.vip && UnityEngine.Random.value < 0.35f) { save.diamonds++; Notice(T("vipDiamond")); }
                     if (customer.urgentSaved && UrgentRules.DiamondTip(UnityEngine.Random.value))
                     {
@@ -2813,7 +2791,6 @@ namespace RepairTown
                     else if (shop.index == 2) save.computerJobs++;
                     else save.bicycleJobs++;
                     if (reward > 0 && rewardPopups != null) rewardPopups.Show(station.position + new Vector3(0f, 2.1f, 0f), "+" + reward);
-                    if (reward > 0 && (ManagerHired(shop.index) || shop.index == 0 && save.applianceJobs == 1)) FlyCoins(station.position + new Vector3(0f, 1.4f, 0f));
                     EmoteBubble.Show(customer.body, UnityEngine.Random.value < 0.3f ? "emote_heart" : "emote_faceHappy", 1.6f);
                     CheckMissions();
                     MarkSaveDirty();

@@ -5,7 +5,7 @@ namespace RepairTown
 {
     public sealed partial class RepairTownGame
     {
-        private enum ComboAction { Box, Repair, Till }
+        private enum ComboAction { Box, Repair }
 
         private float comboValue;
         private float comboLastAction;
@@ -72,7 +72,7 @@ namespace RepairTown
         {
             if (ustaShop < 0 || FireActive) return;
             comboValue = action == ComboAction.Box ? ComboRules.GainBox(comboValue)
-                : action == ComboAction.Repair ? ComboRules.GainRepair(comboValue) : ComboRules.GainTill(comboValue);
+                : ComboRules.GainRepair(comboValue);
             comboLastAction = Time.time;
             if (comboValue < ComboRules.Full) return;
             comboValue = 0f;

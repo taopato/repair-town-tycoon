@@ -366,7 +366,7 @@ namespace RepairTown
                 if (customer.TryMarkPaid())
                 {
                     long reward = (long)Math.Round(customer.reward * CampaignRules.IncomeMultiplier(save, DateTime.UtcNow) * NightShiftRules.IncomeFactor(shop.state.nightShift, currentDaylight));
-                    PayIntoShop(shop, reward, station.position);
+                    PayIntoShop(reward, station.position);
                 }
                 customer.CompleteRepair();
                 station.FinishRepair(customer);

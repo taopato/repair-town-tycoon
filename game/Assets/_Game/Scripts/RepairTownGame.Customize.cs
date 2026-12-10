@@ -799,7 +799,7 @@ namespace RepairTown
             labels["layoutCancel"].text = DT("cancel");
         }
 
-        // The town is rebuilt from the save, like a city move: routes, tills and signs follow the new plots.
+        // The town is rebuilt from the save, like a city move: routes and signs follow the new plots.
         private void ApplyLayout()
         {
             if (!CustomizeRules.IsValidLayout(pendingLayout) || CustomizeRules.SameLayout(pendingLayout, save.plotOf)) return;

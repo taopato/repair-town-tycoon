@@ -24,7 +24,7 @@ namespace RepairTown
     [Serializable]
     public sealed class GameSave
     {
-        public int version = 13;
+        public int version = SaveSystem.CurrentVersion;
         public long coins = 80;
         public int diamonds = 5;
         public long totalEarned;
@@ -120,8 +120,9 @@ namespace RepairTown
         public long[] buildUntilUtcTicks = new long[4];
         public int[] buildKind = new int[4];
         public int[] buildAdUsed = new int[4];
-        // Tills and managers per workshop; purchases waiting to be paid out; quick-skip ads today.
+        // Kept so pre-v14 till balances can be credited on load.
         public long[] tills = new long[4];
+        [NonSerialized] public long migratedTillCoins;
         public bool[] managers = new bool[4];
         public bool tillHintShown;
         public long pendingPackSeconds;
@@ -152,6 +153,7 @@ namespace RepairTown
 
     public static class SaveSystem
     {
+        public const int CurrentVersion = 14;
         // Set when both the save and its backup were unreadable: the broken files were kept under this name
         // (the next autosave would otherwise overwrite them) so support can still recover the progress.
         public static string LastQuarantinePath;
@@ -185,7 +187,7 @@ namespace RepairTown
             try
             {
                 GameSave loaded = JsonUtility.FromJson<GameSave>(File.ReadAllText(path));
-                if (loaded == null || loaded.version < 1 || loaded.version > 13 || loaded.appliances == null || loaded.phones == null || loaded.coins < 0) return null;
+                if (loaded == null || loaded.version < 1 || loaded.version > CurrentVersion || loaded.appliances == null || loaded.phones == null || loaded.coins < 0) return null;
                 if (loaded.computers == null) loaded.computers = new ShopSave();
                 if (loaded.bicycles == null) loaded.bicycles = new ShopSave();
                 if (loaded.city == null) loaded.city = new CitySave();
@@ -211,6 +213,14 @@ namespace RepairTown
                 foreach (ShopSave state in new[] { loaded.appliances, loaded.phones, loaded.computers, loaded.bicycles })
                     state.workers = Mathf.Clamp(state.workers, 1, maxWorkers);
                 loaded.totalEarned = Math.Max(0, loaded.totalEarned);
+                if (loaded.managers == null || loaded.managers.Length != 4) Array.Resize(ref loaded.managers, 4);
+                if (loaded.version < 14 && loaded.tills != null)
+                {
+                    long before = loaded.coins;
+                    foreach (long amount in loaded.tills) PlayerProfileStats.CreditCoins(loaded, amount);
+                    loaded.migratedTillCoins = loaded.coins - before;
+                    Array.Clear(loaded.tills, 0, loaded.tills.Length);
+                }
                 loaded.playSeconds = Math.Max(0, loaded.playSeconds);
                 loaded.shiftSeconds = float.IsNaN(loaded.shiftSeconds) ? 0f : Mathf.Clamp(loaded.shiftSeconds, 0f, 225f);
                 loaded.shiftResultStars = Mathf.Clamp(loaded.shiftResultStars, 0, 3);
@@ -226,7 +236,7 @@ namespace RepairTown
                 foreach (ShopSave state in new[] { loaded.appliances, loaded.phones, loaded.computers, loaded.bicycles })
                     PurchasePadRules.Normalize(state);
                 loaded.adDiamondsToday = Mathf.Clamp(loaded.adDiamondsToday, 0, MonetizationRules.DiamondAdsPerDay);
-                loaded.version = 13;
+                loaded.version = CurrentVersion;
                 return loaded;
             }
             catch (Exception error)

@@ -45,12 +45,31 @@ namespace RepairTown.Tests
             GameSave loaded = SaveSystem.Load(savePath, 3, 5, 7);
 
             Assert.That(loaded, Is.Not.Null);
-            Assert.That(loaded.version, Is.EqualTo(13));
+            Assert.That(loaded.version, Is.EqualTo(14));
             Assert.That(loaded.coins, Is.EqualTo(321));
             Assert.That(loaded.appliances.stations, Is.EqualTo(2));
             Assert.That(loaded.appliances.workers, Is.EqualTo(2));
             Assert.That(loaded.phones.unlocked, Is.True);
             Assert.That(loaded.city, Is.Not.Null);
+        }
+
+        [Test]
+        public void SaveSystem_V13TillBalanceIsCreditedExactlyOnce()
+        {
+            File.WriteAllText(savePath, "{\"version\":13,\"coins\":100,\"totalEarned\":250,\"appliances\":{\"unlocked\":true},\"phones\":{},\"tills\":[50,25,0,10],\"managers\":[true]}");
+            GameSave loaded = SaveSystem.Load(savePath, 3, 5, 7);
+            Assert.That(loaded.version, Is.EqualTo(14));
+            Assert.That(loaded.coins, Is.EqualTo(185));
+            Assert.That(loaded.totalEarned, Is.EqualTo(335));
+            Assert.That(loaded.migratedTillCoins, Is.EqualTo(85));
+            Assert.That(loaded.tills, Is.All.EqualTo(0L));
+            Assert.That(loaded.managers, Is.EqualTo(new[] { true, false, false, false }));
+
+            SaveSystem.Save(savePath, loaded);
+            GameSave reloaded = SaveSystem.Load(savePath, 3, 5, 7);
+            Assert.That(reloaded.coins, Is.EqualTo(185));
+            Assert.That(reloaded.totalEarned, Is.EqualTo(335));
+            Assert.That(reloaded.migratedTillCoins, Is.Zero);
         }
 
         [Test]

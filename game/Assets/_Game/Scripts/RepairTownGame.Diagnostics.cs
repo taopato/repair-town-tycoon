@@ -14,6 +14,8 @@ namespace RepairTown
     public sealed partial class RepairTownGame
     {
         private bool soakWithConstruction, soakBusHeavy;
+        private bool autoIncomeTestMode;
+        private long? startingGold, goldAtFiveMinutes;
         private DateTime soakClockOrigin;
         private float soakNextRefit = 60f, soakNextSample = 1f;
         private int soakNextShop, soakRefits, soakOpenings, soakStaffOnWalkway, soakDoorCrowdMax, soakRefitStaffOutside;
@@ -37,6 +39,19 @@ namespace RepairTown
         private void TickQueueSoak(float dt)
         {
             queueSoakElapsed += dt;
+            if (autoIncomeTestMode)
+            {
+                if (!startingGold.HasValue) startingGold = save.coins;
+                if (queueSoakElapsed >= 300f && !goldAtFiveMinutes.HasValue) goldAtFiveMinutes = save.coins;
+                if (queueSoakElapsed >= 600f)
+                {
+                    bool incomePassed = goldAtFiveMinutes > startingGold && save.coins > goldAtFiveMinutes && completedJobs > 10;
+                    Debug.Log((incomePassed ? "PASS" : "FAIL") + " Unity automatic income: start=" + startingGold + " goldAt300=" + goldAtFiveMinutes
+                        + " goldAt600=" + save.coins + " repairIncome=" + completedJobIncome + " repairs=" + completedJobs);
+                    Application.Quit(incomePassed ? 0 : 1);
+                }
+                return;
+            }
             if (soakWithConstruction) ScheduleSoakConstruction();
             if (queueSoakElapsed >= soakNextSample)
             {
@@ -50,7 +65,7 @@ namespace RepairTown
                 && shops[0].queue.Count <= shops[0].queueLimit && stuckCustomerRecoveries <= 10
                 && (!soakWithConstruction || soakRefits > 0);
             Debug.Log((passed ? "PASS" : "FAIL") + " Unity queue soak: seconds=" + queueSoakElapsed.ToString("F0")
-                + " repairs=" + completedJobs + " longestGap=" + longestGap.ToString("F1")
+                + " repairs=" + completedJobs + " repairIncome=" + completedJobIncome + " longestGap=" + longestGap.ToString("F1")
                 + " lost=" + shops[0].lostCustomers + " customers=" + customers.Count + " stuckRecovered=" + stuckCustomerRecoveries
                 + " stuckHotspots=" + QueueSoakHotspots() + " staffOnWalkway=" + soakStaffOnWalkway
                 + " doorCrowdMax=" + soakDoorCrowdMax + " refitStaffOutside=" + soakRefitStaffOutside
@@ -195,7 +210,7 @@ namespace RepairTown
         private static readonly string[] BootSteps =
         {
             "city", "district", "nightSigns", "farScenery", "walkers", "traffic", "visitors", "sky", "weather", "seasons",
-            "ambience", "weatherVeil", "occlusion", "photo", "rate", "shop", "friends", "sideGames", "guide", "menuIcon", "construction", "language", "tills", "hourglass", "resale", "manager", "restyle", "packs", "arcade", "screwRush", "wireConnect", "loginCalendar", "dial", "chestBadge"
+            "ambience", "weatherVeil", "occlusion", "photo", "rate", "shop", "friends", "sideGames", "guide", "menuIcon", "construction", "language", "hourglass", "resale", "manager", "restyle", "packs", "arcade", "screwRush", "wireConnect", "loginCalendar", "dial", "chestBadge"
         };
 
         // Runs one optional start-up step: recorded, skipped in safe mode, and an exception does not stop start-up.

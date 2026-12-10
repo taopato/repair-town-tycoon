@@ -260,14 +260,13 @@ namespace RepairTown
             bool workshop = selectedResaleStore < 0 && selectedShop >= 0 && selectedShop < shops.Length;
             if (buttons["manager"].gameObject.activeSelf != workshop) buttons["manager"].gameObject.SetActive(workshop);
             if (!workshop) return;
-            EnsureTillArrays();
             bool hired = save.managers[selectedShop];
             long price = RegisterRules.ManagerPrice(selectedShop, save.cityIndex);
             bool tr = save.language == "tr";
             labels["manager"].text = hired
-                ? VT("managerOn") + "\n" + (tr ? "Kasayı otomatik toplar" : "Collects the till automatically")
+                ? VT("managerOn") + "\n" + (tr ? "Çevrimdışı kazanç: 8 sa, +%50" : "Offline earnings: 8 h, +50%")
                 : VT("manager") + "  " + price.ToString("N0") + " " + (tr ? "altın" : "gold") +
-                  "\n" + (tr ? "Kasayı toplar, çevrimdışıyken kazandırır" : "Collects coins, earns while away");
+                  "\n" + (tr ? "Çevrimdışı kazanç 2 sa → 8 sa, +%50" : "Offline earnings 2 h → 8 h, +50%");
             buttons["manager"].interactable = !hired && shops[selectedShop].state.unlocked && save.coins >= price;
         }
 

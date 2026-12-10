@@ -368,7 +368,6 @@ namespace RepairTown
             while (Time.time < end && Time.realtimeSinceStartup < timeout)
             {
                 yield return null;
-                if (save.tills[0] > 0) CollectTill(0);
                 if (courierPackage != null && Time.time < courierPackageReadyUntil)
                     TryOpenCourierPackage(CourierPackageScreenPoint());
             }

@@ -146,10 +146,6 @@ namespace RepairTown
                     OpenPrivacy();
                     RequestAccountDeletion();
                     break;
-                case "till":
-                    EnsureTillArrays();
-                    for (int i = 0; i < shops.Length; i++) { RefreshTillCapacity(i); save.tills[i] = shops[i].state.unlocked ? tillCapacity[i] * (i + 1) / 2 : 0; }
-                    break;
                 case "hourglass": ToggleSkipTray(); break;
                 case "quickfix": OpenMiniGame(); BeginMiniRun(); break;
                 case "courier":

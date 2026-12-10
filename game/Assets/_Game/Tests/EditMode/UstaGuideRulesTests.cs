@@ -5,11 +5,11 @@ namespace RepairTown
     public sealed class UstaGuideRulesTests
     {
         [Test]
-        public void CashTakesPriorityOverAnActiveBench()
+        public void GuidePointsAtAnActiveBench()
         {
-            Assert.AreEqual(UstaGuideKind.Cash, UstaGuideRules.Choose(true, 1).kind);
-            Assert.AreEqual(1, UstaGuideRules.Choose(false, 1).bench);
-            Assert.AreEqual(UstaGuideKind.None, UstaGuideRules.Choose(false, -1).kind);
+            Assert.AreEqual(UstaGuideKind.Bench, UstaGuideRules.Choose(1).kind);
+            Assert.AreEqual(1, UstaGuideRules.Choose(1).bench);
+            Assert.AreEqual(UstaGuideKind.None, UstaGuideRules.Choose(-1).kind);
         }
     }
 }

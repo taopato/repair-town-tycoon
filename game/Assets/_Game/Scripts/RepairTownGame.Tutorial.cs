@@ -15,6 +15,8 @@ namespace RepairTown
         private readonly Vector3[] tutorialCorners = new Vector3[4];
         private Button tutorialAction, tutorialSkip;
         private Text tutorialPrompt, tutorialActionText, tutorialSkipText;
+        private RectTransform tutorialFundingTrack;
+        private Image tutorialFundingFill;
         private System.Action tutorialClick;
         private bool tutorialTestMode;
         private int tutorialLastStep = -1;
@@ -76,6 +78,16 @@ namespace RepairTown
             tutorialPrompt.resizeTextForBestFit = true;
             tutorialPrompt.resizeTextMinSize = 22;
             tutorialPrompt.resizeTextMaxSize = 32;
+            tutorialFundingTrack = UiImage("Upgrade funding track", tutorialMessageCard, new Vector2(0f, -43f),
+                new Vector2(500f, 12f), RoundedUiSprite(), new Color(1f, 1f, 1f, 0.24f));
+            RectTransform fundingFill = UiImage("Upgrade funding progress", tutorialFundingTrack, Vector2.zero,
+                new Vector2(500f, 12f), RoundedUiSprite(), Gold);
+            tutorialFundingFill = fundingFill.GetComponent<Image>();
+            tutorialFundingFill.type = Image.Type.Filled;
+            tutorialFundingFill.fillMethod = Image.FillMethod.Horizontal;
+            tutorialFundingFill.raycastTarget = false;
+            tutorialFundingTrack.GetComponent<Image>().raycastTarget = false;
+            tutorialFundingTrack.gameObject.SetActive(false);
             tutorialAction = MakeButton("tutorialAction", "", Vector2.zero, new Vector2(320, 82), () => tutorialClick?.Invoke(), false, Teal, false, tutorialRoot);
             tutorialTarget = (RectTransform)tutorialAction.transform;
             tutorialActionText = labels["tutorialAction"];
@@ -139,6 +151,7 @@ namespace RepairTown
             string actionLabel = tr ? "Devam et" : "Continue";
             bool actionEnabled = true;
             bool useWorldTarget = false;
+            float fundingProgress = -1f;
             tutorialClick = AdvanceTutorial;
             ShopRuntime shop = shops[0];
             switch (step)
@@ -172,13 +185,11 @@ namespace RepairTown
                     }
                     break;
                 case 3:
-                    caption = tr ? "Kazandığın altın burada birikir." : "Your gold appears here.";
+                    caption = tr ? "Altın kendiliğinden hesabına gelir." : "Gold goes straight into your balance.";
                     focus = coinText.rectTransform;
                     actionEnabled = tutorialRepairCustomer == null || tutorialRepairCustomer.phase == CustomerPhase.Leaving;
                     tutorialClick = () =>
                     {
-                        CollectTill(0);
-                        FlyCoins(shop.stations[0].position + Vector3.up);
                         tutorialRepairCustomer = null;
                         AdvanceTutorial();
                     };
@@ -212,9 +223,10 @@ namespace RepairTown
                         tutorialClick = () => { upgradesPanel.SetActive(false); AdvanceTutorial(); };
                     else
                     {
-                        caption = tr ? "İlk yükseltme için biraz daha altın biriktir." : "Earn a little more gold for your first upgrade.";
-                        actionLabel = tr ? "Kasayı al" : "Collect gold";
-                        tutorialClick = () => { CollectTill(0); RefreshAll(); };
+                        caption = tr ? "Biraz bekle, altın geliyor." : "Gold is on its way.";
+                        int minimum = Mathf.Min(shop.stationCosts[0], Mathf.Min(shop.speedCosts[0], shop.queueCosts[0]));
+                        fundingProgress = Mathf.Clamp01(save.coins / (float)Mathf.Max(1, minimum));
+                        actionEnabled = false;
                     }
                     break;
                 case 6:
@@ -310,6 +322,8 @@ namespace RepairTown
             float messageY = targetVisible && hole.center.y > bounds.yMax - 420f ? bounds.yMin + 325f : bounds.yMax - 225f;
             SetTutorialRect(tutorialMessageCard, new Rect(-342f, messageY - 64f, 684f, 128f));
             tutorialPrompt.text = caption;
+            tutorialFundingTrack.gameObject.SetActive(fundingProgress >= 0f);
+            if (fundingProgress >= 0f) tutorialFundingFill.fillAmount = fundingProgress;
             tutorialSkip.gameObject.SetActive(!tutorialChestRevealing);
             tutorialSkipText.text = tr ? "Atla" : "Skip";
             // Bottom-left, clear of the coin and diamond counters and of the centred action button.

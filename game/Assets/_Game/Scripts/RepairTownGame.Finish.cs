@@ -320,7 +320,7 @@ namespace RepairTown
         private bool QueueReadyForAd(int index)
         {
             ShopRuntime shop = shops[index];
-            return shop.state.unlocked && !ShopUnderConstruction(index) && !ManagerHired(index)
+            return shop.state.unlocked && !ShopUnderConstruction(index)
                 && shop.queue.Count >= Mathf.Max(3, Mathf.Min(shop.queueLimit, shop.queuePoints.Count))
                 && Time.time >= queueRushUntil[index];
         }

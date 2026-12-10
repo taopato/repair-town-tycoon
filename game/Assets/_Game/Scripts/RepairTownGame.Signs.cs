@@ -21,7 +21,6 @@ namespace RepairTown
             root.SetParent(shop.building.transform, false);
             root.position = c + new Vector3(0f, 4.55f, 3.65f);
             root.rotation = Quaternion.Euler(CameraController.Pitch, CameraController.Yaw, 0f);
-            roofSignRoot[shop.index] = root;
         }
 
         // A primitive placed in the sign's plane; round ones are flat cylinders turned to face the camera.
