@@ -111,6 +111,13 @@ namespace RepairTown.EditorTools
         // Play Store bundle: both ARM ABIs and Unity's default Vulkan/GLES list; needs an upload keystore.
         [MenuItem("Repair Town/Build Android Store Bundle (AAB)")]
         public static void BuildAndroidStoreBundle()
+            => BuildSignedAndroidBundle(false);
+
+        [MenuItem("Repair Town/Build Android Closed Test Bundle (AAB)")]
+        public static void BuildAndroidClosedTestBundle()
+            => BuildSignedAndroidBundle(true);
+
+        private static void BuildSignedAndroidBundle(bool closedTest)
         {
             string storeProblem = MonetizationConfig.StoreReleaseProblem();
             if (storeProblem != null) throw new Exception("Store bundle blocked: " + storeProblem);
@@ -140,7 +147,9 @@ namespace RepairTown.EditorTools
             PlayerSettings.defaultInterfaceOrientation = UIOrientation.Portrait;
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
             Directory.CreateDirectory(root);
-            string path = Path.Combine(root, "RepairTown-" + PlayerSettings.bundleVersion + "-" + PlayerSettings.Android.bundleVersionCode + ".aab");
+            int previousVersion = PlayerSettings.Android.bundleVersionCode;
+            int buildVersion = Math.Max(previousVersion, closedTest ? 101 : 102);
+            string path = Path.Combine(root, "RepairTown-" + PlayerSettings.bundleVersion + "-" + buildVersion + (closedTest ? "-closed-test" : "") + ".aab");
             bool previousBundleSetting = EditorUserBuildSettings.buildAppBundle;
             bool previousUseCustomKeystore = PlayerSettings.Android.useCustomKeystore;
             string previousKeystore = PlayerSettings.Android.keystoreName;
@@ -150,6 +159,7 @@ namespace RepairTown.EditorTools
             try
             {
                 EditorUserBuildSettings.buildAppBundle = true;
+                PlayerSettings.Android.bundleVersionCode = buildVersion;
                 if (useEnvironmentSigning)
                 {
                     PlayerSettings.Android.useCustomKeystore = true;
@@ -163,7 +173,8 @@ namespace RepairTown.EditorTools
                     scenes = new[] { ScenePath },
                     locationPathName = path,
                     target = BuildTarget.Android,
-                    options = BuildOptions.None
+                    options = BuildOptions.None,
+                    extraScriptingDefines = closedTest ? new[] { "RT_CLOSED_TEST" } : Array.Empty<string>()
                 });
                 if (report.summary.result != BuildResult.Succeeded)
                     throw new Exception("Android store bundle failed: " + report.summary.result);
@@ -171,6 +182,7 @@ namespace RepairTown.EditorTools
             finally
             {
                 EditorUserBuildSettings.buildAppBundle = previousBundleSetting;
+                PlayerSettings.Android.bundleVersionCode = previousVersion;
                 if (useEnvironmentSigning)
                 {
                     PlayerSettings.Android.useCustomKeystore = previousUseCustomKeystore;
@@ -226,7 +238,8 @@ namespace RepairTown.EditorTools
                 scenes = new[] { ScenePath },
                 locationPathName = path,
                 target = BuildTarget.Android,
-                options = development ? BuildOptions.Development : BuildOptions.None
+                options = development ? BuildOptions.Development : BuildOptions.None,
+                extraScriptingDefines = new[] { "RT_CLOSED_TEST" }
             };
             bool framePacing = PlayerSettings.Android.optimizedFramePacing;
             try

@@ -123,8 +123,10 @@ namespace RepairTown
         private bool privacyOptionsOpen;
         private int consentRevision;
         private float retryRewardedAt;
+        private float rewardedExpiresAt;
+        private float nextAvailabilityCheckAt;
 
-        private bool HasRewarded() { return simulated || (!privacyOptionsOpen && ConsentInformation.CanRequestAds() && rewarded != null && rewarded.CanShowAd()); }
+        private bool HasRewarded() { return simulated || (!privacyOptionsOpen && ConsentInformation.CanRequestAds() && rewarded != null && Time.realtimeSinceStartup < rewardedExpiresAt && rewarded.CanShowAd()); }
 
         private bool NeedsPrivacyOptions()
         {
@@ -162,7 +164,17 @@ namespace RepairTown
         private void KeepAdsLoaded()
         {
             if (!sdkStarted || showing || privacyOptionsOpen || !ConsentInformation.CanRequestAds()) return;
-            if (rewarded == null && !loadingRewarded && Time.realtimeSinceStartup >= retryRewardedAt) LoadRewarded();
+            float now = Time.realtimeSinceStartup;
+            if (rewarded != null && now >= nextAvailabilityCheckAt)
+            {
+                nextAvailabilityCheckAt = now + 5f;
+                if (now >= rewardedExpiresAt || !rewarded.CanShowAd())
+                {
+                    rewarded.Destroy();
+                    rewarded = null;
+                }
+            }
+            if (rewarded == null && !loadingRewarded && now >= retryRewardedAt) LoadRewarded();
         }
 
         private void LoadRewarded()
@@ -175,6 +187,8 @@ namespace RepairTown
                 if (revision != consentRevision || !ConsentInformation.CanRequestAds()) { ad?.Destroy(); return; }
                 if (error != null || ad == null) { retryRewardedAt = Time.realtimeSinceStartup + 30f; return; }
                 rewarded = ad;
+                rewardedExpiresAt = Time.realtimeSinceStartup + 55f * 60f;
+                nextAvailabilityCheckAt = Time.realtimeSinceStartup;
             }));
         }
 

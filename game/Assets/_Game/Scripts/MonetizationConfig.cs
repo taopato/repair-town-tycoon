@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using UnityEngine;
 
 namespace RepairTown
@@ -34,9 +35,20 @@ namespace RepairTown
         private static string Pick(string android, string ios, string testAndroid, string testIos)
         {
             bool iPhone = Application.platform == RuntimePlatform.IPhonePlayer;
+#if RT_CLOSED_TEST
+            return iPhone ? testIos : testAndroid;
+#else
             string real = iPhone ? ios : android;
-            if (Debug.isDebugBuild || string.IsNullOrEmpty(real)) return iPhone ? testIos : testAndroid;
+            if (Debug.isDebugBuild || IsTestFlight || string.IsNullOrEmpty(real)) return iPhone ? testIos : testAndroid;
             return real;
+#endif
         }
+
+#if UNITY_IOS && !UNITY_EDITOR
+        [DllImport("__Internal")] private static extern bool RT_IsTestFlight();
+        private static bool IsTestFlight => RT_IsTestFlight();
+#else
+        private static bool IsTestFlight => false;
+#endif
     }
 }
