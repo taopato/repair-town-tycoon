@@ -1123,6 +1123,7 @@ namespace RepairTown
                 Debug.Log("MOBILE_HEARTBEAT frame=" + Time.frameCount + " timeScale=" + Time.timeScale + " jobs=" + completedJobs + " customers=" + customers.Count + " gfx=" + SystemInfo.graphicsDeviceType);
             }
             UpdateSafeArea();
+            TickBackButton();
             TickFirstSessionFunnel(Time.unscaledDeltaTime);
             if (Time.realtimeSinceStartup >= nextConstructionCheck && BuildingInvestment.IsBuilding(save.applianceRenovation))
             {
