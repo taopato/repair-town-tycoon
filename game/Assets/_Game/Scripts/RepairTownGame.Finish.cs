@@ -26,7 +26,7 @@ namespace RepairTown
         private GameObject ratePanel, menuIcon;
         private float nextRateCheck;
         private static bool forceTelevision;
-        private static Sprite sunIcon, cameraIcon, starIcon;
+        private static Sprite sunIcon, cameraIcon, starIcon, shareIcon;
 
         // ---------- graphics ----------
 
@@ -211,7 +211,7 @@ namespace RepairTown
             nextRateCheck = Time.unscaledTime + 3f;
             bool due = (save.ratePrompt == 0 && save.computers.unlocked && save.playSeconds > 1200)
                 || (save.ratePrompt == 1 && DateTime.UtcNow.Ticks > save.ratePromptAfterUtcTicks);
-            if (!due || photoMode || ratePanel.activeSelf || MonetizationPanelOpen() || upgradesPanel.activeSelf || settingsPanel.activeSelf || workerPanel.activeSelf
+            if (!due || photoMode || ratePanel.activeSelf || ExitPanelOpen() || MonetizationPanelOpen() || upgradesPanel.activeSelf || settingsPanel.activeSelf || workerPanel.activeSelf
                 || goalsPanel.activeSelf || rewardsPanel.activeSelf || cityPanel.activeSelf || investmentPanel.activeSelf || cityCelebrationPanel.activeSelf) return;
             RefreshRateUi();
             ratePanel.SetActive(true);
@@ -222,11 +222,7 @@ namespace RepairTown
             save.ratePrompt = 2;
             ratePanel.SetActive(false);
             Save();
-#if UNITY_IOS && !UNITY_EDITOR
-            UnityEngine.iOS.Device.RequestStoreReview();
-#else
-            Application.OpenURL("market://details?id=" + Application.identifier);
-#endif
+            OpenStoreReviewPage();
         }
 
         private void RateLater()
@@ -437,6 +433,26 @@ namespace RepairTown
                 return (body || top) && !lensHole;
             });
             return cameraIcon;
+        }
+
+        // Three dots joined by two lines: the usual Android share mark.
+        private static Sprite ShareIcon()
+        {
+            if (shareIcon != null) return shareIcon;
+            Vector2 left = new Vector2(17f, 32f), top = new Vector2(46f, 49f), bottom = new Vector2(46f, 15f);
+            shareIcon = GlyphSprite((x, y) =>
+            {
+                Vector2 p = new Vector2(x, y);
+                return (p - left).magnitude < 9f || (p - top).magnitude < 9f || (p - bottom).magnitude < 9f
+                    || SegmentDistance(p, left, top) < 3f || SegmentDistance(p, left, bottom) < 3f;
+            });
+            return shareIcon;
+        }
+
+        private static float SegmentDistance(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a;
+            return (p - a - ab * Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude)).magnitude;
         }
 
         // Three-bar menu icon on the portrait settings button (the fonts have no ☰ glyph).

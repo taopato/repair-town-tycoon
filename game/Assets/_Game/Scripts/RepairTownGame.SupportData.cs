@@ -91,6 +91,25 @@ namespace RepairTown
                 labels[key].resizeTextMinSize = 16;
                 buttons[key].transform.SetAsLastSibling();
             }
+
+            // Game section: day cycle and photo mode share the first row, share and rate the second.
+            MakeButton("settingsShare", "", Vector2.zero, new Vector2(350f, 76f), ShareGame, false, Teal, false, card);
+            StyleUpgradeRow("settingsShare", 2, new Color(0.24f, 0.62f, 0.50f));
+            ReplaceRowIcon("settingsShare", ShareIcon());
+            MakeButton("settingsRate", "", Vector2.zero, new Vector2(350f, 76f), RateFromSupport, false, Gold, false, card);
+            StyleUpgradeRow("settingsRate", 0, new Color(0.93f, 0.62f, 0.16f));
+            ReplaceRowIcon("settingsRate", StarSprite());
+            MoveButton("settingsDay", new Vector2(-185f, -183f), new Vector2(350f, 76f));
+            MoveButton("settingsPhoto", new Vector2(185f, -183f), new Vector2(350f, 76f));
+            MoveButton("settingsShare", new Vector2(-185f, -275f), new Vector2(350f, 76f));
+            MoveButton("settingsRate", new Vector2(185f, -275f), new Vector2(350f, 76f));
+            foreach (string key in new[] { "settingsDay", "settingsPhoto", "settingsShare", "settingsRate" })
+            {
+                labels[key].fontSize = 25;
+                labels[key].resizeTextMaxSize = 25;
+                labels[key].resizeTextMinSize = 16;
+                buttons[key].transform.SetAsLastSibling();
+            }
             buttons["settingsTutorial"].transform.SetAsLastSibling();
             buttons["settingsClose"].transform.SetAsLastSibling();
         }
@@ -104,6 +123,8 @@ namespace RepairTown
             if (labels.ContainsKey("settingsHaptics")) labels["settingsHaptics"].text = (tr ? "Titreşim" : "Haptics") + ": " + (!save.hapticsOff ? on : off);
             if (labels.ContainsKey("settingsPrivacy")) labels["settingsPrivacy"].text = tr ? "Gizlilik ve hesap" : "Privacy and account";
             if (labels.ContainsKey("settingsSupport")) labels["settingsSupport"].text = tr ? "Destek ve veriler" : "Support and data";
+            if (labels.ContainsKey("settingsShare")) labels["settingsShare"].text = tr ? "Oyunu paylaş" : "Share the game";
+            if (labels.ContainsKey("settingsRate")) labels["settingsRate"].text = tr ? "Oyunu değerlendir" : "Rate the game";
         }
 
         // ---------- support and data window ----------
@@ -192,10 +213,32 @@ namespace RepairTown
         {
             save.ratePrompt = 2;
             MarkSaveDirty();
+            OpenStoreReviewPage();
+        }
+
+        // Buttons open the store page. Apple and Google both reserve their in-app review sheet for moments the game
+        // picks itself: the sheet has a quota, so a button wired to it can silently do nothing.
+        private static void OpenStoreReviewPage()
+        {
 #if UNITY_IOS && !UNITY_EDITOR
             Application.OpenURL("itms-apps://itunes.apple.com/app/id" + AppStoreId + "?action=write-review");
 #else
             Application.OpenURL("market://details?id=" + Application.identifier);
+#endif
+        }
+
+        // The game's own page: neither store lists the game publicly yet, so a store link would open an error.
+        private const string ShareUrl = "https://takosware.com/repairtown/";
+
+        private void ShareGame()
+        {
+            string message = (save.language == "tr"
+                ? "Repair Town'da kendi tamir dükkânımı büyütüyorum. Sen de dene: "
+                : "I'm growing my own repair shop in Repair Town. Give it a try: ") + ShareUrl;
+#if RT_SHARE
+            new NativeShare().SetSubject("Repair Town").SetText(message).Share();
+#else
+            GUIUtility.systemCopyBuffer = message;
 #endif
         }
 

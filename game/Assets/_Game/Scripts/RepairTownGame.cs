@@ -391,6 +391,7 @@ namespace RepairTown
             BuildZoomOutButton();
             BootStep("photo", BuildPhotoMode);
             BootStep("rate", BuildRatePanel);
+            BootStep("exit", BuildExitPanel);
             BootStep("shop", BuildShopPanel);
             BootStep("friends", BuildFriendsPanel);
             BootStep("construction", BuildConstructionUi);

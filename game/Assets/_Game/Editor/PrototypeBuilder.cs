@@ -148,7 +148,7 @@ namespace RepairTown.EditorTools
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "../../Artifacts/Android"));
             Directory.CreateDirectory(root);
             int previousVersion = PlayerSettings.Android.bundleVersionCode;
-            int buildVersion = Math.Max(previousVersion, closedTest ? 101 : 102);
+            int buildVersion = Math.Max(previousVersion, closedTest ? 102 : 103);
             string path = Path.Combine(root, "RepairTown-" + PlayerSettings.bundleVersion + "-" + buildVersion + (closedTest ? "-closed-test" : "") + ".aab");
             bool previousBundleSetting = EditorUserBuildSettings.buildAppBundle;
             bool previousUseCustomKeystore = PlayerSettings.Android.useCustomKeystore;
